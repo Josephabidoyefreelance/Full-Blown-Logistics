@@ -16,6 +16,7 @@ export async function proxy(request: NextRequest) {
   }
 
   const publicRoutes = [
+    "/privacy-policy",
     "/",
     "/erp",
     "/admin/login",

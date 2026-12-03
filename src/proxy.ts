@@ -20,6 +20,7 @@ export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
   const publicRoutes = [
+    "/privacy-policy",
     "/",
     "/erp",
     "/admin/login",

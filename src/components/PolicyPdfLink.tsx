@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 type Props = { title: string; href: string; className?: string };
 
 const LEGAL_PAGES: Record<string, string[]> = {
-  "/documents/JAAD-LOGISTICS-Privacy-Policy.pdf": ["privacy-policy-1", "privacy-policy-2", "privacy-policy-3", "privacy-policy-4"],
+  "/documents/JAAD-LOGISTICS-Privacy-Policy.pdf": ["privacy-policy-1", "privacy-policy-2", "privacy-policy-3", "privacy-policy-4", "privacy-policy-5"],
   "/documents/JAAD-LOGISTICS-Terms-of-Service.pdf": ["terms-of-service-1", "terms-of-service-2", "terms-of-service-3", "terms-of-service-4"],
   "/documents/JAAD-LOGISTICS-User-Agreement.pdf": ["user-agreement-1", "user-agreement-2"],
   "/documents/JAAD-LOGISTICS-Cookie-Policy.pdf": ["cookie-policy-1"],
@@ -24,6 +24,7 @@ export default function PolicyPdfLink({ title, href, className = "" }: Props) {
     document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", onKeyDown); document.body.style.overflow = previousOverflow; };
   }, [open]);
+  if (href === "/documents/JAAD-LOGISTICS-Privacy-Policy.pdf") return <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className={className} style={{textDecoration:"underline"}}>{title}</a>;
   return <>
     <button type="button" className={`jaad-policy-link jaad-policy-button ${className}`.trim()} style={{display:"inline",padding:0,margin:0,border:0,background:"transparent",color:"inherit",font:"inherit",cursor:"pointer",textDecoration:"underline"}} onClick={() => setOpen(true)}>{title}</button>
     {open && <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }} style={{position:"fixed",inset:0,zIndex:99999,background:"rgba(0,0,0,.82)",display:"flex",justifyContent:"center",alignItems:"center",padding:16}}>

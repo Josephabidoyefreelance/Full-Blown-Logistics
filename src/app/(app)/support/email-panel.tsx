@@ -1,4 +1,5 @@
 'use client';
+import { safeEmailHtml, escapeEmailText, safeEmailLink, safeAttachmentLink } from '@/lib/security/email-display';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -98,14 +99,14 @@ function EmailDetailModal({
         <div className="max-h-[45vh] overflow-y-auto px-6 py-4">
           <div
             className="email-body break-words text-[14px] leading-6 text-neutral-800 dark:text-neutral-200"
-            dangerouslySetInnerHTML={{ __html: email.body || '<p class="text-neutral-400">(No message body was saved for this email.)</p>' }}
+            dangerouslySetInnerHTML={{ __html: safeEmailHtml(email.body || '<p class="text-neutral-400">(No message body was saved for this email.)</p>') }}
           />
           {attachments.length > 0 && (
             <div className="mt-5 border-t border-neutral-200 pt-4 dark:border-neutral-800">
               <p className="mb-2 text-xs font-semibold text-neutral-600 dark:text-neutral-300">Attachments ({attachments.length})</p>
               <div className="flex flex-wrap gap-2">
                 {attachments.map((file, index) => {
-                  const href = file.download_url || file.url;
+                  const href = safeAttachmentLink(file.download_url || file.url);
                   return href ? <a key={`${file.filename || 'attachment'}-${index}`} href={href} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs text-blue-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-blue-300 dark:hover:bg-neutral-800"><span aria-hidden="true">📎</span><span className="max-w-[240px] truncate">{file.filename || `Attachment ${index + 1}`}</span></a> : <span key={`${file.filename || 'attachment'}-${index}`} className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">📎 {file.filename || `Attachment ${index + 1}`}</span>;
                 })}
               </div>
@@ -157,6 +158,9 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSyncingGmail, setIsSyncingGmail] = useState(false);
+  const [isDisconnectingGmail, setIsDisconnectingGmail] = useState(false);
+  const gmailPaused = useRef(false);
+  const gmailOperation = useRef(false);
   const [gmailSyncMessage, setGmailSyncMessage] = useState<string | null>(null);
   const [inboxSearch, setInboxSearch] = useState('');
   const seenInboundIds = useRef<Set<string> | null>(null);
@@ -182,14 +186,16 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
   useEffect(() => {
     let stopped = false;
     const runSync = async () => {
+      if (gmailPaused.current || gmailOperation.current) return;
+      gmailOperation.current = true;
       try {
-        const response = await fetch('/api/auth/gmail/sync', { method: 'POST', cache: 'no-store' });
+        const response = await fetch('/support/api/auth/gmail/sync', { method: 'POST', cache: 'no-store' });
         if (stopped || !response.ok) return;
         const contentType = response.headers.get('content-type') || '';
         if (!contentType.includes('application/json')) return;
         const result = await response.json() as { imported?: number };
         if (!stopped && (result.imported || 0) > 0) router.refresh();
-      } catch { /* Background sync is best-effort; manual Sync Gmail shows errors. */ }
+      } catch { /* Background sync is best-effort. */ } finally { gmailOperation.current = false; }
     };
     const timer = window.setInterval(() => { void runSync(); }, 90_000);
     return () => { stopped = true; window.clearInterval(timer); };
@@ -232,17 +238,20 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
   }
 
   async function syncGmail() {
+    if (gmailOperation.current) return;
+    gmailOperation.current = true;
+    gmailPaused.current = false;
     setIsSyncingGmail(true);
     setGmailSyncMessage(null);
     try {
-      const response = await fetch('/api/auth/gmail/sync', { method: 'POST', cache: 'no-store' });
+      const response = await fetch('/support/api/auth/gmail/sync', { method: 'POST', cache: 'no-store' });
       const contentType = response.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
         throw new Error('Gmail sync returned an HTML page instead of JSON. The Gmail sync route is missing or in the wrong app folder. Copy app/api/auth/gmail/sync/route.ts into the same app root as your Support page, then restart npm run dev.');
       }
       const result = await response.json() as { ok?: boolean; account?: string; imported?: number; skipped?: number; checked?: number; error?: string; connect?: boolean };
       if (response.status === 409 && result.connect) {
-        window.location.href = '/api/auth/gmail';
+        window.location.href = '/support/api/auth/gmail';
         return;
       }
       if (!response.ok || !result.ok) throw new Error(result.error || 'Gmail synchronization failed.');
@@ -253,7 +262,29 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
     } catch (error) {
       setGmailSyncMessage(error instanceof Error ? error.message : 'Gmail synchronization failed.');
     } finally {
+      gmailOperation.current = false;
       setIsSyncingGmail(false);
+    }
+  }
+
+  async function disconnectGmail() {
+    if (isDisconnectingGmail || isSyncingGmail) return;
+    if (!window.confirm('Disconnect Gmail? Previously imported emails and attachments will remain available.')) return;
+    gmailPaused.current = true;
+    setIsDisconnectingGmail(true);
+    setGmailSyncMessage(null);
+    try {
+      const response = await fetch('/support/api/auth/gmail/disconnect', { method: 'POST', cache: 'no-store' });
+      const result = await response.json() as { ok?: boolean; connected?: boolean };
+      if (!response.ok || !result.ok || result.connected !== false) throw new Error('Disconnect failed');
+      setGmailSyncMessage('Gmail disconnected. Previously imported emails are retained.');
+      setTab('inbox');
+      router.refresh();
+    } catch {
+      setGmailSyncMessage('Unable to confirm Gmail disconnection. Please retry.');
+      setTab('inbox');
+    } finally {
+      setIsDisconnectingGmail(false);
     }
   }
 
@@ -290,7 +321,7 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
   // Apply a prefilled body (from Reply/Forward) once the compose editor is mounted.
   useEffect(() => {
     if (tab === 'compose' && pendingBody !== null && bodyRef.current) {
-      bodyRef.current.innerHTML = pendingBody;
+      bodyRef.current.innerHTML = safeEmailHtml(pendingBody);
       setPendingBody(null);
     }
   }, [tab, pendingBody]);
@@ -302,7 +333,7 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
 
   function insertLink() {
     const url = window.prompt('Link URL');
-    if (url) exec('createLink', url);
+    if (url) { const safe = safeEmailLink(url); if (safe) exec('createLink', safe); else setError('Only HTTP, HTTPS and mailto links are permitted.'); }
   }
 
   function addFiles(list: FileList | null) {
@@ -342,7 +373,7 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
   }
 
   function quoteBlock(email: Email, label: string) {
-    return `<br><br><div style="border-left:2px solid #ccc;padding-left:12px;color:#666;margin-top:8px">${label}<br>${email.body || ''}</div>`;
+    return `<br><br><div style="border-left:2px solid #ccc;padding-left:12px;color:#666;margin-top:8px">${label}<br>${safeEmailHtml(email.body || '')}</div>`;
   }
 
   function handleReply(email: Email) {
@@ -354,7 +385,7 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
     setShowBcc(false);
     setSubject(email.subject?.toLowerCase().startsWith('re:') ? email.subject : `Re: ${email.subject || ''}`);
     setFiles([]);
-    setPendingBody(quoteBlock(email, `On ${new Date(email.created_at).toLocaleString()}, ${email.from_address || email.to_address} wrote:`));
+    setPendingBody(quoteBlock(email, `On ${new Date(email.created_at).toLocaleString()}, ${escapeEmailText(email.from_address || email.to_address)} wrote:`));
     setTab('compose');
   }
 
@@ -368,7 +399,7 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
     setSubject(email.subject?.toLowerCase().startsWith('fwd:') ? email.subject : `Fwd: ${email.subject || ''}`);
     setFiles([]);
     setPendingBody(
-      quoteBlock(email, `---------- Forwarded message ----------<br>From: ${email.from_address || email.to_address}<br>Date: ${new Date(email.created_at).toLocaleString()}<br>Subject: ${email.subject || ''}`)
+      quoteBlock(email, `---------- Forwarded message ----------<br>From: ${escapeEmailText(email.from_address || email.to_address)}<br>Date: ${new Date(email.created_at).toLocaleString()}<br>Subject: ${escapeEmailText(email.subject || '')}`)
     );
     setTab('compose');
   }
@@ -387,7 +418,7 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
     fd.set('cc', cc.trim());
     fd.set('bcc', bcc.trim());
     fd.set('subject', subject.trim());
-    fd.set('body', bodyRef.current?.innerHTML ?? '');
+    fd.set('body', safeEmailHtml(bodyRef.current?.innerHTML ?? ''));
     fd.set('save_as_draft', saveAsDraft ? 'true' : 'false');
     fd.set('scheduled_at', schedule ? new Date(scheduledAt).toISOString() : '');
     files.forEach((f) => fd.append('attachments', f));
@@ -494,8 +525,9 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
           </button>
         ))}
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={syncGmail} disabled={isSyncingGmail} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3 text-xs font-medium text-blue-700 shadow-sm hover:bg-blue-100 disabled:opacity-60 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-300" title="Connect Gmail or synchronize new inbox messages">{isSyncingGmail ? 'Syncing Gmail…' : '↻ Sync Gmail'}</button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={syncGmail} disabled={isSyncingGmail || isDisconnectingGmail} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3 text-xs font-medium text-blue-700 shadow-sm hover:bg-blue-100 disabled:opacity-60 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-300" title="Connect Gmail or synchronize new inbox messages">{isSyncingGmail ? 'Syncing Gmail…' : '↻ Sync Gmail'}</button>
+          <button type="button" onClick={disconnectGmail} disabled={isDisconnectingGmail || isSyncingGmail} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-200 bg-white px-3 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-60 dark:border-red-900 dark:bg-neutral-900 dark:text-red-300" title="Disconnect Gmail and retain imported emails">{isDisconnectingGmail ? 'Disconnecting...' : 'Disconnect Gmail'}</button>
           <button type="button" onClick={refreshEmails} disabled={isRefreshing} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3 text-xs font-medium text-neutral-700 shadow-sm hover:bg-neutral-50 disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200" title="Refresh email list">↻ {isRefreshing ? 'Refreshing…' : 'Refresh'}</button>
           <button type="button" onClick={enableEmailAlerts} className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium shadow-sm ${soundEnabled ? 'border-green-300 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-950/30 dark:text-green-300' : 'border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200'}`} title="Enable or disable new-email sound">{soundEnabled ? '🔔 Sound on' : '🔕 Sound off'}</button>
         </div>
@@ -586,6 +618,11 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
           <div
             ref={bodyRef}
             contentEditable
+            onPaste={(event) => {
+              event.preventDefault();
+              document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+            }}
+            onDrop={(event) => event.preventDefault()}
             suppressContentEditableWarning
             data-placeholder="Write your message..."
             className={`email-body min-h-[140px] flex-1 px-5 py-3 text-sm leading-6 text-neutral-900 outline-none empty:before:text-neutral-400 empty:before:content-[attr(data-placeholder)] dark:text-neutral-100 ${composeMaximized ? 'min-h-[calc(92vh-230px)]' : ''}`}

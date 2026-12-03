@@ -254,3 +254,92 @@
 .jaad-legal-readonly .jaad-legal-header-logo{object-position:left center;}
 .jaad-legal-readonly .jaad-legal-close{left:auto!important;right:14px!important;}
 .jaad-legal-readonly .jaad-legal-page{line-height:0!important;}
+
+
+/* JAAD APPROVED PUBLIC BRANDING V1 */
+
+.jaad-home {
+    --jaad-red: #C8102E;
+    --jaad-black: #000000;
+}
+
+.jaad-home .jaad-header {
+    background: #000000;
+    border-bottom: 3px solid #C8102E;
+}
+
+.jaad-home .jaad-services {
+    gap: 20px;
+}
+
+.jaad-home .jaad-service {
+    border: 1px solid #e1e2e4;
+    border-top: 3px solid #C8102E;
+}
+
+.jaad-home .jaad-service-body {
+    padding: 22px;
+}
+
+.jaad-home .jaad-service h3 {
+    color: #C8102E;
+    font-weight: 700;
+    font-size: 16px;
+}
+
+.jaad-home .jaad-service p,
+.jaad-home .jaad-section-heading p,
+.jaad-home .jaad-about p,
+.jaad-home .jaad-faq-answer,
+.jaad-home .jaad-contact-inner p {
+    text-align: justify;
+    line-height: 1.75;
+    overflow-wrap: break-word;
+}
+
+.jaad-home .jaad-about {
+    background: #ffffff;
+    color: #000000;
+    border-top: 3px solid #C8102E;
+}
+
+.jaad-home .jaad-about h2,
+.jaad-home .jaad-about-item h3,
+.jaad-home .jaad-section-heading h2 {
+    color: #C8102E;
+    font-weight: 700;
+}
+
+.jaad-home .jaad-about p,
+.jaad-home .jaad-about-item p {
+    color: #171717;
+}
+
+.jaad-home .jaad-about-item {
+    background: #ffffff;
+    border: 1px solid #e1e2e4;
+    border-top: 3px solid #C8102E;
+}
+
+.jaad-home .jaad-faq-question {
+    color: #C8102E;
+}
+
+.jaad-legal-readonly .jaad-legal-header {
+    background: #000000;
+    border-bottom: 3px solid #C8102E;
+}
+
+@media (max-width: 650px) {
+    .jaad-home .jaad-services {
+        gap: 16px;
+    }
+
+    .jaad-home .jaad-service-body {
+        padding: 18px;
+    }
+
+    .jaad-home .jaad-about-list {
+        grid-template-columns: 1fr;
+    }
+}

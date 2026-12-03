@@ -34,6 +34,13 @@ export async function getCustomerTenantContext(): Promise<CustomerTenantContext 
   const selection = await getCustomerWorkspaceSelection();
   if (!selection?.customerId) return null;
   const { supabase, user, customerId } = selection;
+  if (!user || user.is_anonymous) return null;
+
+  const { data: verified, error: verificationError } =
+    await supabase.rpc('jaad_customer_session_is_verified');
+
+  if (verificationError || verified !== true) return null;
+
 
   const { data: customer, error: customerError } = await supabase
     .from('customers').select('id, user_id, company_id, status')
@@ -51,7 +58,7 @@ export async function getCustomerTenantContext(): Promise<CustomerTenantContext 
       .from('customer_team_members')
       .select('permitted_modules, status, accepted_at')
       .eq('customer_id', customerId).eq('user_id', user.id)
-      .eq('status', 'Active').not('accepted_at', 'is', null).limit(2);
+      .eq('status', 'Active').not('accepted_at', 'is', null).is('removed_at', null).limit(2);
     if (membershipError || !memberships || memberships.length !== 1) return null;
     permittedModules = Array.isArray(memberships[0].permitted_modules)
       ? memberships[0].permitted_modules.filter((m): m is string => typeof m === 'string') : [];

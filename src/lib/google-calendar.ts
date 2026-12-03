@@ -1,8 +1,10 @@
 import { google } from 'googleapis';
+import { getAuthorizedCalendarStorage } from '@/lib/google-calendar-storage';
+import { encryptCalendarToken, decryptCalendarToken } from '@/lib/google-calendar-token';
 import { createClient } from '@/lib/supabase/server';
 
 export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
-const TOKEN_TABLE = 'google_calendar_tokens';
+
 
 export function createGoogleOAuthClient() {
   const clientId = process.env.GOOGLE_CLIENT_ID;
@@ -15,7 +17,14 @@ export function createGoogleOAuthClient() {
 export async function getSignedInUserAndSupabase() {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return { supabase, user: null };
+  if (error || !user || user.is_anonymous) return { supabase, user: null };
+
+  const { data: allowed, error: accessError } =
+    await supabase.rpc('jaad_personal_resource_session_allowed');
+
+  if (accessError || allowed !== true) {
+    return { supabase, user: null };
+  }
   return { supabase, user };
 }
 
@@ -23,29 +32,78 @@ export async function getCalendarClientForCurrentUser() {
   const { supabase, user } = await getSignedInUserAndSupabase();
   if (!user) return { response: Response.json({ error: 'Please sign in to use Google Calendar.' }, { status: 401 }) } as const;
 
-  const { data: tokenRow, error } = await supabase.from(TOKEN_TABLE)
-    .select('access_token, refresh_token, expiry_date, scope')
-    .eq('user_id', user.id).maybeSingle();
-  if (error) {
-    console.error('Google Calendar token lookup failed:', error);
-    return { response: Response.json({ error: 'Calendar token storage is not ready. Run the supplied SQL setup in Supabase.' }, { status: 500 }) } as const;
+  const storage = await getAuthorizedCalendarStorage();
+
+  if (storage.userId !== user.id) {
+    throw new Error('Calendar ownership mismatch.');
   }
-  if (!tokenRow?.refresh_token && !tokenRow?.access_token) {
+
+  const { data: tokenRow, error } = await storage.read();
+  if (error) {
+    console.error('Google Calendar token lookup failed.');
+    return { response: Response.json({ error: 'Calendar storage is temporarily unavailable.' }, { status: 500 }) } as const;
+  }
+  if (!tokenRow?.refresh_token) {
     return { response: Response.json({ connected: false, error: 'Connect Google Calendar first.' }, { status: 401 }) } as const;
   }
 
   const oauth = createGoogleOAuthClient();
-  oauth.setCredentials({ access_token: tokenRow.access_token || undefined, refresh_token: tokenRow.refresh_token || undefined, expiry_date: tokenRow.expiry_date || undefined, scope: tokenRow.scope || undefined });
-  oauth.on('tokens', async (tokens) => {
-    const update: Record<string, unknown> = {};
-    if (tokens.access_token) update.access_token = tokens.access_token;
-    if (tokens.refresh_token) update.refresh_token = tokens.refresh_token;
-    if (tokens.expiry_date) update.expiry_date = tokens.expiry_date;
-    if (tokens.scope) update.scope = tokens.scope;
-    if (Object.keys(update).length) {
-      const { error: saveError } = await supabase.from(TOKEN_TABLE).update(update).eq('user_id', user.id);
-      if (saveError) console.error('Could not refresh saved Google Calendar tokens:', saveError.message);
+  oauth.setCredentials({ access_token: tokenRow.access_token ? decryptCalendarToken(tokenRow.access_token, user.id, 'access') : undefined, refresh_token: tokenRow.refresh_token ? decryptCalendarToken(tokenRow.refresh_token, user.id, 'refresh') : undefined, expiry_date: tokenRow.expiry_date || undefined, scope: tokenRow.scope || undefined });
+  const expectedRefreshToken = tokenRow.refresh_token;
+  let activeRefreshToken = expectedRefreshToken;
+
+  async function assertActiveConnection() {
+    const currentStorage = await getAuthorizedCalendarStorage();
+
+    if (currentStorage.userId !== storage.userId) {
+      throw new Error('Calendar authorization changed.');
     }
-  });
-  return { calendar: google.calendar({ version: 'v3', auth: oauth }), supabase, user } as const;
+
+    const { data: current, error: currentError } =
+      await currentStorage.readRefreshToken();
+
+    if (
+      currentError ||
+      !current?.refresh_token ||
+      current.refresh_token !== activeRefreshToken
+    ) {
+      throw new Error('Calendar connection changed or disconnected.');
+    }
+  }
+  const expiry = oauth.credentials.expiry_date;
+  if (!oauth.credentials.access_token || !expiry || expiry <= Date.now() + 300000) {
+    let issuedRefreshToken: string | undefined;
+    oauth.once('tokens', (tokens) => {
+      issuedRefreshToken = tokens.refresh_token || undefined;
+    });
+    await assertActiveConnection();
+    const { credentials } = await oauth.refreshAccessToken();
+    if (!credentials.access_token || !credentials.expiry_date || credentials.expiry_date <= Date.now()) {
+      throw new Error('Calendar credential refresh failed.');
+    }
+    const update: Record<string, unknown> = {
+      access_token: encryptCalendarToken(credentials.access_token, user.id, 'access'),
+      expiry_date: credentials.expiry_date,
+    };
+    if (issuedRefreshToken) {
+      update.refresh_token = encryptCalendarToken(issuedRefreshToken, user.id, 'refresh');
+    }
+    if (credentials.scope) update.scope = credentials.scope;
+    const { data: savedRow, error: saveError } = await storage.update(update, expectedRefreshToken);
+    if (saveError || savedRow?.user_id !== user.id) throw new Error('Calendar credential persistence failed.');
+
+    if (typeof update.refresh_token === 'string') {
+      activeRefreshToken = update.refresh_token;
+    }
+  }
+  oauth.setCredentials({ access_token: oauth.credentials.access_token, token_type: 'Bearer' });
+
+  await assertActiveConnection();
+
+  return {
+    calendar: google.calendar({ version: 'v3', auth: oauth }),
+    supabase,
+    user,
+    assertActiveConnection
+  } as const;
 }

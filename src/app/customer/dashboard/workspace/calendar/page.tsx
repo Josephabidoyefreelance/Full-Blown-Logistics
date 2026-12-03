@@ -1,6 +1,6 @@
 "use client";
 
-import React, { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import React, { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type CalendarEvent = {
   id: string;
@@ -56,6 +56,8 @@ export default function CalendarPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
   const [saving, setSaving] = useState(false);
+  const [colourChanged, setColourChanged] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
   const [form, setForm] = useState({
     summary: "",
     description: "",
@@ -67,28 +69,122 @@ export default function CalendarPage() {
     color: "#d90429",
   });
 
+  const requestRef = useRef<AbortController | null>(null);
+  const disconnectedRef = useRef(false);
+
+  const range = useMemo(() => {
+    let first: Date;
+    let count: number;
+
+    if (view === "Day") {
+      first = new Date(
+        selectedDate.getFullYear(),
+        selectedDate.getMonth(),
+        selectedDate.getDate()
+      );
+      count = 1;
+    } else if (view === "Week") {
+      first = startOfWeek(selectedDate);
+      count = 7;
+    } else {
+      first = startOfWeek(
+        new Date(anchor.getFullYear(), anchor.getMonth(), 1)
+      );
+      count = 42;
+    }
+
+    const last = new Date(first);
+    last.setDate(last.getDate() + count);
+
+    return {
+      timeMin: first.toISOString(),
+      timeMax: last.toISOString()
+    };
+  }, [anchor, selectedDate, view]);
+
   const loadEvents = useCallback(async () => {
+    if (disconnectedRef.current) return;
+
+    requestRef.current?.abort();
+
+    const controller = new AbortController();
+    requestRef.current = controller;
+
     setLoading(true);
     setError("");
+    setEvents([]);
+
     try {
-      const res = await fetch("/api/calendar/events", { method: "GET", cache: "no-store" });
+      const query = new URLSearchParams({
+        timeMin: range.timeMin,
+        timeMax: range.timeMax
+      });
+
+      const res = await fetch(
+        `/api/calendar/events?${query.toString()}`,
+        {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+          signal: controller.signal
+        }
+      );
+
       const data = await res.json().catch(() => ({}));
+
+      if (
+        controller.signal.aborted ||
+        requestRef.current !== controller ||
+        disconnectedRef.current
+      ) return;
+
       if (!res.ok) {
-        if (res.status === 401 || res.status === 403) setConnected(false);
-        throw new Error(data?.error || data?.message || "Could not load calendar events.");
+        if (res.status === 401 || res.status === 403) {
+          setConnected(false);
+          setEvents([]);
+        }
+
+        throw new Error(
+          data?.error ||
+          data?.message ||
+          "Could not load calendar events."
+        );
       }
-      const list = Array.isArray(data) ? data : data.events || data.items || [];
-      setEvents(list);
+
+      if (data.connected !== true || !Array.isArray(data.events)) {
+        throw new Error("Invalid Calendar response.");
+      }
+
+      setEvents(data.events);
       setConnected(true);
+
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load calendar events.");
+      if (
+        controller.signal.aborted ||
+        requestRef.current !== controller ||
+        disconnectedRef.current
+      ) return;
+
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Could not load calendar events."
+      );
     } finally {
-      setLoading(false);
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setLoading(false);
+      }
     }
-  }, []);
+  }, [range.timeMin, range.timeMax]);
 
   useEffect(() => {
     void loadEvents();
+
+    return () => {
+      requestRef.current?.abort();
+      requestRef.current = null;
+    };
   }, [loadEvents]);
 
   useEffect(() => {
@@ -127,6 +223,7 @@ export default function CalendarPage() {
   };
 
   const openCreate = (date = selectedDate) => {
+    setColourChanged(false);
     setEditingEvent(null);
     setForm({
       summary: "",
@@ -143,6 +240,7 @@ export default function CalendarPage() {
   };
 
   const openEdit = (ev: CalendarEvent) => {
+    setColourChanged(false);
     const start = dateValue(ev.start);
     const end = dateValue(ev.end);
     const localDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -164,7 +262,7 @@ export default function CalendarPage() {
 
   const createMeeting = async (e: FormEvent) => {
     e.preventDefault();
-    if (!form.summary.trim()) return;
+    if (saving || disconnecting || !form.summary.trim()) return;
     setSaving(true);
     setError("");
     try {
@@ -182,8 +280,7 @@ export default function CalendarPage() {
         start: start.toISOString(),
         end: end.toISOString(),
         attendees,
-        color: form.color,
-        backgroundColor: form.color,
+        ...(!editingEvent || colourChanged ? { color: form.color, backgroundColor: form.color } : {}),
       };
       const res = await fetch("/api/calendar/events", {
         method: editingEvent ? "PATCH" : "POST",
@@ -204,8 +301,104 @@ export default function CalendarPage() {
     }
   };
 
+  const deleteMeeting = async () => {
+    if (!editingEvent || saving || disconnecting || loading) return;
+
+    const confirmed = window.confirm(
+      "Delete this meeting from your Google Calendar? Attendees may receive a cancellation notification."
+    );
+
+    if (!confirmed) return;
+
+    setSaving(true);
+    setError("");
+
+    try {
+      const res = await fetch(
+        `/api/calendar/events/${encodeURIComponent(editingEvent.id)}`,
+        {
+          method: "DELETE",
+          credentials: "same-origin",
+          cache: "no-store"
+        }
+      );
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || data.success !== true) {
+        throw new Error(data.error || "Could not delete meeting.");
+      }
+
+      setEvents(current =>
+        current.filter(event => event.id !== editingEvent.id)
+      );
+
+      setCreateOpen(false);
+      setEditingEvent(null);
+
+      await loadEvents();
+
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not delete meeting."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const disconnectGoogle = async () => {
+    if (disconnecting || loading || saving) return;
+
+    const confirmed = window.confirm(
+      "Disconnect Google Calendar from JAAD? Your existing Google Calendar meetings will not be deleted."
+    );
+
+    if (!confirmed) return;
+
+    disconnectedRef.current = true;
+    requestRef.current?.abort();
+    requestRef.current = null;
+    setLoading(false);
+    setDisconnecting(true);
+    setError("");
+
+    try {
+      const res = await fetch("/api/calendar/google/disconnect", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store"
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || data.success !== true) {
+        throw new Error(
+          data.error || "Could not disconnect Google Calendar."
+        );
+      }
+
+      setConnected(false);
+      setEvents([]);
+      setEditingEvent(null);
+      setCreateOpen(false);
+
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not disconnect Google Calendar."
+      );
+      disconnectedRef.current = false;
+    } finally {
+      setDisconnecting(false);
+    }
+  };
+
   const connectGoogle = () => {
-    window.location.href = "/api/calendar/google/connect";
+    window.location.href = "/api/calendar/google/connect?portal=customer";
   };
 
   const miniDays = useMemo(() => {
@@ -233,9 +426,9 @@ export default function CalendarPage() {
         .jc-side-section{margin-top:27px}.jc-side-label{font-weight:600;font-size:13px;margin:0 4px 12px;display:flex;justify-content:space-between;align-items:center}.jc-calendar-check{display:flex;align-items:center;gap:9px;margin:12px 4px;color:#3c4043;font-size:13px}.jc-check{appearance:none;width:17px;height:17px;border:2px solid #aeb4ba;border-radius:4px;display:grid;place-items:center;cursor:pointer}.jc-check:checked{background:var(--jaad-red);border-color:var(--jaad-red)}.jc-check:checked:after{content:"✓";color:white;font-size:12px}
         .jc-main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:14px 18px 14px;overflow:hidden}.jc-main-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;flex-shrink:0}.jc-caption{font-size:12px;color:var(--jaad-muted);margin-left:4px}.jc-grid{border:1px solid var(--jaad-line);border-radius:9px;overflow:hidden;display:flex;flex-direction:column;min-width:650px;flex:1;min-height:0}.jc-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--jaad-line);background:#fff}.jc-weekday{text-align:center;padding:12px 5px 10px;font-size:11px;font-weight:600;color:#5f6368;text-transform:uppercase;letter-spacing:.3px}.jc-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr));flex:1;min-height:0}.jc-day-cell{position:relative;border-right:1px solid var(--jaad-line);border-bottom:1px solid var(--jaad-line);min-width:0;padding:5px 5px 4px;cursor:pointer;background:#fff}.jc-day-cell:nth-child(7n){border-right:0}.jc-day-cell:hover{background:#fffafb}.jc-day-cell.outside{background:#fafafa}.jc-day-number{display:flex;justify-content:center;align-items:center;width:27px;height:27px;border-radius:50%;font-size:12px;margin:0 auto 3px;color:#3c4043}.jc-day-cell.outside .jc-day-number{color:#9aa0a6}.jc-day-cell.today .jc-day-number{background:var(--jaad-red);color:#fff;font-weight:700}.jc-day-cell.selected{box-shadow:inset 0 0 0 2px var(--jaad-red)}.jc-event{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:0;border-radius:4px;padding:4px 6px;margin:2px 0;background:#fce8ec;color:#8f1026;font-size:11px;cursor:pointer}.jc-event:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--event-dot,var(--jaad-red));margin-right:5px;vertical-align:middle}.jc-event:hover{filter:brightness(.97)}.jc-more{font-size:10px;color:var(--jaad-muted);padding:3px 5px}
         .jc-agenda{margin-top:14px;border:1px solid var(--jaad-line);border-radius:9px;overflow:hidden}.jc-agenda-head{padding:14px 16px;border-bottom:1px solid var(--jaad-line);display:flex;align-items:center;justify-content:space-between}.jc-agenda-head strong{font-size:14px}.jc-agenda-date{font-size:12px;color:var(--jaad-muted);margin-top:4px}.jc-agenda-list{padding:6px 14px}.jc-agenda-row{display:grid;grid-template-columns:82px 4px minmax(0,1fr);gap:12px;align-items:start;padding:12px 3px;border-bottom:1px solid #f1f3f4}.jc-agenda-row:last-child{border-bottom:0}.jc-agenda-time{font-size:12px;color:#5f6368;padding-top:3px}.jc-agenda-bar{width:4px;min-height:35px;border-radius:4px;background:var(--jaad-red)}.jc-agenda-title{font-weight:600}.jc-agenda-meta{font-size:12px;color:var(--jaad-muted);margin-top:5px;white-space:pre-wrap}.jc-empty{text-align:center;color:#5f6368;padding:35px 10px;font-size:13px}.jc-error{background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:13px}.jc-loading{color:#5f6368;font-size:12px;padding:12px}
-        .jc-modal-backdrop{position:fixed;inset:0;background:#20212480;z-index:1000;display:flex;align-items:center;justify-content:center;padding:18px}.jc-modal{background:#fff;width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:14px;box-shadow:0 18px 60px #0003}.jc-modal-top{padding:20px 22px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #eee}.jc-modal-top h2{font-size:20px;font-weight:500;margin:0}.jc-form{padding:20px 22px 22px;display:flex;flex-direction:column;gap:14px}.jc-field{display:flex;flex-direction:column;gap:6px}.jc-field label{font-size:12px;color:#5f6368;font-weight:600}.jc-field input,.jc-field textarea{border:1px solid #dadce0;border-radius:7px;padding:11px 12px;font:inherit;outline:none;width:100%;background:#fff}.jc-field input:focus,.jc-field textarea:focus{border-color:var(--jaad-red);box-shadow:0 0 0 2px #d904291a}.jc-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.jc-modal-actions{display:flex;justify-content:space-between;gap:9px;margin-top:6px}.jc-color-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.jc-color-swatch{width:25px;height:25px;border-radius:50%;border:2px solid #fff;outline:1px solid #c8cdd2;cursor:pointer}.jc-color-swatch.active{outline:2px solid #202124;outline-offset:2px}.jc-connection{font-size:12px;display:flex;align-items:center;gap:6px;color:#5f6368}.jc-dot{width:8px;height:8px;border-radius:50%;background:#188038;display:inline-block}.jc-dot.off{background:#d93025}
+        .jc-modal-backdrop{position:fixed;inset:0;background:#20212480;z-index:1000;display:flex;align-items:center;justify-content:center;padding:18px}.jc-modal{background:#fff;width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:14px;box-shadow:0 18px 60px #0003}.jc-modal-top{padding:20px 22px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #eee}.jc-modal-top h2{font-size:20px;font-weight:500;margin:0}.jc-form{padding:20px 22px 22px;display:flex;flex-direction:column;gap:14px}.jc-field{display:flex;flex-direction:column;gap:6px}.jc-field label{font-size:12px;color:#5f6368;font-weight:600}.jc-field input,.jc-field textarea{border:1px solid #dadce0;border-radius:7px;padding:11px 12px;font:inherit;outline:none;width:100%;background:#fff}.jc-field input:focus,.jc-field textarea:focus{border-color:var(--jaad-red);box-shadow:0 0 0 2px #d904291a}.jc-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.jc-modal-actions{display:flex;flex-wrap:wrap;justify-content:space-between;gap:9px;margin-top:6px}.jc-color-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.jc-color-swatch{width:25px;height:25px;border-radius:50%;border:2px solid #fff;outline:1px solid #c8cdd2;cursor:pointer}.jc-color-swatch.active{outline:2px solid #202124;outline-offset:2px}.jc-connection{font-size:12px;display:flex;align-items:center;gap:6px;color:#5f6368}.jc-dot{width:8px;height:8px;border-radius:50%;background:#188038;display:inline-block}.jc-dot.off{background:#d93025}
         @media(max-width:1050px){.jc-layout{grid-template-columns:205px minmax(0,1fr)}.jc-toolbar{padding:0 14px;gap:8px}.jc-title{font-size:20px;min-width:auto}.jc-search{width:190px}.jc-main{padding:12px}.jc-sidebar{padding:14px 10px}}
-        @media(max-width:760px){.jaad-cal{min-height:calc(100vh - 70px);height:auto}.jc-toolbar{height:auto;min-height:64px;padding:12px;gap:8px}.jc-brand{font-size:18px}.jc-layout{grid-template-columns:1fr}.jc-sidebar{display:none}.jc-title{font-size:18px}.jc-search{order:5;width:100%;flex:1 0 100%}.jc-spacer{flex:1}.jc-main{padding:10px;overflow:auto;min-height:70vh}.jc-main-head{align-items:flex-start}.jc-grid{min-width:650px}.jc-two{grid-template-columns:1fr}.jc-toolbar .jc-icon:nth-of-type(2){display:none}}
+        @media(max-width:760px){.jaad-cal{min-height:calc(100vh - 70px);height:auto}.jc-toolbar{height:auto;min-height:64px;padding:12px;gap:8px}.jc-brand{font-size:18px}.jc-layout{grid-template-columns:1fr}.jc-sidebar{display:block;border-right:0;border-bottom:1px solid #eee;overflow:visible}.jc-sidebar .jc-create,.jc-sidebar .jc-mini-head,.jc-sidebar .jc-mini-grid,.jc-sidebar .jc-side-section:not(:last-child){display:none}.jc-sidebar .jc-side-section:last-child{margin-top:0}.jc-title{font-size:18px}.jc-search{order:5;width:100%;flex:1 0 100%}.jc-spacer{flex:1}.jc-main{padding:10px;overflow:auto;min-height:70vh}.jc-main-head{align-items:flex-start}.jc-grid{min-width:650px}.jc-two{grid-template-columns:1fr}.jc-toolbar .jc-icon:nth-of-type(2){display:none}}
       `}</style>
 
       <header className="jc-toolbar">
@@ -250,7 +443,7 @@ export default function CalendarPage() {
         {searchOpen && <label className="jc-search"><span aria-hidden="true">⌕</span><input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search meetings" aria-label="Search meetings" /></label>}
         <button className="jc-icon" aria-label="Search" title="Search meetings" onClick={() => { setSearchOpen((v) => !v); if (searchOpen) setSearch(""); }}>⌕</button>
         <button className="jc-icon" aria-label="Help" title="Calendar help" onClick={() => window.alert("Create a meeting, select a date, and choose Month, Week, Day, or Agenda.")}>?</button>
-        <button className="jc-icon" aria-label="Refresh calendar" title="Refresh events" onClick={() => void loadEvents()}>⟳</button>
+        <button className="jc-icon" aria-label="Refresh calendar" title="Refresh events" disabled={disconnecting} onClick={() => void loadEvents()}>⟳</button>
         <select className="jc-select" aria-label="Calendar view" value={view} onChange={(e) => setView(e.target.value as CalendarView)}>
           <option>Month</option><option>Week</option><option>Day</option>
         </select>
@@ -276,7 +469,33 @@ export default function CalendarPage() {
           <section className="jc-side-section">
             <div className="jc-side-label"><span>Calendar status</span></div>
             <div className="jc-connection"><span className={`jc-dot ${connected === false || (connected === null && !!error) ? "off" : ""}`} />{connected === true ? "Google Calendar connected" : connected === false ? "Google Calendar not connected" : loading ? "Checking connection…" : error ? "Connection needs attention" : "Calendar ready"}</div>
-            {connected !== true && <button className="jc-btn" style={{ width: "100%", marginTop: 12 }} onClick={connectGoogle}>Connect Google Calendar</button>}
+            {connected !== true && (
+              <button
+                className="jc-btn"
+                style={{ width: "100%", marginTop: 12 }}
+                disabled={disconnecting || loading}
+                onClick={connectGoogle}
+              >
+                Connect Google Calendar
+              </button>
+            )}
+            {connected === true && (
+              <button
+                className="jc-btn"
+                style={{
+                  width: "100%",
+                  marginTop: 12,
+                  color: "#C8102E",
+                  borderColor: "#C8102E"
+                }}
+                disabled={disconnecting || loading || saving}
+                onClick={() => void disconnectGoogle()}
+              >
+                {disconnecting
+                  ? "Disconnecting..."
+                  : "Disconnect Google Calendar"}
+              </button>
+            )}
           </section>
         </aside>
 
@@ -285,7 +504,7 @@ export default function CalendarPage() {
           <div className="jc-main-head">
             <span className="jc-caption">{loading ? "Syncing events…" : `${visibleEvents.length} event${visibleEvents.length === 1 ? "" : "s"} loaded`}</span>
             <div className="jc-spacer" />
-            <button className="jc-btn" onClick={() => void loadEvents()}>Refresh</button>
+            <button className="jc-btn" disabled={disconnecting} onClick={() => void loadEvents()}>Refresh</button>
           </div>
 
           <div className="jc-grid">
@@ -314,9 +533,19 @@ export default function CalendarPage() {
             <div className="jc-two"><div className="jc-field"><label htmlFor="jc-start">Start time</label><input id="jc-start" type="time" required value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} /></div><div className="jc-field"><label htmlFor="jc-end">End time</label><input id="jc-end" type="time" required value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} /></div></div>
             <div className="jc-field"><label htmlFor="jc-attendees">Invitees' email addresses</label><input id="jc-attendees" value={form.attendees} onChange={(e) => setForm({ ...form, attendees: e.target.value })} placeholder="name@example.com, another@example.com" /><span style={{ fontSize: 11, color: "#777" }}>Separate multiple email addresses with commas.</span></div>
             <div className="jc-field"><label htmlFor="jc-description">Description</label><textarea id="jc-description" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Add meeting details" /></div>
-            <div className="jc-field"><label>Calendar colour</label><div className="jc-color-row">{["#d90429", "#4285f4", "#8e44ad", "#0f9d58", "#f4b400", "#ff6d01", "#00acc1", "#5f6368"].map((colour) => <button type="button" key={colour} aria-label={`Choose ${colour} calendar colour`} title={colour} className={`jc-color-swatch ${form.color === colour ? "active" : ""}`} style={{ background: colour }} onClick={() => setForm({ ...form, color: colour })} />)}</div></div>
+            <div className="jc-field"><label>Calendar colour</label><div className="jc-color-row">{["#d90429", "#4285f4", "#8e44ad", "#0f9d58", "#f4b400", "#ff6d01", "#00acc1", "#5f6368"].map((colour) => <button type="button" key={colour} aria-label={`Choose ${colour} calendar colour`} title={colour} className={`jc-color-swatch ${form.color === colour ? "active" : ""}`} style={{ background: colour }} onClick={() => { setColourChanged(true); setForm({ ...form, color: colour }); }} />)}</div></div>
             {error && <div className="jc-error">{error}</div>}
-            <div className="jc-modal-actions"><button type="button" className="jc-btn" onClick={() => { setCreateOpen(false); setEditingEvent(null); }}>Cancel</button><div style={{ display: "flex", gap: 9 }}><button type="submit" className="jc-btn primary" disabled={saving}>{saving ? "Saving…" : editingEvent ? "Save changes" : "Save meeting"}</button></div></div>
+            <div className="jc-modal-actions">{editingEvent && (
+              <button
+                type="button"
+                className="jc-btn"
+                style={{ color: "#C8102E", borderColor: "#C8102E" }}
+                disabled={saving || disconnecting || loading}
+                onClick={() => void deleteMeeting()}
+              >
+                Delete meeting
+              </button>
+            )}<button type="button" className="jc-btn" onClick={() => { setCreateOpen(false); setEditingEvent(null); }}>Cancel</button><div style={{ display: "flex", gap: 9 }}><button type="submit" className="jc-btn primary" disabled={saving || disconnecting}>{saving ? "Saving…" : editingEvent ? "Save changes" : "Save meeting"}</button></div></div>
           </form>
         </section>
       </div>}
