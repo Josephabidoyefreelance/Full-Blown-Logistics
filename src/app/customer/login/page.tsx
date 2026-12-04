@@ -7,7 +7,10 @@ import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
 import PolicyPdfLink from '@/components/PolicyPdfLink';
 import TurnstileBox from '@/components/turnstile-box';
-import { createClient as createEphemeralAuthClient } from '@supabase/supabase-js';
+import {
+  beginVerifiedLogin,
+  finishVerifiedLogin,
+} from '@/lib/security/verified-login-client';
 
 function readErrorMessage(err: unknown, fallback: string) {
   if (err && typeof err === 'object' && 'message' in err && typeof (err as { message: unknown }).message === 'string') {
@@ -42,95 +45,45 @@ export default function CustomerLoginPage() {
   }, [cooldown]);
 
   async function sendCode() {
-    
-    if (!email.trim()) {
-      setError('Enter your email.');
+    if (loading) return;
+
+    if (!email.trim() || !password) {
+      setError('Enter your email and password.');
       return;
     }
-    if (!password) {
-      setError('Enter your password before requesting an email code.');
+
+    if (!captchaToken) {
+      setError('Complete the Cloudflare security check first.');
       return;
     }
+
+    setLoading(true);
     setError(null);
     setNotice(null);
     setCode('');
 
-    // Local development bypass only: keep Cloudflare verification enabled in production.
-    if (process.env.NODE_ENV !== 'development') {
-      if (!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) {
-        setError('Cloudflare security check is not configured. Please contact support.');
-        return;
-      }
-      if (!captchaToken) {
-        setError('Complete the Cloudflare security check first.');
-        return;
-      }
-
-      setLoading(true);
-      try {
-        const verify = await fetch('/api/security/turnstile', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: captchaToken, action: 'customer_login' }),
-        });
-        const result = await verify.json().catch(() => ({}));
-        if (!verify.ok || !result.success) {
-          setError(result.error || 'Cloudflare could not verify this request. Please try again.');
-          setCaptchaToken('');
-          setCaptchaResetKey((v) => v + 1);
-          return;
-        }
-      } catch {
-        setError('Could not verify the security check. Please try again.');
-        return;
-      } finally {
-        setLoading(false);
-      }
-
-      setCaptchaToken('');
-      setCaptchaResetKey((v) => v + 1);
-    }
-
-    setLoading(true);
-
-    let authError: { message: string } | null = null;
     try {
-      // Check the password using an isolated, non-persisted auth client so a
-      // password-only session is never installed into the browser's ERP client.
-      const checkClient = createEphemeralAuthClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
+      await beginVerifiedLogin(
+        'customer',
+        email,
+        password,
+        captchaToken
       );
-      const { error: passwordError, data: passwordData } =
-        await checkClient.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
-      if (passwordError || !passwordData.user) {
-        setLoading(false);
-        setError('Incorrect email or password. If your account predates passwords, use Set or reset password.');
-        return;
-      }
-      // End only this isolated local session; preserve any other signed-in app.
-      await checkClient.auth.signOut({ scope: 'local' });
 
-      const result = await supabase.auth.signInWithOtp({
-        email: email.trim().toLowerCase(),
-        options: { shouldCreateUser: false },
-      });
-      authError = result.error;
+      setPassword('');
+      setStep('code');
+      setCooldown(30);
+
     } catch (err) {
+      setError(readErrorMessage(
+        err,
+        'Could not verify your credentials.'
+      ));
+    } finally {
+      setCaptchaToken('');
+      setCaptchaResetKey(key => key + 1);
       setLoading(false);
-      setError(readErrorMessage(err, 'Could not verify your password or send an email code. Please try again.'));
-      return;
     }
-
-    setLoading(false);
-    if (authError) {
-      console.error('signInWithOtp failed:', authError);
-      setError(readErrorMessage(authError, 'Could not send the code, please try again.'));
-      return;
-    }
-    setStep('code');
-    setCooldown(30);
   }
 
   // Password recovery for existing email-code-only accounts and forgotten passwords.
@@ -140,7 +93,7 @@ export default function CustomerLoginPage() {
       setError('Enter your account email.');
       return;
     }
-    if (process.env.NODE_ENV !== 'development') {
+    if (true) {
       if (!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || !captchaToken) {
         setError('Complete the Cloudflare security check first.');
         return;
@@ -228,35 +181,43 @@ export default function CustomerLoginPage() {
   }
 
   async function verifyCode() {
+    if (loading) return;
+
     if (!/^\d{6,8}$/.test(code.trim())) {
-      setError('Enter the 6–8 digit code from your latest email.');
+      setError('Enter your latest email verification code.');
       return;
     }
+
     setError(null);
     setLoading(true);
 
     let data: { user: { id: string } | null } = { user: null };
-    let authError: { message: string } | null = null;
+
     try {
-      const result = await supabase.auth.verifyOtp({
-        email: email.trim().toLowerCase(),
-        token: code.trim(),
-        type: 'email',
-      });
-      data = result.data;
-      authError = result.error;
+      await finishVerifiedLogin(
+        supabase,
+        'customer',
+        email,
+        code
+      );
+
+      const identity = await supabase.auth.getUser();
+
+      if (identity.error || !identity.data.user) {
+        throw new Error('Verified identity unavailable.');
+      }
+
+      data = { user: identity.data.user };
+
     } catch (err) {
       setLoading(false);
-      setError(readErrorMessage(err, "Could not verify the code because the connection failed. Try again."));
+      setError(readErrorMessage(err, 'Verification failed.'));
       return;
     }
 
-    if (authError || !data.user) {
+    if (!data.user) {
       setLoading(false);
-      // Invalid/expired OTP is an expected user error; avoid triggering the Next.js dev error overlay.
-      setError(authError?.message?.toLowerCase().includes('expired') || authError?.message?.toLowerCase().includes('invalid')
-        ? 'This code is expired or invalid. Request a new code below and enter only the newest code.'
-        : readErrorMessage(authError, 'That code did not work. Please request a new code.'));
+      setError('Verified identity unavailable.');
       return;
     }
 
@@ -476,7 +437,7 @@ export default function CustomerLoginPage() {
                   Keep me signed in on this device
                 </label>
 
-                {process.env.NODE_ENV !== 'development' && (
+                {true && (
                   <div className="jaad-turnstile">
                     <TurnstileBox
                       action="customer_login"
@@ -511,7 +472,7 @@ export default function CustomerLoginPage() {
                   <input
                     value={code}
                     onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                    onKeyDown={(e) => e.key === 'Enter' && verifyCode()}
+                    onKeyDown={(e) => e.key === 'Enter' && (step === 'recovery-code' ? verifyRecoveryCode() : verifyCode())}
                     placeholder="00000000"
                     maxLength={8}
                     inputMode="numeric"
@@ -569,7 +530,7 @@ export default function CustomerLoginPage() {
                     </svg>
                   )}
                 </button>
-                {process.env.NODE_ENV !== 'development' && (
+                {true && (
                   <div className="jaad-turnstile">
                     <TurnstileBox action="customer_login" resetKey={captchaResetKey} onToken={setCaptchaToken} />
                   </div>

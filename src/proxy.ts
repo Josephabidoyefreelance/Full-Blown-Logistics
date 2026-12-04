@@ -40,6 +40,8 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/legal-pages/");
 
   const isWebhook =
+    pathname === "/api/admin/verified-login" ||
+    pathname === "/api/customer/verified-login" ||
     pathname === "/api/security/turnstile" ||
     pathname === "/api/turnstile" ||
     pathname.startsWith("/api/inbound-email") ||
