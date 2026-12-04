@@ -586,4 +586,139 @@ BEGIN
         'PASS: Password session replay uniqueness enforced';
 END;
 $verify$;
+
+-- Protect Google credentials from direct browser access.
+
+REVOKE ALL PRIVILEGES
+ON TABLE public.google_calendar_tokens,
+         public.gmail_connections
+FROM PUBLIC, anon, authenticated;
+
+ALTER TABLE public.google_calendar_tokens
+ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.google_calendar_tokens
+FORCE ROW LEVEL SECURITY;
+
+ALTER TABLE public.gmail_connections
+ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.gmail_connections
+FORCE ROW LEVEL SECURITY;
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON TABLE public.google_calendar_tokens,
+         public.gmail_connections
+TO service_role;
+
+-- Preserve existing tenant isolation policies.
+-- Add an additional mandatory verified-session condition.
+
+CREATE POLICY jaad_support_verified_session_required
+ON public.support_emails
+AS RESTRICTIVE
+FOR ALL
+TO authenticated
+USING (
+    company_id IS NOT NULL
+    AND (
+        public.jaad_admin_session_is_verified()
+        OR public.jaad_customer_session_is_verified()
+    )
+)
+WITH CHECK (
+    company_id IS NOT NULL
+    AND (
+        public.jaad_admin_session_is_verified()
+        OR public.jaad_customer_session_is_verified()
+    )
+);
+
+REVOKE ALL PRIVILEGES
+ON TABLE public.support_emails
+FROM PUBLIC, anon;
+
+DO $verification$
+DECLARE
+    account text;
+    relation text;
+    privilege text;
+BEGIN
+    FOREACH account IN ARRAY ARRAY[
+        'anon',
+        'authenticated'
+    ]
+    LOOP
+        FOREACH relation IN ARRAY ARRAY[
+            'public.google_calendar_tokens',
+            'public.gmail_connections'
+        ]
+        LOOP
+            FOREACH privilege IN ARRAY ARRAY[
+                'SELECT',
+                'INSERT',
+                'UPDATE',
+                'DELETE',
+                'TRUNCATE',
+                'REFERENCES',
+                'TRIGGER'
+            ]
+            LOOP
+                IF has_table_privilege(
+                    account,
+                    relation,
+                    privilege
+                ) THEN
+                    RAISE EXCEPTION
+                        'Unexpected permission: % % %',
+                        account,
+                        relation,
+                        privilege;
+                END IF;
+            END LOOP;
+        END LOOP;
+    END LOOP;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_policies
+        WHERE schemaname = 'public'
+          AND tablename = 'support_emails'
+          AND policyname =
+              'jaad_support_verified_session_required'
+          AND permissive = 'RESTRICTIVE'
+    ) THEN
+        RAISE EXCEPTION
+            'Verified session policy missing';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM pg_class
+        WHERE oid IN (
+            'public.google_calendar_tokens'::regclass,
+            'public.gmail_connections'::regclass
+        )
+        AND (
+            NOT relrowsecurity
+            OR NOT relforcerowsecurity
+        )
+    ) THEN
+        RAISE EXCEPTION
+            'Credential RLS protection missing';
+    END IF;
+
+    RAISE NOTICE
+        'PASS: Direct Google credential access denied';
+
+    RAISE NOTICE
+        'PASS: Credential RLS enforcement enabled';
+
+    RAISE NOTICE
+        'PASS: Support email verified-session policy installed';
+
+    RAISE NOTICE
+        'PASS: Unassigned support emails excluded from authenticated access';
+END;
+$verification$;
 ROLLBACK;
