@@ -1,0 +1,528 @@
+-- JAAD AUTHENTICATION SCHEMA RECONSTRUCTION
+-- DRAFT ONLY. DO NOT EXECUTE IN PRODUCTION.
+
+BEGIN;
+
+CREATE SCHEMA IF NOT EXISTS jaad_auth_security;
+
+REVOKE ALL ON SCHEMA jaad_auth_security
+FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TABLE jaad_auth_security.internal_staff_enrollment (
+    user_id uuid PRIMARY KEY
+        REFERENCES auth.users(id) ON DELETE CASCADE,
+    role_id uuid NOT NULL
+        REFERENCES public.roles(id),
+    enrolled_at timestamptz NOT NULL DEFAULT now(),
+    revoked_at timestamptz
+);
+
+CREATE TABLE jaad_auth_security.login_challenges (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid NOT NULL
+        REFERENCES auth.users(id) ON DELETE CASCADE,
+    password_session_id uuid NOT NULL
+        REFERENCES auth.sessions(id) ON DELETE CASCADE,
+    challenge_hash text NOT NULL UNIQUE
+        CHECK (challenge_hash ~ '^[a-f0-9]{64}$'),
+    portal_context text NOT NULL
+        CHECK (portal_context IN ('customer','admin')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    expires_at timestamptz NOT NULL
+        DEFAULT (now() + interval '10 minutes'),
+    consumed_at timestamptz,
+    CHECK (
+        expires_at > created_at
+        AND expires_at <= created_at + interval '10 minutes'
+    )
+);
+
+CREATE TABLE jaad_auth_security.verified_sessions (
+    session_id uuid PRIMARY KEY
+        REFERENCES auth.sessions(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL
+        REFERENCES auth.users(id) ON DELETE CASCADE,
+    password_verified_at timestamptz NOT NULL,
+    otp_verified_at timestamptz NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    revoked_at timestamptz,
+    portal_context text NOT NULL DEFAULT 'customer'
+        CHECK (portal_context = 'customer'),
+    CHECK (otp_verified_at >= password_verified_at)
+);
+
+CREATE TABLE jaad_auth_security.admin_verified_sessions (
+    session_id uuid PRIMARY KEY
+        REFERENCES auth.sessions(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL
+        REFERENCES auth.users(id) ON DELETE CASCADE,
+    password_verified_at timestamptz NOT NULL,
+    otp_verified_at timestamptz NOT NULL,
+    verified_at timestamptz NOT NULL DEFAULT now(),
+    revoked_at timestamptz,
+    CHECK (otp_verified_at >= password_verified_at)
+);
+
+DO $security$
+DECLARE
+    table_name text;
+BEGIN
+    FOREACH table_name IN ARRAY ARRAY[
+        'internal_staff_enrollment',
+        'login_challenges',
+        'verified_sessions',
+        'admin_verified_sessions'
+    ]
+    LOOP
+        EXECUTE format(
+            'ALTER TABLE jaad_auth_security.%I ENABLE ROW LEVEL SECURITY',
+            table_name
+        );
+
+        EXECUTE format(
+            'ALTER TABLE jaad_auth_security.%I FORCE ROW LEVEL SECURITY',
+            table_name
+        );
+
+        EXECUTE format(
+            'REVOKE ALL ON TABLE jaad_auth_security.%I
+             FROM PUBLIC, anon, authenticated, service_role',
+            table_name
+        );
+    END LOOP;
+END;
+$security$;
+
+CREATE INDEX jaad_login_challenge_owner_idx
+ON jaad_auth_security.login_challenges
+(user_id, portal_context, expires_at);
+
+CREATE INDEX jaad_verified_session_owner_idx
+ON jaad_auth_security.verified_sessions(user_id);
+
+CREATE INDEX jaad_admin_session_owner_idx
+ON jaad_auth_security.admin_verified_sessions(user_id);
+
+CREATE OR REPLACE FUNCTION
+public.jaad_customer_session_is_verified()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+    SELECT EXISTS (
+        SELECT 1
+        FROM jaad_auth_security.verified_sessions v
+        JOIN auth.sessions s
+          ON s.id = v.session_id
+         AND s.user_id = v.user_id
+        WHERE v.user_id = auth.uid()
+          AND v.session_id::text =
+              auth.jwt()->>'session_id'
+          AND v.portal_context = 'customer'
+          AND v.revoked_at IS NULL
+          AND (s.not_after IS NULL OR s.not_after > now())
+          AND NOT EXISTS (
+              SELECT 1
+              FROM jaad_auth_security.admin_verified_sessions a
+              WHERE a.session_id = v.session_id
+          )
+          AND NOT EXISTS (
+              SELECT 1
+              FROM jaad_auth_security.internal_staff_enrollment e
+              WHERE e.user_id = v.user_id
+                AND e.revoked_at IS NULL
+          )
+    );
+$function$;
+
+CREATE OR REPLACE FUNCTION
+public.jaad_admin_session_is_verified()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+    SELECT EXISTS (
+        SELECT 1
+        FROM jaad_auth_security.admin_verified_sessions v
+        JOIN auth.sessions s
+          ON s.id = v.session_id
+         AND s.user_id = v.user_id
+        JOIN jaad_auth_security.internal_staff_enrollment e
+          ON e.user_id = v.user_id
+         AND e.revoked_at IS NULL
+        JOIN public.profiles p
+          ON p.id = v.user_id
+         AND p.role_id = e.role_id
+        WHERE v.user_id = auth.uid()
+          AND v.session_id::text =
+              auth.jwt()->>'session_id'
+          AND v.revoked_at IS NULL
+          AND p.status = 'Active'
+          AND (s.not_after IS NULL OR s.not_after > now())
+          AND NOT EXISTS (
+              SELECT 1
+              FROM jaad_auth_security.verified_sessions c
+              WHERE c.session_id = v.session_id
+          )
+    );
+$function$;
+
+REVOKE ALL ON FUNCTION
+public.jaad_customer_session_is_verified()
+FROM PUBLIC, anon, authenticated, service_role;
+
+REVOKE ALL ON FUNCTION
+public.jaad_admin_session_is_verified()
+FROM PUBLIC, anon, authenticated, service_role;
+
+GRANT EXECUTE ON FUNCTION
+public.jaad_customer_session_is_verified()
+TO authenticated, service_role;
+
+GRANT EXECUTE ON FUNCTION
+public.jaad_admin_session_is_verified()
+TO authenticated, service_role;
+
+-- Prevent accidental permanent installation of this draft.
+
+CREATE FUNCTION public.jaad_begin_auth_challenge(
+    p_user_id uuid,
+    p_password_session_id uuid,
+    p_challenge_hash text,
+    p_portal text
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $body$
+DECLARE
+    challenge_id uuid;
+BEGIN
+    IF auth.role() IS DISTINCT FROM 'service_role' THEN
+        RAISE EXCEPTION 'Unauthorized';
+    END IF;
+
+    IF p_portal IS NULL
+       OR p_portal NOT IN ('admin','customer')
+       OR p_challenge_hash IS NULL
+       OR p_challenge_hash !~ '^[a-f0-9]{64}$'
+    THEN
+        RAISE EXCEPTION 'Invalid challenge';
+    END IF;
+
+    PERFORM 1 FROM auth.users
+    WHERE id = p_user_id FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Invalid account';
+    END IF;
+
+    IF p_portal = 'admin' THEN
+        IF NOT EXISTS (
+            SELECT 1
+            FROM jaad_auth_security.internal_staff_enrollment e
+            JOIN public.profiles p
+              ON p.id = e.user_id
+             AND p.role_id = e.role_id
+            WHERE e.user_id = p_user_id
+              AND e.revoked_at IS NULL
+              AND p.status = 'Active'
+        ) THEN
+            RAISE EXCEPTION 'Administrator not enrolled';
+        END IF;
+    ELSE
+        IF EXISTS (
+            SELECT 1
+            FROM jaad_auth_security.internal_staff_enrollment
+            WHERE user_id = p_user_id
+              AND revoked_at IS NULL
+        ) THEN
+            RAISE EXCEPTION 'Invalid portal';
+        END IF;
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM auth.sessions s
+        JOIN auth.mfa_amr_claims a
+          ON a.session_id = s.id
+        WHERE s.id = p_password_session_id
+          AND s.user_id = p_user_id
+          AND a.authentication_method = 'password'
+          AND a.created_at >= now() - interval '2 minutes'
+          AND (s.not_after IS NULL OR s.not_after > now())
+    ) THEN
+        RAISE EXCEPTION 'Password verification required';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM jaad_auth_security.login_challenges
+        WHERE password_session_id = p_password_session_id
+    ) THEN
+        RAISE EXCEPTION 'Password session already used';
+    END IF;
+
+    UPDATE jaad_auth_security.login_challenges
+    SET consumed_at = now()
+    WHERE user_id = p_user_id
+      AND consumed_at IS NULL;
+
+    INSERT INTO jaad_auth_security.login_challenges (
+        user_id,
+        password_session_id,
+        challenge_hash,
+        portal_context
+    )
+    VALUES (
+        p_user_id,
+        p_password_session_id,
+        p_challenge_hash,
+        p_portal
+    )
+    RETURNING id INTO challenge_id;
+
+    RETURN challenge_id;
+END;
+$body$;
+
+CREATE FUNCTION public.jaad_complete_auth_challenge(
+    p_user_id uuid,
+    p_otp_session_id uuid,
+    p_challenge_hash text,
+    p_portal text
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $body$
+DECLARE
+    challenge_record
+        jaad_auth_security.login_challenges%ROWTYPE;
+BEGIN
+    IF auth.role() IS DISTINCT FROM 'service_role' THEN
+        RAISE EXCEPTION 'Unauthorized';
+    END IF;
+
+    IF p_portal IS NULL
+       OR p_portal NOT IN ('admin','customer')
+       OR p_challenge_hash IS NULL
+       OR p_challenge_hash !~ '^[a-f0-9]{64}$'
+    THEN
+        RETURN false;
+    END IF;
+
+    PERFORM 1 FROM auth.users
+    WHERE id = p_user_id FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RETURN false;
+    END IF;
+
+    SELECT * INTO challenge_record
+    FROM jaad_auth_security.login_challenges
+    WHERE user_id = p_user_id
+      AND challenge_hash = p_challenge_hash
+      AND portal_context = p_portal
+      AND consumed_at IS NULL
+      AND expires_at > now()
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RETURN false;
+    END IF;
+
+    IF p_otp_session_id =
+       challenge_record.password_session_id THEN
+        RETURN false;
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM auth.sessions s
+        JOIN auth.mfa_amr_claims a
+          ON a.session_id = s.id
+        WHERE s.id = p_otp_session_id
+          AND s.user_id = p_user_id
+          AND a.authentication_method = 'otp'
+          AND a.created_at >= challenge_record.created_at
+          AND (s.not_after IS NULL OR s.not_after > now())
+    ) THEN
+        RETURN false;
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM jaad_auth_security.verified_sessions
+        WHERE session_id = p_otp_session_id
+    ) OR EXISTS (
+        SELECT 1
+        FROM jaad_auth_security.admin_verified_sessions
+        WHERE session_id = p_otp_session_id
+    ) THEN
+        RETURN false;
+    END IF;
+
+    IF p_portal = 'admin' THEN
+
+        IF NOT EXISTS (
+            SELECT 1
+            FROM jaad_auth_security.internal_staff_enrollment e
+            JOIN public.profiles p
+              ON p.id = e.user_id
+             AND p.role_id = e.role_id
+            WHERE e.user_id = p_user_id
+              AND e.revoked_at IS NULL
+              AND p.status = 'Active'
+        ) THEN
+            RETURN false;
+        END IF;
+
+        INSERT INTO jaad_auth_security.admin_verified_sessions (
+            session_id,
+            user_id,
+            password_verified_at,
+            otp_verified_at
+        )
+        VALUES (
+            p_otp_session_id,
+            p_user_id,
+            challenge_record.created_at,
+            now()
+        );
+
+    ELSE
+
+        IF EXISTS (
+            SELECT 1
+            FROM jaad_auth_security.internal_staff_enrollment
+            WHERE user_id = p_user_id
+              AND revoked_at IS NULL
+        ) OR EXISTS (
+            SELECT 1 FROM public.profiles
+            WHERE id = p_user_id
+              AND status <> 'Active'
+        ) THEN
+            RETURN false;
+        END IF;
+
+        INSERT INTO jaad_auth_security.verified_sessions (
+            session_id,
+            user_id,
+            password_verified_at,
+            otp_verified_at,
+            portal_context
+        )
+        VALUES (
+            p_otp_session_id,
+            p_user_id,
+            challenge_record.created_at,
+            now(),
+            'customer'
+        );
+
+    END IF;
+
+    UPDATE jaad_auth_security.login_challenges
+    SET consumed_at = now()
+    WHERE id = challenge_record.id;
+
+    RETURN true;
+END;
+$body$;
+
+CREATE FUNCTION public.jaad_begin_verified_login(
+    p_user_id uuid,
+    p_password_session_id uuid,
+    p_challenge_hash text
+)
+RETURNS uuid
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $body$
+    SELECT public.jaad_begin_auth_challenge(
+        p_user_id,
+        p_password_session_id,
+        p_challenge_hash,
+        'customer'
+    );
+$body$;
+
+CREATE FUNCTION public.jaad_complete_verified_login(
+    p_user_id uuid,
+    p_otp_session_id uuid,
+    p_challenge_hash text
+)
+RETURNS boolean
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $body$
+    SELECT public.jaad_complete_auth_challenge(
+        p_user_id,
+        p_otp_session_id,
+        p_challenge_hash,
+        'customer'
+    );
+$body$;
+
+CREATE FUNCTION public.jaad_begin_admin_verified_login(
+    p_user_id uuid,
+    p_password_session_id uuid,
+    p_challenge_hash text
+)
+RETURNS uuid
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $body$
+    SELECT public.jaad_begin_auth_challenge(
+        p_user_id,
+        p_password_session_id,
+        p_challenge_hash,
+        'admin'
+    );
+$body$;
+
+CREATE FUNCTION public.jaad_complete_admin_verified_login(
+    p_user_id uuid,
+    p_otp_session_id uuid,
+    p_challenge_hash text
+)
+RETURNS boolean
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $body$
+    SELECT public.jaad_complete_auth_challenge(
+        p_user_id,
+        p_otp_session_id,
+        p_challenge_hash,
+        'admin'
+    );
+$body$;
+
+REVOKE ALL ON FUNCTION
+public.jaad_begin_auth_challenge(uuid,uuid,text,text),
+public.jaad_complete_auth_challenge(uuid,uuid,text,text),
+public.jaad_begin_verified_login(uuid,uuid,text),
+public.jaad_complete_verified_login(uuid,uuid,text),
+public.jaad_begin_admin_verified_login(uuid,uuid,text),
+public.jaad_complete_admin_verified_login(uuid,uuid,text)
+FROM PUBLIC, anon, authenticated, service_role;
+
+GRANT EXECUTE ON FUNCTION
+public.jaad_begin_verified_login(uuid,uuid,text),
+public.jaad_complete_verified_login(uuid,uuid,text),
+public.jaad_begin_admin_verified_login(uuid,uuid,text),
+public.jaad_complete_admin_verified_login(uuid,uuid,text)
+TO service_role;
+
+ROLLBACK;
