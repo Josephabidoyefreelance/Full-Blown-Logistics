@@ -200,11 +200,22 @@ export async function verifiedLogin(
         return response({ error: 'Authentication failed' }, 401);
       }
 
-      const challenge = await beginVerifiedChallenge(
-        portal,
-        data.user.id,
-        sessionId(data.session.access_token)
-      );
+      let challenge: string;
+
+      try {
+        challenge = await beginVerifiedChallenge(
+          portal,
+          data.user.id,
+          sessionId(data.session.access_token)
+        );
+      } finally {
+        const { error: cleanupError } =
+          await client.auth.signOut({ scope: 'local' });
+
+        if (cleanupError) {
+          throw new Error('Temporary session cleanup failed');
+        }
+      }
 
       const { error: otpError } =
         await client.auth.signInWithOtp({
