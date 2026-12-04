@@ -721,4 +721,113 @@ BEGIN
         'PASS: Unassigned support emails excluded from authenticated access';
 END;
 $verification$;
+
+CREATE OR REPLACE FUNCTION
+public.jaad_personal_resource_session_allowed()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+    SELECT COALESCE(
+        auth.uid() IS NOT NULL
+        AND (
+            public.jaad_admin_session_is_verified()
+            OR public.jaad_customer_session_is_verified()
+        ),
+        false
+    );
+$function$;
+
+REVOKE ALL ON FUNCTION
+public.jaad_personal_resource_session_allowed()
+FROM PUBLIC, anon, authenticated, service_role;
+
+GRANT EXECUTE ON FUNCTION
+public.jaad_personal_resource_session_allowed()
+TO authenticated, service_role;
+
+
+CREATE OR REPLACE FUNCTION
+public.jaad_internal_email_company()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+    SELECT p.company_id
+    FROM public.profiles p
+    JOIN public.roles r
+      ON r.id = p.role_id
+    WHERE p.id = auth.uid()
+      AND p.status = 'Active'
+      AND p.company_id IS NOT NULL
+      AND public.jaad_admin_session_is_verified()
+      AND 'support' = ANY(r.permitted_modules)
+    LIMIT 1;
+$function$;
+
+REVOKE ALL ON FUNCTION
+public.jaad_internal_email_company()
+FROM PUBLIC, anon, authenticated, service_role;
+
+GRANT EXECUTE ON FUNCTION
+public.jaad_internal_email_company()
+TO authenticated, service_role;
+
+
+DO $test$
+BEGIN
+    IF has_function_privilege(
+        'anon',
+        'public.jaad_personal_resource_session_allowed()',
+        'EXECUTE'
+    ) THEN
+        RAISE EXCEPTION 'Anonymous calendar authorization access';
+    END IF;
+
+    IF has_function_privilege(
+        'anon',
+        'public.jaad_internal_email_company()',
+        'EXECUTE'
+    ) THEN
+        RAISE EXCEPTION 'Anonymous email authorization access';
+    END IF;
+
+    IF NOT has_function_privilege(
+        'authenticated',
+        'public.jaad_personal_resource_session_allowed()',
+        'EXECUTE'
+    ) THEN
+        RAISE EXCEPTION 'Calendar authorization unavailable';
+    END IF;
+
+    IF NOT has_function_privilege(
+        'authenticated',
+        'public.jaad_internal_email_company()',
+        'EXECUTE'
+    ) THEN
+        RAISE EXCEPTION 'Email authorization unavailable';
+    END IF;
+
+    IF public.jaad_personal_resource_session_allowed()
+       IS DISTINCT FROM false
+    THEN
+        RAISE EXCEPTION 'Unverified session accepted';
+    END IF;
+
+    IF public.jaad_internal_email_company()
+       IS NOT NULL
+    THEN
+        RAISE EXCEPTION 'Unverified email access accepted';
+    END IF;
+
+    RAISE NOTICE 'PASS: Calendar session authorization';
+    RAISE NOTICE 'PASS: Internal email company authorization';
+    RAISE NOTICE 'PASS: Anonymous execution denied';
+    RAISE NOTICE 'PASS: Unverified sessions denied';
+END;
+$test$;
 ROLLBACK;
