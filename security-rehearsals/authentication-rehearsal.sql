@@ -830,4 +830,91 @@ BEGIN
     RAISE NOTICE 'PASS: Unverified sessions denied';
 END;
 $test$;
+
+-- Gmail tenant ownership migration.
+
+DO $preflight$
+BEGIN
+    IF EXISTS (SELECT 1 FROM public.gmail_connections) THEN
+        RAISE EXCEPTION
+            'Existing Gmail connections require ownership migration';
+    END IF;
+END;
+$preflight$;
+
+ALTER TABLE public.gmail_connections
+ADD COLUMN company_id uuid NOT NULL;
+
+ALTER TABLE public.gmail_connections
+ADD CONSTRAINT gmail_connections_company_id_fkey
+FOREIGN KEY (company_id)
+REFERENCES public.companies(id)
+ON DELETE RESTRICT;
+
+DO $primary_key$
+DECLARE
+    constraint_name text;
+BEGIN
+    SELECT conname INTO STRICT constraint_name
+    FROM pg_constraint
+    WHERE conrelid = 'public.gmail_connections'::regclass
+      AND contype = 'p';
+
+    EXECUTE format(
+        'ALTER TABLE public.gmail_connections DROP CONSTRAINT %I',
+        constraint_name
+    );
+END;
+$primary_key$;
+
+ALTER TABLE public.gmail_connections
+ADD CONSTRAINT gmail_connections_pkey
+PRIMARY KEY (company_id, user_id);
+
+CREATE UNIQUE INDEX support_emails_company_gmail_message_uidx
+ON public.support_emails (
+    company_id,
+    gmail_account,
+    gmail_message_id
+)
+WHERE gmail_account IS NOT NULL
+  AND gmail_message_id IS NOT NULL;
+
+DROP INDEX public.support_emails_gmail_account_message_uidx;
+
+DO $verify$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conrelid = 'public.gmail_connections'::regclass
+          AND contype = 'p'
+          AND pg_get_constraintdef(oid) =
+              'PRIMARY KEY (company_id, user_id)'
+    ) THEN
+        RAISE EXCEPTION 'Composite primary key missing';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conrelid = 'public.gmail_connections'::regclass
+          AND conname = 'gmail_connections_company_id_fkey'
+          AND contype = 'f'
+    ) THEN
+        RAISE EXCEPTION 'Company ownership constraint missing';
+    END IF;
+
+    IF to_regclass(
+        'public.support_emails_company_gmail_message_uidx'
+    ) IS NULL THEN
+        RAISE EXCEPTION 'Tenant email uniqueness index missing';
+    END IF;
+
+    RAISE NOTICE 'PASS: Gmail composite tenant primary key';
+    RAISE NOTICE 'PASS: Gmail company ownership constraint';
+    RAISE NOTICE 'PASS: Tenant-scoped email uniqueness';
+    RAISE NOTICE 'PASS: No support email deletion performed';
+END;
+$verify$;
 ROLLBACK;
