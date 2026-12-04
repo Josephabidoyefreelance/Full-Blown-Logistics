@@ -1139,7 +1139,7 @@ BEGIN
 
         INSERT INTO public.gmail_connections (
             company_id, user_id,
-            gmail_address, refresh_token
+            gmail_address, encrypted_refresh_token
         )
         VALUES (
             p_company_id, p_user_id,
@@ -1148,7 +1148,7 @@ BEGIN
         ON CONFLICT (company_id, user_id)
         DO UPDATE SET
             gmail_address = EXCLUDED.gmail_address,
-            refresh_token = EXCLUDED.refresh_token;
+            encrypted_refresh_token = EXCLUDED.encrypted_refresh_token, connected_at = now();
 
     END IF;
 
