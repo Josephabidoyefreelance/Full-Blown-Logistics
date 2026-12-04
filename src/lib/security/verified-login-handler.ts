@@ -1,0 +1,293 @@
+import 'server-only';
+
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+import {
+  beginVerifiedChallenge,
+  completeVerifiedChallenge,
+  type AuthPortal,
+} from '@/lib/security/verified-auth';
+
+function authClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!url || !key) {
+    throw new Error('Authentication unavailable');
+  }
+
+  return createClient(url, key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
+
+function sessionId(token: string): string {
+  const parts = token.split('.');
+
+  if (parts.length !== 3) {
+    throw new Error('Invalid session');
+  }
+
+  const claims = JSON.parse(
+    Buffer.from(parts[1], 'base64url').toString('utf8')
+  );
+
+  const id = claims.session_id;
+
+  if (
+    typeof id !== 'string' ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+  ) {
+    throw new Error('Invalid session');
+  }
+
+  return id;
+}
+
+function response(body: object, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: {
+      'Cache-Control': 'private, no-store',
+    },
+  });
+}
+
+async function verifyCaptcha(
+  token: string,
+  hostname: string,
+  portal: AuthPortal
+): Promise<boolean> {
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+
+  if (!secret || !token || token.length > 2048) {
+    return false;
+  }
+
+  const result = await fetch(
+    'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+    {
+      method: 'POST',
+      body: new URLSearchParams({
+        secret,
+        response: token,
+      }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10000),
+    }
+  );
+
+  if (!result.ok) return false;
+
+  const data = await result.json();
+
+  return data.success === true &&
+    data.hostname === hostname &&
+    data.action === `${portal}_login`;
+}
+
+export async function verifiedLogin(
+  request: NextRequest,
+  portal: AuthPortal
+) {
+  const cookieName = `jaad_${portal}_login_challenge`;
+  const cookiePath = `/api/${portal}/verified-login`;
+
+  const cookieOptions = {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'strict' as const,
+    path: cookiePath,
+    maxAge: 600,
+  };
+
+  try {
+    const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
+
+    if (!configuredOrigin) {
+      return response({ error: 'Authentication unavailable' }, 503);
+    }
+
+    const expectedOrigin = new URL(configuredOrigin).origin;
+
+    if (request.headers.get('origin') !== expectedOrigin) {
+      return response({ error: 'Request rejected' }, 403);
+    }
+
+    if (
+      !request.headers.get('content-type')
+        ?.startsWith('application/json')
+    ) {
+      return response({ error: 'Invalid request' }, 415);
+    }
+
+    const reader = request.body?.getReader();
+
+    if (!reader) {
+      return response({ error: 'Invalid request' }, 400);
+    }
+
+    const chunks: Uint8Array[] = [];
+    let length = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) break;
+
+      length += value.byteLength;
+
+      if (length > 16384) {
+        await reader.cancel();
+        return response({ error: 'Request too large' }, 413);
+      }
+
+      chunks.push(value);
+    }
+
+    const body = JSON.parse(
+      Buffer.concat(chunks).toString('utf8')
+    );
+
+    const email =
+      typeof body.email === 'string'
+        ? body.email.trim().toLowerCase()
+        : '';
+
+    if (
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
+      return response({ error: 'Invalid credentials' }, 400);
+    }
+
+    const client = authClient();
+
+    if (body.action === 'begin') {
+      const password = body.password;
+      const captchaToken = body.captchaToken;
+
+      if (
+        typeof password !== 'string' ||
+        !password ||
+        password.length > 1024 ||
+        typeof captchaToken !== 'string'
+      ) {
+        return response({ error: 'Invalid credentials' }, 400);
+      }
+
+      const captchaPassed = await verifyCaptcha(
+        captchaToken,
+        new URL(expectedOrigin).hostname,
+        portal
+      );
+
+      if (!captchaPassed) {
+        return response({ error: 'Security verification failed' }, 403);
+      }
+
+      const { data, error } =
+        await client.auth.signInWithPassword({
+          email,
+          password,
+        });
+
+      if (error || !data.user || !data.session) {
+        return response({ error: 'Authentication failed' }, 401);
+      }
+
+      const challenge = await beginVerifiedChallenge(
+        portal,
+        data.user.id,
+        sessionId(data.session.access_token)
+      );
+
+      const { error: otpError } =
+        await client.auth.signInWithOtp({
+          email,
+          options: {
+            shouldCreateUser: false,
+          },
+        });
+
+      if (otpError) {
+        return response({ error: 'Unable to send verification code' }, 400);
+      }
+
+      const result = response({
+        success: true,
+        requiresOtp: true,
+      });
+
+      result.cookies.set(
+        cookieName,
+        challenge,
+        cookieOptions
+      );
+
+      return result;
+    }
+
+    if (body.action === 'complete') {
+      const token = body.token;
+      const challenge = request.cookies.get(cookieName)?.value;
+
+      if (
+        !challenge ||
+        !/^[a-f0-9]{64}$/.test(challenge) ||
+        typeof token !== 'string' ||
+        !/^[0-9]{6,10}$/.test(token)
+      ) {
+        return response({ error: 'Invalid verification request' }, 400);
+      }
+
+      const { data, error } =
+        await client.auth.verifyOtp({
+          email,
+          token,
+          type: 'email',
+        });
+
+      if (error || !data.user || !data.session) {
+        return response({ error: 'Verification failed' }, 401);
+      }
+
+      const accepted = await completeVerifiedChallenge(
+        portal,
+        data.user.id,
+        sessionId(data.session.access_token),
+        challenge
+      );
+
+      if (!accepted) {
+        await client.auth.signOut({ scope: 'local' });
+
+        return response({ error: 'Authentication rejected' }, 403);
+      }
+
+      const result = response({
+        success: true,
+        session: {
+          access_token: data.session.access_token,
+          refresh_token: data.session.refresh_token,
+        },
+      });
+
+      result.cookies.set(cookieName, '', {
+        ...cookieOptions,
+        maxAge: 0,
+      });
+
+      return result;
+    }
+
+    return response({ error: 'Invalid action' }, 400);
+
+  } catch {
+    return response({ error: 'Authentication failed' }, 400);
+  }
+}
