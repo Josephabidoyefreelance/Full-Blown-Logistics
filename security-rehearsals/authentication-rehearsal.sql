@@ -525,4 +525,65 @@ public.jaad_begin_admin_verified_login(uuid,uuid,text),
 public.jaad_complete_admin_verified_login(uuid,uuid,text)
 TO service_role;
 
+
+DO $patch$
+DECLARE
+    item record;
+    removed integer := 0;
+BEGIN
+    FOR item IN
+        SELECT c.conname
+        FROM pg_constraint c
+        JOIN pg_attribute a
+          ON a.attrelid = c.conrelid
+         AND a.attnum = ANY(c.conkey)
+        WHERE c.conrelid =
+            'jaad_auth_security.login_challenges'::regclass
+          AND c.confrelid = 'auth.sessions'::regclass
+          AND c.contype = 'f'
+          AND a.attname = 'password_session_id'
+    LOOP
+        EXECUTE format(
+            'ALTER TABLE jaad_auth_security.login_challenges DROP CONSTRAINT %I',
+            item.conname
+        );
+
+        removed := removed + 1;
+    END LOOP;
+
+    IF removed <> 1 THEN
+        RAISE EXCEPTION
+            'Unexpected password session constraint count: %',
+            removed;
+    END IF;
+END;
+$patch$;
+
+CREATE UNIQUE INDEX jaad_challenge_password_session_unique
+ON jaad_auth_security.login_challenges(password_session_id);
+
+DO $verify$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM pg_constraint c
+        JOIN pg_attribute a
+          ON a.attrelid = c.conrelid
+         AND a.attnum = ANY(c.conkey)
+        WHERE c.conrelid =
+            'jaad_auth_security.login_challenges'::regclass
+          AND c.confrelid = 'auth.sessions'::regclass
+          AND c.contype = 'f'
+          AND a.attname = 'password_session_id'
+    ) THEN
+        RAISE EXCEPTION 'Session deletion dependency remains';
+    END IF;
+
+    RAISE NOTICE
+        'PASS: Password session deletion dependency removed';
+
+    RAISE NOTICE
+        'PASS: Password session replay uniqueness enforced';
+END;
+$verify$;
 ROLLBACK;
