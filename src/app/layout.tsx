@@ -11,12 +11,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({
   children,
+  legal,
 }: Readonly<{
   children: React.ReactNode;
+  legal: React.ReactNode;
 }>) {
   return (
     <html lang="en" className="h-full antialiased" style={{ backgroundColor: "#171717", colorScheme: "dark" }}>
-      <body className="min-h-full flex flex-col font-sans" style={{ backgroundColor: "#171717" }}>{children}</body>
+      <body className="min-h-full flex flex-col font-sans" style={{ backgroundColor: "#171717" }}>{children}{legal}</body>
     </html>
   );
 }

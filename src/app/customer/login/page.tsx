@@ -563,8 +563,8 @@ export default function CustomerLoginPage() {
         <div className="jaad-legal-footer">
           By continuing, you agree to
           <br />
-          <PolicyPdfLink title="Terms of Service" href="/documents/JAAD-LOGISTICS-Terms-of-Service.pdf" className="underline" /> and{' '}
-          <PolicyPdfLink title="Privacy Policy" href="/documents/JAAD-LOGISTICS-Privacy-Policy.pdf" className="underline" />.
+          <PolicyPdfLink title="Terms of Service" href="/terms-of-service" className="underline" /> and{' '}
+          <PolicyPdfLink title="Privacy Policy" href="/privacy-policy" className="underline" />.
         </div>
       </div>
     </div>

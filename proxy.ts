@@ -17,6 +17,11 @@ export async function proxy(request: NextRequest) {
 
   const publicRoutes = [
     "/privacy-policy",
+    "/terms-of-service",
+    "/user-agreement",
+    "/cookie-policy",
+    "/customer-protection",
+    "/data-processing-addendum",
     "/",
     "/erp",
     "/admin/login",
