@@ -35,7 +35,7 @@ export async function bindVerifiedCall(
 
   const { data: intent, error } = await db
     .from('support_calls')
-    .select('id, company_id, initiated_by, number, intent_expires_at, twilio_call_sid')
+    .select('id, company_id, initiated_by, initiating_session_id, initiating_portal, number, intent_expires_at, twilio_call_sid')
     .eq('call_intent_id', intentId)
     .maybeSingle();
 
@@ -47,11 +47,32 @@ export async function bindVerifiedCall(
     !intent ||
     !intent.company_id ||
     !intent.initiated_by ||
+    !intent.initiating_session_id ||
+    (
+      intent.initiating_portal !== 'internal' &&
+      intent.initiating_portal !== 'customer'
+    ) ||
+    (
+      intent.initiating_portal === 'customer' &&
+      process.env.CUSTOMER_ERP_TENANT_MODE !== 'enabled'
+    ) ||
     intent.number !== number ||
     !intent.intent_expires_at ||
     Date.parse(intent.intent_expires_at) <= Date.now() ||
     intent.twilio_call_sid !== null
   ) {
+    return null;
+  }
+
+  const { data: sessionAllowed, error: sessionError } =
+    await db.rpc('jaad_call_session_authorized', {
+      p_user_id: intent.initiated_by,
+      p_session_id: intent.initiating_session_id,
+      p_company_id: intent.company_id,
+      p_portal: intent.initiating_portal
+    });
+
+  if (sessionError || sessionAllowed !== true) {
     return null;
   }
 

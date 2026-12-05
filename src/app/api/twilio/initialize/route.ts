@@ -17,6 +17,25 @@ export async function POST(request: Request) {
       );
     }
 
+    const { data: claimsData, error: claimsError } =
+      await db.auth.getClaims();
+
+    const claims = claimsData?.claims;
+    const sessionId = claims?.session_id;
+
+    if (
+      claimsError ||
+      claims?.sub !== user.id ||
+      claims?.is_anonymous === true ||
+      typeof sessionId !== 'string' ||
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(sessionId)
+    ) {
+      return NextResponse.json(
+        { error: 'Verified session required' },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
     const context = body.context;
 
@@ -83,6 +102,21 @@ export async function POST(request: Request) {
       }
     });
 
+    const { data: sessionAllowed, error: sessionError } =
+      await service.rpc('jaad_call_session_authorized', {
+        p_user_id: user.id,
+        p_session_id: sessionId,
+        p_company_id: access.companyId,
+        p_portal: context
+      });
+
+    if (sessionError || sessionAllowed !== true) {
+      return NextResponse.json(
+        { error: 'Session authorization denied' },
+        { status: 403 }
+      );
+    }
+
     const intent = createCallIntent();
     const identity = buildCallIdentity(
       access.companyId,
@@ -94,6 +128,8 @@ export async function POST(request: Request) {
       .insert({
         company_id: access.companyId,
         initiated_by: user.id,
+        initiating_session_id: sessionId,
+        initiating_portal: context,
         number,
         status: 'Call attempt logged',
         call_intent_id: intent.id,
