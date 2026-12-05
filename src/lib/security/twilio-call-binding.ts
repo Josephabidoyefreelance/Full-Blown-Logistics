@@ -1,0 +1,102 @@
+import twilio from 'twilio';
+import 'server-only';
+import { createClient } from '@supabase/supabase-js';
+import { buildCallIdentity } from '@/lib/security/call-identity';
+
+export async function bindVerifiedCall(
+  params: Record<string, string>
+): Promise<string | null> {
+  const intentId = params.CallIntent ?? '';
+  const sid = params.CallSid ?? '';
+  const number = params.To ?? '';
+  const caller = params.From ?? '';
+
+  if (
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(intentId) ||
+    !/^CA[a-f0-9]{32}$/i.test(sid) ||
+    !/^\+[1-9]\d{7,14}$/.test(number)
+  ) {
+    return null;
+  }
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!url || !key) {
+    throw new Error('Call binding unavailable.');
+  }
+
+  const db = createClient(url, key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false
+    }
+  });
+
+  const { data: intent, error } = await db
+    .from('support_calls')
+    .select('id, company_id, initiated_by, number, intent_expires_at, twilio_call_sid')
+    .eq('call_intent_id', intentId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error('Call intent lookup failed.');
+  }
+
+  if (
+    !intent ||
+    !intent.company_id ||
+    !intent.initiated_by ||
+    intent.number !== number ||
+    !intent.intent_expires_at ||
+    Date.parse(intent.intent_expires_at) <= Date.now() ||
+    intent.twilio_call_sid !== null
+  ) {
+    return null;
+  }
+
+  const identity = buildCallIdentity(
+    intent.company_id,
+    intent.initiated_by
+  );
+
+  if (caller !== `client:${identity}`) {
+    return null;
+  }
+
+  const accountSid = process.env.TWILIO_ACCOUNT_SID;
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
+
+  if (!accountSid || !authToken) {
+    throw new Error('Provider verification unavailable.');
+  }
+
+  const provider = twilio(accountSid, authToken);
+  const providerCall = await provider.calls(sid).fetch();
+
+  if (
+    providerCall.sid !== sid ||
+    providerCall.accountSid !== accountSid ||
+    providerCall.from !== `client:${identity}` ||
+    providerCall.parentCallSid
+  ) {
+    return null;
+  }
+
+  const { data: callId, error: bindError } = await db.rpc(
+    'jaad_bind_verified_call_sid',
+    {
+      p_intent_id: intentId,
+      p_company_id: intent.company_id,
+      p_user_id: intent.initiated_by,
+      p_number: number,
+      p_sid: sid
+    }
+  );
+
+  if (bindError) {
+    throw new Error('Verified call binding failed.');
+  }
+
+  return typeof callId === 'string' ? callId : null;
+}

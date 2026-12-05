@@ -1,3 +1,4 @@
+import { bindVerifiedCall } from '@/lib/security/twilio-call-binding';
 import { NextRequest, NextResponse } from 'next/server';
 import twilio from 'twilio';
 
@@ -13,27 +14,78 @@ function xml(body: string, status = 200) {
   });
 }
 
-function publicBaseUrl(request: NextRequest) {
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (configured) return configured.replace(/\/+$/, '');
-  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
-  const proto = request.headers.get('x-forwarded-proto') ?? 'https';
-  if (host && !host.includes('localhost') && !host.startsWith('127.0.0.1')) {
-    return `${proto}://${host}`;
+function publicBaseUrl(_request: NextRequest) {
+  try {
+    const origin = new URL(
+      process.env.TWILIO_WEBHOOK_PUBLIC_ORIGIN ?? ''
+    );
+
+    if (
+      origin.protocol !== 'https:' ||
+      origin.pathname !== '/' ||
+      origin.search || origin.hash ||
+      origin.username || origin.password
+    ) return null;
+
+    return origin.origin;
+  } catch {
+    return null;
   }
-  return null;
+}
+
+
+/** Twilio voice TwiML must never be generated for unsigned web requests. */
+async function verifyTwilioRequest(request: NextRequest, token: string): Promise<{ valid: boolean; to: string }> {
+  const signature = request.headers.get('x-twilio-signature') ?? '';
+  if (!signature || !publicBaseUrl(request)) return { valid: false, to: '' };
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return { valid: false, to: '' };
+  }
+  const values: Record<string, string> = {};
+  for (const [key, value] of form.entries()) {
+    // Twilio's form-signature verifier expects unique string parameters.
+    if (typeof value !== 'string' || ['__proto__', 'constructor', 'prototype', 'hasOwnProperty'].includes(key) || Object.prototype.hasOwnProperty.call(values, key)) {
+      return { valid: false, to: '' };
+    }
+    values[key] = value;
+  }
+  let callbackUrl = request.url;
+  const publicOrigin = process.env.TWILIO_WEBHOOK_PUBLIC_ORIGIN?.trim();
+  if (publicOrigin) {
+    try {
+      const configured = new URL(publicOrigin);
+      if (configured.protocol !== 'https:' && configured.hostname !== 'localhost') {
+        return { valid: false, to: '' };
+      }
+      const incoming = new URL(request.url);
+      const appBasePath = configured.pathname.replace(/\/$/, '');
+      callbackUrl = `${configured.origin}${appBasePath}${incoming.pathname}${incoming.search}`;
+    } catch {
+      return { valid: false, to: '' };
+    }
+  }
+  return {
+    valid: values.AccountSid === process.env.TWILIO_ACCOUNT_SID && twilio.validateRequest(token, signature, callbackUrl, values) && Boolean(await bindVerifiedCall(values)),
+    to: String(values.To ?? '').trim(),
+  };
 }
 
 export async function POST(request: NextRequest) {
   const authToken = process.env.TWILIO_AUTH_TOKEN;
   const callerId = process.env.TWILIO_CALLER_ID;
 
-  if (!authToken || !callerId) {
+  if (!authToken || !callerId || authToken === "STAGING_DISABLED" || callerId === "STAGING_DISABLED") {
     return xml('<?xml version="1.0" encoding="UTF-8"?><Response><Say>Calling is not configured.</Say><Hangup/></Response>', 503);
   }
 
-  const form = await request.formData();
-  const to = String(form.get('To') ?? '').trim();
+  const verified = await verifyTwilioRequest(request, authToken);
+  if (!verified.valid) {
+    return xml('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>', 403);
+  }
+  const to = verified.to;
 
   if (!/^\+?[1-9]\d{7,14}$/.test(to)) {
     return xml('<?xml version="1.0" encoding="UTF-8"?><Response><Say>Enter a valid destination phone number in international format.</Say><Hangup/></Response>', 400);

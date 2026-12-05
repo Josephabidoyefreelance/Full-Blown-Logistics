@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { logSupportCall, updateSupportCallStatus, saveSupportCallSid } from './actions';
+import { logSupportCall, updateSupportCallStatus } from './actions';
 import type { Device as TwilioDeviceType, Call as TwilioCallType } from '@twilio/voice-sdk';
 
 type Call = { id: string; number: string; status: string; created_at: string };
@@ -219,7 +219,7 @@ export default function CallPanel({ history }: { history: Call[] }) {
       setError('Enter a phone number before placing a call.');
       return;
     }
-    if (!/^\+?[1-9]\d{7,14}$/.test(destination)) {
+    if (!/^\+[1-9]\d{7,14}$/.test(destination)) {
       setError('Enter a valid phone number in international format, for example +2348012345678.');
       return;
     }
@@ -237,7 +237,46 @@ export default function CallPanel({ history }: { history: Call[] }) {
       try {
         intentionalHangupRef.current = false;
         setCallState(`Calling ${destination}…`);
-        const call = await device.connect({ params: { To: destination } });
+        const initialized = await fetch('/api/twilio/initialize', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            context: 'internal',
+            number: destination
+          })
+        });
+
+        const intent = await readApiJson(initialized);
+
+        if (!intent.callId || !intent.intentId) {
+          throw new Error('Secure call initialization failed.');
+        }
+
+        if (attempt !== callAttemptRef.current || intentionalHangupRef.current) {
+          dialingRef.current = false;
+          router.refresh();
+          return;
+        }
+
+        const freshToken = await readApiJson(
+          await fetch('/api/twilio/token', { cache: 'no-store' })
+        );
+
+        device.updateToken(freshToken.token);
+
+        if (attempt !== callAttemptRef.current || intentionalHangupRef.current) {
+          dialingRef.current = false;
+          router.refresh();
+          return;
+        }
+
+        const call = await device.connect({
+          params: {
+            To: destination,
+            CallIntent: intent.intentId
+          }
+        });
         if (attempt !== callAttemptRef.current || intentionalHangupRef.current) {
           call.disconnect();
           dialingRef.current = false;
@@ -251,17 +290,11 @@ export default function CallPanel({ history }: { history: Call[] }) {
 
         // Save the local Voice SDK lifecycle to the same history row. This works
         // on localhost too; it does not rely on Twilio reaching a localhost webhook.
-        let supportCallId: string | null = null;
+        const supportCallId: string = intent.callId;
         let pendingStatus: string | null = null;
         let wasAccepted = false;
         let statusWriteInProgress = false;
         let terminalStatus: string | null = null;
-        const saveProviderSid = async () => {
-          const sid = String(call.parameters?.CallSid ?? '');
-          if (!supportCallId || !/^CA[a-f0-9]{32}$/i.test(sid)) return;
-          const result = await saveSupportCallSid(supportCallId, sid);
-          if (result.error) setNotice(`Call SID could not be saved: ${result.error}`);
-        };
 
         const persistStatus = async (status: string) => {
           if (!supportCallId) {
@@ -289,13 +322,10 @@ export default function CallPanel({ history }: { history: Call[] }) {
 
         call.on('ringing', () => {
           setCallState(`Ringing ${destination}…`);
-          void persistStatus('Ringing');
         });
         call.on('accept', () => {
-          void saveProviderSid();
           wasAccepted = true;
           setCallState(`Connected to ${destination}`);
-          void persistStatus('Answered');
         });
         call.on('reject', () => {
           dialingRef.current = false;
@@ -307,7 +337,6 @@ export default function CallPanel({ history }: { history: Call[] }) {
           setSpeakerOn(false);
           setCallState('Ready to call');
           setNotice(null);
-          void persistStatus(terminalStatus);
           router.refresh();
         });
         call.on('cancel', () => {
@@ -322,7 +351,6 @@ export default function CallPanel({ history }: { history: Call[] }) {
           setCallState('Ready to call');
           if (!wasAccepted) {
             terminalStatus = wasUserHangup ? 'Declined / Busy' : (terminalStatus || 'Unanswered');
-            void persistStatus(terminalStatus);
           }
           router.refresh();
         });
@@ -338,7 +366,6 @@ export default function CallPanel({ history }: { history: Call[] }) {
           setCallState('Ready to call');
           setNotice(null);
           const finalStatus = wasAccepted ? 'Answered' : (terminalStatus || (wasUserHangup ? 'Declined / Busy' : 'Unanswered'));
-          void persistStatus(finalStatus);
           router.refresh();
         });
         call.on('error', (err) => {
@@ -362,34 +389,15 @@ export default function CallPanel({ history }: { history: Call[] }) {
             setError(null);
             setNotice(null);
             terminalStatus = wasAccepted ? 'Answered' : (wasUserHangup ? 'Declined / Busy' : 'Failed');
-            void persistStatus(terminalStatus);
           } else {
             setError(message || 'The call could not be connected.');
             terminalStatus = 'Failed';
-            void persistStatus('Failed');
           }
           intentionalHangupRef.current = false;
           router.refresh();
         });
 
-        const logData = new FormData();
-        logData.set('number', destination);
-        const result = await logSupportCall(logData, 'Initiated via Twilio');
-        if (result?.error) {
-          setNotice(`Call started, but call history could not be saved: ${result.error}`);
-        } else if (result?.id) {
-          supportCallId = result.id;
-          void saveProviderSid();
-          if (pendingStatus) {
-            const nextStatus = pendingStatus;
-            pendingStatus = null;
-            void persistStatus(nextStatus);
-          }
-          setNotice(null);
-          router.refresh();
-        } else {
-          setNotice('Call started, but the history row ID was not returned.');
-        }
+        router.refresh();
       } catch (err) {
         dialingRef.current = false;
         if (attempt !== callAttemptRef.current || intentionalHangupRef.current) return;
