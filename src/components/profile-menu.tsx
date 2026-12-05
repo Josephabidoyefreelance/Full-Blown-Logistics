@@ -1,10 +1,11 @@
-﻿'use client';
+'use client';
 
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 
 type Props = {
+  portal?: 'internal' | 'erp' | 'customer';
   userId: string;
   name: string;
   role: string;
@@ -26,13 +27,13 @@ type Settings = {
 };
 
 const CURRENCIES = [
-  ['NGN', 'Nigerian Naira (â‚¦)'], ['USD', 'US Dollar ($)'], ['GBP', 'British Pound (Â£)'],
-  ['EUR', 'Euro (â‚¬)'], ['CAD', 'Canadian Dollar (C$)'], ['AUD', 'Australian Dollar (A$)'],
-  ['NZD', 'New Zealand Dollar (NZ$)'], ['GHS', 'Ghanaian Cedi (GHâ‚µ)'], ['KES', 'Kenyan Shilling (KSh)'],
-  ['ZAR', 'South African Rand (R)'], ['INR', 'Indian Rupee (â‚¹)'], ['AED', 'UAE Dirham (Ø¯.Ø¥)'],
-  ['XOF', 'West African CFA franc'], ['XAF', 'Central African CFA franc'], ['JPY', 'Japanese Yen (Â¥)'],
-  ['CNY', 'Chinese Yuan (Â¥)'], ['CHF', 'Swiss Franc (CHF)'], ['SGD', 'Singapore Dollar (S$)'],
-  ['BRL', 'Brazilian Real (R$)'], ['MXN', 'Mexican Peso ($)'], ['SAR', 'Saudi Riyal (ï·¼)'],
+  ['NGN', 'Nigerian Naira (₦)'], ['USD', 'US Dollar ($)'], ['GBP', 'British Pound (£)'],
+  ['EUR', 'Euro (€)'], ['CAD', 'Canadian Dollar (C$)'], ['AUD', 'Australian Dollar (A$)'],
+  ['NZD', 'New Zealand Dollar (NZ$)'], ['GHS', 'Ghanaian Cedi (GH₵)'], ['KES', 'Kenyan Shilling (KSh)'],
+  ['ZAR', 'South African Rand (R)'], ['INR', 'Indian Rupee (₹)'], ['AED', 'UAE Dirham (د.إ)'],
+  ['XOF', 'West African CFA franc'], ['XAF', 'Central African CFA franc'], ['JPY', 'Japanese Yen (¥)'],
+  ['CNY', 'Chinese Yuan (¥)'], ['CHF', 'Swiss Franc (CHF)'], ['SGD', 'Singapore Dollar (S$)'],
+  ['BRL', 'Brazilian Real (R$)'], ['MXN', 'Mexican Peso ($)'], ['SAR', 'Saudi Riyal (﷼)'],
 ] as const;
 
 const emptySettings = (email: string): Settings => ({
@@ -40,9 +41,17 @@ const emptySettings = (email: string): Settings => ({
   currency: 'NGN', tax_rate: '7.5', logo_url: '',
 });
 
-export default function ProfileMenu({ userId, name, role, email, avatarUrl, workspaceDisplayName }: Props) {
+export default function ProfileMenu({ userId, name, role, email, avatarUrl, workspaceDisplayName, portal = 'customer' }: Props) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
+  const settingsEndpoint = portal === 'customer'
+    ? '/api/customer/workspace-settings'
+    : '/api/internal/workspace-settings';
+  const logoEndpoint = portal === 'customer'
+    ? '/api/customer/workspace-logo'
+    : '/api/internal/workspace-logo';
+  const [canEditWorkspace, setCanEditWorkspace] = useState(false);
+  const [profileReady, setProfileReady] = useState(false);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -53,6 +62,10 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
 
   useEffect(() => {
     let cancelled = false;
+    setCanEditWorkspace(false);
+    setProfileReady(false);
+    setCustomerId('');
+    setSignedLogoUrl('');
     (async () => {
       if (open) { setError(''); setMessage(''); }
       const { data: profile, error: profileError } = await supabase
@@ -65,7 +78,8 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
        // Always load personal details, even when the customer ERP is locked.
        // Display name comes from the same server-rendered workspace header.
        // It is display-only: profile affiliation is not proof of tenant write access.
-       const fallbackNames = (profile?.full_name ?? name).trim().split(/\s+/);
+       setProfileReady(!profileError);
+        const fallbackNames = (profile?.full_name ?? name).trim().split(/\s+/);
        const personal = {
          first_name: profile?.first_name ?? fallbackNames[0] ?? '',
          last_name: profile?.last_name ?? fallbackNames.slice(1).join(' '),
@@ -75,7 +89,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
        setCustomerId('');
        setSettings({ ...emptySettings(email), ...personal, company_name: workspaceDisplayName ?? "" });
        try {
-         const response = await fetch('/api/customer/workspace-settings', { cache: 'no-store' });
+         const response = await fetch(settingsEndpoint, { cache: 'no-store' });
          if (cancelled) return;
          if (!response.ok) {
            const info = await response.json().catch(() => ({}));
@@ -85,8 +99,9 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
          const tenant = await response.json();
          if (cancelled) return;
          setCustomerId(tenant.company_id ?? '');
+          setCanEditWorkspace(tenant.is_owner === true);
          // Logo image uses a short-lived signed URL, even when the bucket is private.
-         void fetch('/api/customer/workspace-logo', { cache: 'no-store' })
+         void fetch(logoEndpoint, { cache: 'no-store' })
            .then((r) => r.ok ? r.json() : null)
            .then((data) => { if (!cancelled) setSignedLogoUrl(typeof data?.url === 'string' ? data.url : ''); })
            .catch(() => { if (!cancelled) setSignedLogoUrl(''); });
@@ -103,7 +118,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
        }
     })();
     return () => { cancelled = true; };
-  }, [open, userId, email, name, supabase, workspaceDisplayName]);
+  }, [open, userId, email, name, supabase, workspaceDisplayName, settingsEndpoint, logoEndpoint]);
 
   function update<K extends keyof Settings>(key: K, value: Settings[K]) {
     setSettings((current) => ({ ...current, [key]: value }));
@@ -114,7 +129,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
   async function resolveCompanyId(): Promise<string | null> {
     if (customerId) return customerId;
     try {
-      const response = await fetch('/api/customer/workspace-settings', { cache: 'no-store' });
+      const response = await fetch(settingsEndpoint, { cache: 'no-store' });
       const info = await response.json().catch(() => ({}));
       if (!response.ok || typeof info.company_id !== 'string' ||
           !/^[0-9a-f-]{36}$/i.test(info.company_id)) {
@@ -133,6 +148,10 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
     const file = event.target.files?.[0];
     event.target.value = ''; // Selecting the same image twice should still trigger upload
     if (!file) return;
+    if (!canEditWorkspace || !customerId) {
+      setError('Workspace logo editing is not authorized.');
+      return;
+    }
     setError(''); setMessage('');
     const companyId = await resolveCompanyId();
     if (!companyId) return;
@@ -151,11 +170,11 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
     // from the authenticated workspace and verifies ownership and existence.
     let saved: Response;
     try {
-      saved = await fetch('/api/customer/workspace-settings', {
+      saved = await fetch(settingsEndpoint, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           company_name: settings.company_name, currency: settings.currency, tax_rate: Number(settings.tax_rate),
-          business_address: settings.business_address, logo_path: path,
+          company_id: companyId, business_address: settings.business_address, logo_path: path,
         }),
       });
     } catch {
@@ -177,7 +196,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
       detail: { companyId, logoUrl: savedLogoResult.logo_url },
     }));
     window.dispatchEvent(new Event('jaad:workspace-preferences-updated'));
-    const preview = await fetch('/api/customer/workspace-logo', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+    const preview = await fetch(logoEndpoint, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
     setSignedLogoUrl(typeof preview?.url === 'string' ? preview.url : '');
     setMessage('Company logo saved to your workspace.');
     setBusy(false);
@@ -187,7 +206,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(''); setMessage('');
     const tax = Number(settings.tax_rate);
-    if (!Number.isFinite(tax) || tax < 0 || tax > 100) {
+    if (canEditWorkspace && (!Number.isFinite(tax) || tax < 0 || tax > 100)) {
       setError('Tax must be a number from 0 to 100.'); setBusy(false); return;
     }
     // Never grant broad UPDATE on profiles: a narrow, self-only RPC edits
@@ -208,12 +227,12 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
       if (emailError) { setError(`Personal details saved, but email update failed: ${emailError.message}`); setBusy(false); return; }
       emailConfirmationPending = true;
     }
-    const verifiedCompanyId = customerId || await resolveCompanyId();
+    const verifiedCompanyId = canEditWorkspace ? customerId : '';
     if (verifiedCompanyId) {
-      const response = await fetch('/api/customer/workspace-settings', {
+      const response = await fetch(settingsEndpoint, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         // No logo_url here: a stale browser image must never block currency/tax saving.
-        body: JSON.stringify({company_name:settings.company_name,currency:settings.currency,tax_rate:tax,business_address:settings.business_address}),
+        body: JSON.stringify({company_id:verifiedCompanyId,company_name:settings.company_name,currency:settings.currency,tax_rate:tax,business_address:settings.business_address}),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.ok || result.company_id !== verifiedCompanyId) {
@@ -234,10 +253,10 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
         detail: { companyId: verifiedCompanyId, logoUrl: String(result.logo_url ?? '') },
       }));
     } else {
-      setError('Personal details saved, but company settings were not saved because the authorized workspace could not be loaded.');
+      setMessage(emailConfirmationPending ? 'Personal details saved. Confirm your new email.' : 'Personal details saved. Workspace settings unchanged.');
       setBusy(false); return;
     }
-    setMessage(emailConfirmationPending ? 'Settings permanently saved. Confirm your email using the verification message.' : 'Workspace settings saved and verified.');
+    setMessage(emailConfirmationPending ? 'Settings saved. Confirm your new email using the verification message.' : 'Workspace settings saved and verified.');
     setBusy(false);
     router.refresh();
   }
@@ -245,7 +264,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
   async function changePassword() {
     setBusy(true); setError(''); setMessage('');
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/admin/update-password`,
+      redirectTo: `${window.location.origin}/${portal === 'customer' ? 'customer' : 'admin'}/reset-password`,
     });
     if (resetError) setError(`Password reset email could not be sent: ${resetError.message}`);
     else setMessage(`Password reset instructions sent to ${email}.`);
@@ -255,7 +274,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
   async function signOut() {
     setBusy(true);
     await supabase.auth.signOut();
-    window.location.assign('/customer/login');
+    window.location.assign(portal === 'customer' ? '/customer/login' : '/admin/login');
   }
 
   const initials = `${settings.first_name[0] ?? name[0] ?? '?'}${settings.last_name[0] ?? ''}`.toUpperCase();
@@ -270,12 +289,12 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
         <section role="dialog" aria-modal="true" aria-labelledby="workspace-settings-title" className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-neutral-700 bg-white p-5 text-neutral-900 shadow-2xl dark:bg-neutral-900 dark:text-neutral-100 sm:p-7">
           <div className="mb-5 flex items-start justify-between gap-4">
             <div><p className="text-xs font-semibold uppercase tracking-[.18em] text-red-600">Account settings</p><h2 id="workspace-settings-title" className="mt-1 text-xl font-bold">Profile &amp; workspace</h2><p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Manage your details and the company identity used in your workspace.</p></div>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Close settings" className="rounded-lg px-3 py-2 text-xl hover:bg-neutral-100 dark:hover:bg-neutral-800">Ã—</button>
+            <button type="button" onClick={() => setOpen(false)} aria-label="Close settings" className="rounded-lg px-3 py-2 text-xl hover:bg-neutral-100 dark:hover:bg-neutral-800">×</button>
           </div>
           <div className="mb-5 flex items-center gap-3 rounded-xl border border-neutral-200 p-3 dark:border-neutral-700">
             <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-red-50 text-sm font-bold text-red-700 dark:bg-red-950 dark:text-red-200">{signedLogoUrl ? <img src={signedLogoUrl} alt="Company logo" className="h-full w-full object-contain" /> : initials || '?'}</div>
-            <div className="min-w-0 flex-1"><div className="font-semibold">{settings.company_name || 'Your company / workspace'}</div><div className="truncate text-xs text-neutral-500">{email} Â· {role}</div></div>
-            <label className="cursor-pointer rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800">Upload logo<input type="file" disabled={busy} accept="image/png,image/jpeg,image/webp" className="hidden" onChange={uploadLogo} /></label>
+            <div className="min-w-0 flex-1"><div className="font-semibold">{settings.company_name || 'Your company / workspace'}</div><div className="truncate text-xs text-neutral-500">{email} · {role}</div></div>
+            <label className="cursor-pointer rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800">Upload logo<input type="file" disabled={busy || !canEditWorkspace} accept="image/png,image/jpeg,image/webp" className="hidden" onChange={uploadLogo} /></label>
           </div>
           <form onSubmit={save} className="space-y-5">
             <div><h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-neutral-500">Personal details</h3><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -286,15 +305,15 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
             </div></div>
             <div><h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-neutral-500">Company / tenant workspace</h3><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Company name" value={settings.company_name} readOnly onChange={(v) => update('company_name', v)} />
-              <Field label="Business address" value={settings.business_address} onChange={(v) => update('business_address', v)} />
-              <label className="block text-sm"><span className="mb-1.5 block font-medium">Workspace currency</span><select value={settings.currency} onChange={(e) => update('currency', e.target.value)} className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 outline-none focus:border-red-500 dark:border-neutral-600 dark:bg-neutral-800">{CURRENCIES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
-              <Field label="Tax rate (%) â€” default 7.5" type="number" value={settings.tax_rate} onChange={(v) => update('tax_rate', v)} min="0" max="100" step="0.01" />
+              <Field label="Business address" readOnly={!canEditWorkspace} value={settings.business_address} onChange={(v) => update('business_address', v)} />
+              <label className="block text-sm"><span className="mb-1.5 block font-medium">Workspace currency</span><select disabled={!canEditWorkspace} value={settings.currency} onChange={(e) => update('currency', e.target.value)} className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 outline-none focus:border-red-500 dark:border-neutral-600 dark:bg-neutral-800">{CURRENCIES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
+              <Field label="Tax rate (%) — default 7.5" type="number" readOnly={!canEditWorkspace} value={settings.tax_rate} onChange={(v) => update('tax_rate', v)} min="0" max="100" step="0.01" />
             </div><p className="mt-2 text-xs text-neutral-500">Currency and tax apply to features that read the workspace settings. Existing invoices are not automatically recalculated.</p></div>
             {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
             {message && <p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">{message}</p>}
             <div className="flex flex-col-reverse gap-2 border-t border-neutral-200 pt-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex gap-2"><button type="button" onClick={changePassword} disabled={busy} className="rounded-lg border border-neutral-300 px-3 py-2 text-sm hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-600 dark:hover:bg-neutral-800">Send password reset</button><button type="button" onClick={signOut} disabled={busy} className="rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-950/30">Log out</button></div>
-              <div className="flex gap-2"><button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm dark:border-neutral-600">Cancel</button><button type="submit" disabled={busy} className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">{busy ? 'Savingâ€¦' : 'Save changes'}</button></div>
+              <div className="flex gap-2"><button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm dark:border-neutral-600">Cancel</button><button type="submit" disabled={busy || !profileReady} className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">{busy ? 'Saving…' : 'Save changes'}</button></div>
             </div>
           </form>
         </section>

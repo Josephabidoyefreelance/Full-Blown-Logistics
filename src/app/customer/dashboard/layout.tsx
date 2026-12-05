@@ -128,7 +128,7 @@ export default async function CustomerErpLayout({ children }: { children: React.
   <div className="flex min-w-0 flex-1 flex-col">
    <header className="flex shrink-0 items-center justify-between gap-2 border-b border-neutral-200 bg-white px-3 py-2.5 dark:border-neutral-700 dark:bg-neutral-800 sm:px-5 print:hidden">
     <div className="truncate text-xs font-semibold text-neutral-900 dark:text-neutral-100">Dashboard</div>
-    <div className="flex min-w-0 items-center gap-2"><CustomerDigitalClock/><span className="mx-1 hidden h-7 w-px bg-neutral-200 dark:bg-neutral-700 sm:block"/><SoundToggle/><DarkModeToggle/><ProfileMenu userId={user.id} name={profile?.full_name ?? ''} role={role?.name ?? 'Company member'} email={profile?.email ?? user.email ?? ''} avatarUrl={profile?.avatar_url ?? null} workspaceDisplayName={companyName}/></div>
+    <div className="flex min-w-0 items-center gap-2"><CustomerDigitalClock/><span className="mx-1 hidden h-7 w-px bg-neutral-200 dark:bg-neutral-700 sm:block"/><SoundToggle/><DarkModeToggle/><ProfileMenu portal="customer" userId={user.id} name={profile?.full_name ?? ''} role={role?.name ?? 'Company member'} email={profile?.email ?? user.email ?? ''} avatarUrl={profile?.avatar_url ?? null} workspaceDisplayName={companyName}/></div>
    </header>
    <CustomerWorkspacePreferencesProvider><main className="jaad-customer-scroll min-h-0 flex-1 overflow-y-auto p-4 dark:bg-neutral-900 sm:p-5 lg:p-5 print:bg-white print:p-0">{children}</main></CustomerWorkspacePreferencesProvider>
   </div>

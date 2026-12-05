@@ -160,7 +160,7 @@ export default function AdminLoginPage() {
 
   return (
     <main className="min-h-screen bg-[#09090b] text-[#18181b] flex items-center justify-center px-4 py-12 relative" style={{backgroundImage:'radial-gradient(circle at 85% 5%,rgba(180,20,30,.20),transparent 40%)'}}>
-      <Link href="/" className="absolute left-5 top-5 rounded-full border border-red-500 bg-red-600 px-4 py-2 text-xs font-bold !text-white hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500" style={{ backgroundColor: "#dc2626", color: "#ffffff" }}>â† Back to website</Link>
+      <Link href="/" className="absolute left-5 top-5 rounded-full border border-red-500 bg-red-600 px-4 py-2 text-xs font-bold !text-white hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500" style={{ backgroundColor: "#dc2626", color: "#ffffff" }}>Back to website</Link>
       <div className="w-full max-w-[680px] overflow-hidden rounded-[20px] border border-red-600/60 bg-white shadow-[0_24px_100px_rgba(0,0,0,.65)] grid grid-cols-1 md:grid-cols-[.9fr_1.1fr]">
         <section className="bg-[#09090b] min-h-[180px] md:min-h-[410px] flex flex-col items-center justify-center gap-3 p-6 border-b md:border-b-0 md:border-r border-red-700/50">
           <div className="h-24 w-36 relative flex items-center justify-center">

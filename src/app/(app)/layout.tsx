@@ -122,7 +122,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <SoundToggle />
             <NotificationBell notifications={notifications ?? []} />
             <DarkModeToggle />
-            <ProfileMenu
+            <ProfileMenu portal="internal"
               userId={user.id}
               name={fullName}
               role={role?.name ?? 'No role assigned'}
