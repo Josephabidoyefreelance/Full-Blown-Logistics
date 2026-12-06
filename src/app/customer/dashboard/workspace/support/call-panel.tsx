@@ -32,6 +32,34 @@ const keypadRows = [
 ];
 
 export default function CallPanel({ history, crmNumber, onCrmClose }: { history: Call[]; crmNumber?: string; onCrmClose?: () => void }) {
+  const autoStarted = useRef(false);
+  const serverCallId = useRef<string | null>(null);
+  const ending = useRef(false);
+  const [endingCall, setEndingCall] = useState(false);
+  const pendingInit = useRef<Promise<any> | null>(null);
+  async function endCrmCall() {
+    if (ending.current) return;
+    ending.current = true; setEndingCall(true); setShowAudio(false);
+    intentionalHangupRef.current = true; ++callAttemptRef.current;
+    setCallState('Ending call...'); setError(null); activeCallRef.current?.disconnect(); device?.disconnectAll();
+    try {
+      const initialized = await pendingInit.current;
+      const id = serverCallId.current || initialized?.callId;
+      if (id) {
+        const response = await fetch('/api/twilio/end-call', {
+          method: 'POST', credentials: 'same-origin',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({callId:id, context: 'customer'})
+        });
+        await readApiJson(response);
+      }
+      activeCallRef.current?.disconnect(); device?.disconnectAll();
+      onCrmClose?.();
+    } catch (err) {
+      activeCallRef.current?.disconnect(); device?.disconnectAll();
+      setError('Remote termination could not be confirmed. Press End call to retry.');
+    } finally { ending.current = false; setEndingCall(false); }
+  }
   const [number, setNumber] = useState(crmNumber ?? '');
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +78,21 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
   const [callState, setCallState] = useState('Connecting phone…');
   const [callMuted, setCallMuted] = useState(false);
   const [speakerOn, setSpeakerOn] = useState(false);
+  const [showKeypad, setShowKeypad] = useState(false);
+  const [showAudio, setShowAudio] = useState(false);
+  const [audioOutputs, setAudioOutputs] = useState<MediaDeviceInfo[]>([]);
+  const [selectedAudio, setSelectedAudio] = useState('default');
+  const [audioBusy, setAudioBusy] = useState(false);
+  const [sentDigits, setSentDigits] = useState('');
+  const [connectedAt, setConnectedAt] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (connectedAt === null) return;
+    const tick = () => setElapsed(Math.max(0, Math.floor((Date.now() - connectedAt) / 1000)));
+    tick(); const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [connectedAt]);
+
 
   useEffect(() => {
     let mounted = true;
@@ -61,7 +104,9 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
         const payload = await readApiJson(response);
 
         const { Device } = await import('@twilio/voice-sdk');
+        if (!mounted) return;
         createdDevice = new Device(payload.token, { logLevel: 5 });
+        createdDevice.audio?.outgoing(true);
         createdDevice.on('registered', () => {
           if (mounted) {
             setVoiceReady(true);
@@ -69,6 +114,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           }
         });
         createdDevice.on('incoming', async (incoming) => {
+          if (crmNumber) { incoming.reject(); return; }
           if (!mounted) {
             incoming.reject();
             return;
@@ -166,7 +212,8 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
             if (mounted) setError('Could not refresh the phone session. Reload this page.');
           }
         });
-        await createdDevice.register();
+        if (crmNumber) { setVoiceReady(true); setCallState("Ready to call"); }
+        else await createdDevice.register();
         if (mounted) setDevice(createdDevice);
       } catch (err) {
         if (mounted) {
@@ -180,6 +227,8 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
     void setupDevice();
     return () => {
       mounted = false;
+      callAttemptRef.current++;
+      intentionalHangupRef.current = true;
       if (createdDevice) void createdDevice.destroy();
     };
   }, []);
@@ -237,7 +286,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
       try {
         intentionalHangupRef.current = false;
         setCallState(`Calling ${destination}…`);
-        const initialized = await fetch('/api/twilio/initialize', {
+        const initRequest = fetch('/api/twilio/initialize', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
@@ -247,7 +296,9 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           })
         });
 
-        const intent = await readApiJson(initialized);
+                pendingInit.current = initRequest.then(readApiJson);
+        const intent = await pendingInit.current;
+        serverCallId.current = intent.callId;
 
         if (!intent.callId || !intent.intentId) {
           throw new Error('Secure call initialization failed.');
@@ -320,14 +371,28 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           }
         };
 
+        const lifecycleTimer = window.setInterval(() => {
+          if (call.status() === 'closed' || activeCallRef.current !== call) {
+            window.clearInterval(lifecycleTimer);
+            if (activeCallRef.current === call) {
+              activeCallRef.current = null; setActiveCall(null); setConnectedAt(null);
+              setCallState('Ready to call'); if (crmNumber && !ending.current) onCrmClose?.();
+            }
+          }
+        }, 500);
+        for (const event of ['disconnect', 'cancel', 'reject', 'error'] as const) {
+          call.on(event, () => window.clearInterval(lifecycleTimer));
+        }
         call.on('ringing', () => {
           setCallState(`Ringing ${destination}…`);
         });
         call.on('accept', () => {
           wasAccepted = true;
+          setConnectedAt(Date.now());
           setCallState(`Connected to ${destination}`);
         });
         call.on('reject', () => {
+          if (crmNumber && !ending.current) onCrmClose?.();
           dialingRef.current = false;
           terminalStatus = 'Declined / Busy';
           activeCallRef.current = null;
@@ -340,6 +405,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           router.refresh();
         });
         call.on('cancel', () => {
+          if (crmNumber && !ending.current) onCrmClose?.();
           dialingRef.current = false;
           const wasUserHangup = intentionalHangupRef.current;
           intentionalHangupRef.current = false;
@@ -355,6 +421,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           router.refresh();
         });
         call.on('disconnect', () => {
+          if (crmNumber && !ending.current) onCrmClose?.();
           dialingRef.current = false;
           const wasUserHangup = intentionalHangupRef.current;
           intentionalHangupRef.current = false;
@@ -369,6 +436,8 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           router.refresh();
         });
         call.on('error', (err) => {
+          setConnectedAt(null);
+          if (crmNumber) { call.disconnect(); if (!ending.current) onCrmClose?.(); }
           dialingRef.current = false;
           const message = String(err?.message ?? '');
           const code = String((err as any)?.code ?? '');
@@ -415,6 +484,31 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
     });
   }
 
+  useEffect(() => {
+    if (crmNumber && device && voiceReady && !autoStarted.current) {
+      autoStarted.current = true;
+      submitCall();
+    }
+  }, [crmNumber, device, voiceReady]);
+
+  if (crmNumber) return (
+    <div className="rounded-b-xl bg-gradient-to-b from-neutral-800 to-neutral-950 px-5 py-6 text-white text-center">
+      <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white/10 text-4xl">&#9787;</div>
+      <p className="mt-4 break-all text-2xl font-semibold">{number}</p>
+      <p role="status" className="mt-2 text-sm text-neutral-300">{callState}</p>
+      {connectedAt !== null && <p className="mt-1 tabular-nums text-lg">{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
+      {notice && <p role="status" className="mt-3 text-sm text-neutral-300">{notice}</p>}
+      <div className="mx-auto mt-6 grid max-w-xs grid-cols-3 gap-4">
+        <button type="button" disabled={!activeCall} aria-pressed={callMuted} onClick={() => { try { if (activeCall) { activeCall.mute(!activeCall.isMuted()); setCallMuted(activeCall.isMuted()); } } catch { setNotice('Mute unavailable.'); } }} className="flex flex-col items-center gap-2 disabled:opacity-40"><span className={`flex h-16 w-16 items-center justify-center rounded-full text-2xl transition active:scale-90 ${callMuted ? 'bg-white text-black' : 'bg-white/15'}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-7 w-7"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/>{callMuted && <path d="M3 3l18 18"/>}</svg></span>{callMuted ? 'Unmute' : 'Mute'}</button>
+        <button type="button" aria-pressed={showKeypad} onClick={() => { setShowKeypad(v => !v); setShowAudio(false); }} className="flex flex-col items-center gap-2"><span className={`flex h-16 w-16 items-center justify-center rounded-full transition active:scale-90 ${showKeypad ? 'bg-white text-black' : 'bg-white/15'}`}><span className="grid grid-cols-3 gap-1">{Array.from({length:9},(_,i)=><span key={i} className="h-1.5 w-1.5 rounded-full bg-current"/>)}</span></span>Keypad</button>
+        <button type="button" aria-pressed={showAudio} onClick={async () => { setShowAudio(v => !v); setShowKeypad(false); try { const list = await navigator.mediaDevices.enumerateDevices(); setAudioOutputs(list.filter(d => d.kind === 'audiooutput')); } catch { setNotice('Use your system sound settings.'); } }} className="flex flex-col items-center gap-2"><span className={`flex h-16 w-16 items-center justify-center rounded-full transition active:scale-90 ${showAudio ? 'bg-white text-black' : 'bg-white/15'}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-7 w-7"><path d="M11 5 6 9H3v6h3l5 4V5ZM15 9a5 5 0 0 1 0 6M18 6a9 9 0 0 1 0 12"/></svg></span>Audio</button>
+      </div>
+      {showAudio && <div className="mt-4 rounded-2xl bg-white/10 p-3 text-left"><p className="mb-2 text-xs text-neutral-300">Choose call audio output</p>{[{deviceId:'default',label:'System default'},...audioOutputs.filter(d=>d.deviceId && d.deviceId !== 'default')].map((d,i)=><button key={d.deviceId} type="button" disabled={audioBusy} onClick={async()=>{setAudioBusy(true);try{const audio=device?.audio;if(!audio?.isOutputSelectionSupported) throw new Error('Unsupported');await audio.speakerDevices.set(d.deviceId); await audio.ringtoneDevices.set(d.deviceId);setSelectedAudio(d.deviceId);setShowAudio(false);setNotice('Audio: '+(d.label || `Output ${i}`));}catch{setNotice('Audio switching unavailable. Choose output in system sound settings.');}finally{setAudioBusy(false);setShowAudio(false);}}} className="flex w-full items-center justify-between rounded-lg p-3 text-sm hover:bg-white/10 disabled:opacity-50"><span>{d.label || `Output ${i}`}</span>{selectedAudio===d.deviceId && <span>Selected</span>}</button>)}<p className="mt-2 text-xs text-neutral-400">Available outputs depend on your browser and hardware.</p></div>}
+      {showKeypad && <div className="mt-4"><p className="mb-2 text-sm text-neutral-300">{connectedAt === null ? 'Available when connected' : 'Send keypad tones'}</p><p className="min-h-6 break-all">{sentDigits}</p><div className="mx-auto grid max-w-xs grid-cols-3 gap-2">{keypadRows.flat().map(({digit,letters})=><button key={digit} type="button" disabled={!activeCall || connectedAt === null} onClick={()=>{try{activeCall?.sendDigits(digit);setSentDigits(v=>(v+digit).slice(-32));}catch{setNotice('Unable to send keypad tone.');}}} className="rounded-full bg-white/15 py-2 transition active:bg-white/40 disabled:opacity-40"><span className="block text-2xl">{digit}</span><span className="block text-[10px] tracking-widest">{letters || ' '}</span></button>)}</div></div>}
+      <button type="button" aria-label="End call" className="mx-auto mt-7 flex h-16 w-16 items-center justify-center rounded-full bg-red-600 transition hover:bg-red-500 active:scale-90" disabled={endingCall} onClick={()=>void endCrmCall()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-8 w-8"><path d="M3 16v-3a15 15 0 0 1 18 0v3l-5 1-2-4h-4l-2 4-5-1Z"/></svg></button><p className="mt-2 text-sm">End call</p>
+    </div>
+  );
   return (
     <section className="space-y-4">
        <div className="flex flex-wrap items-center justify-between gap-3">

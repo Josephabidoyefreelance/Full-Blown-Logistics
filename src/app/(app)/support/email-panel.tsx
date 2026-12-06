@@ -69,7 +69,7 @@ function EmailDetailModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" onClick={onClose}>
       <div
-        className="max-h-[85vh] w-full max-w-2xl overflow-hidden rounded-xl bg-white shadow-xl dark:bg-neutral-900"
+        className="max-h-[90vh] w-full max-w-5xl overflow-hidden rounded-xl bg-white shadow-xl dark:bg-neutral-900"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between border-b border-neutral-200 px-6 py-4 dark:border-neutral-800">
@@ -96,7 +96,7 @@ function EmailDetailModal({
           </div>
         </div>
 
-        <div className="max-h-[45vh] overflow-y-auto px-6 py-4">
+        <div className="max-h-[60vh] overflow-y-auto px-6 py-4">
           <div
             className="email-body break-words text-[14px] leading-6 text-neutral-800 dark:text-neutral-200"
             dangerouslySetInnerHTML={{ __html: safeEmailHtml(email.body || '<p class="text-neutral-400">(No message body was saved for this email.)</p>') }}
@@ -144,7 +144,7 @@ function EmailDetailModal({
 }
 
 export default function EmailPanel({ emails }: { emails: Email[] }) {
-  const [tab, setTab] = useState<'compose' | 'inbox' | 'sent' | 'drafts' | 'scheduled'>('compose');
+  const [tab, setTab] = useState<'compose' | 'inbox' | 'sent' | 'drafts' | 'scheduled'>('inbox');
   const [composeMinimized, setComposeMinimized] = useState(false);
   const [composeMaximized, setComposeMaximized] = useState(false);
   const [inboxCategory, setInboxCategory] = useState<InboxCategory>('Primary');
@@ -512,7 +512,7 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
           <button
             key={t}
             onClick={() => { setTab(t); if (t === 'compose') { setComposeMinimized(false); setComposeMaximized(false); } }}
-            className={`relative rounded-md px-3 py-1.5 text-xs font-semibold capitalize ${
+            className={`relative rounded-lg px-5 py-3 text-sm font-semibold capitalize ${
               tab === t ? 'bg-red-600 text-white' : 'border border-neutral-300 text-neutral-700 dark:border-neutral-700 dark:text-neutral-300'
             }`}
           >

@@ -1,3 +1,4 @@
+import LiveClock from '@/components/live-clock';
 import { redirect } from 'next/navigation';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase/server';
@@ -77,6 +78,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <header className="flex shrink-0 items-center justify-between gap-2 border-b border-neutral-200 bg-white px-6 py-3 dark:border-neutral-800 dark:bg-neutral-900 print:hidden">
           <PageTitle />
           <div className="flex items-center gap-2">
+            <LiveClock />
             <SoundToggle />
             <NotificationBell notifications={notifications ?? []} />
             <DarkModeToggle />
