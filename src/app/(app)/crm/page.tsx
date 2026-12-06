@@ -1,3 +1,4 @@
+import { CrmCommunicationHost } from './crm-communication';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import LeadStatusSwitch from './lead-status-switch';
@@ -240,6 +241,7 @@ export default async function CRMPage({
           </div>
         </div>
       )}
-    </div>
+    <CrmCommunicationHost />
+</div>
   );
 }

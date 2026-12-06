@@ -31,8 +31,8 @@ const keypadRows = [
   [{ digit: '*', letters: '' }, { digit: '0', letters: '+' }, { digit: '#', letters: '' }],
 ];
 
-export default function CallPanel({ history }: { history: Call[] }) {
-  const [number, setNumber] = useState('');
+export default function CallPanel({ history, crmNumber, onCrmClose }: { history: Call[]; crmNumber?: string; onCrmClose?: () => void }) {
+  const [number, setNumber] = useState(crmNumber ?? '');
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

@@ -1,3 +1,4 @@
+import { CrmCommunicationHost } from './crm-communication';
 import { loadWorkspaceMoney, moneyText } from '@/lib/customer-workspace-money';
 import Link from 'next/link';
 import { redirectIfNotCustomerModule } from '@/lib/customer-tenant';
@@ -244,6 +245,7 @@ export default async function CRMPage({
           </div>
         </div>
       )}
-    </div>
+    <CrmCommunicationHost />
+</div>
   );
 }
