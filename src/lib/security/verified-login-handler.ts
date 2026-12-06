@@ -10,7 +10,7 @@ import {
 
 function authClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
   if (!url || !key) {
     throw new Error('Authentication unavailable');
@@ -62,7 +62,7 @@ async function verifyCaptcha(
   hostname: string,
   portal: AuthPortal
 ): Promise<boolean> {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
+  const secret = (process.env.TURNSTILE_SECRET_KEY || process.env.TURNSTILE_SECRET || "").trim();
 
   if (!secret || !token || token.length > 2048) {
     return false;
@@ -106,15 +106,26 @@ export async function verifiedLogin(
   };
 
   try {
-    const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
+    const configuredOrigin = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL;
 
     if (!configuredOrigin) {
       return response({ error: 'Authentication unavailable' }, 503);
     }
 
-    const expectedOrigin = new URL(configuredOrigin).origin;
+    const configured = new URL(configuredOrigin);
+    const allowedOrigins = new Set([configured.origin]);
 
-    if (request.headers.get('origin') !== expectedOrigin) {
+    if (
+      configured.protocol === 'https:' &&
+      ['jaadlogistics.com', 'www.jaadlogistics.com'].includes(configured.hostname)
+    ) {
+      allowedOrigins.add('https://jaadlogistics.com');
+      allowedOrigins.add('https://www.jaadlogistics.com');
+    }
+
+    const expectedOrigin = request.headers.get('origin') || '';
+
+    if (!allowedOrigins.has(expectedOrigin)) {
       return response({ error: 'Request rejected' }, 403);
     }
 
@@ -217,8 +228,9 @@ export async function verifiedLogin(
         }
       }
 
+      const otpClient = authClient();
       const { error: otpError } =
-        await client.auth.signInWithOtp({
+        await otpClient.auth.signInWithOtp({
           email,
           options: {
             shouldCreateUser: false,

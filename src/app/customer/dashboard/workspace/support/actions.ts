@@ -1,4 +1,6 @@
 'use server';
+import { saveRegisteredSupportVoice } from '@/lib/security/registered-support-voice';
+import { saveRegisteredSupportFile } from '@/lib/security/registered-support-file';
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
@@ -478,4 +480,80 @@ export async function deleteKbArticle(id: string) {
   if (error) return { error: error.message };
   revalidatePath('/customer/dashboard/workspace/support');
   return { error: null };
+}
+
+
+export async function readJaadSupport() {
+  const access = await requireWorkspacePermission('support');
+
+  if (!access) {
+    return { error: 'Support access denied.', chats: [] };
+  }
+
+  const supabase = await createClient();
+
+  const { data, error } = await supabase.rpc(
+    'jaad_registered_support_read',
+    {
+      p_customer_id: access.customerId,
+      p_company_id: access.companyId
+    }
+  );
+
+  if (error) {
+    return { error: 'Support history unavailable.', chats: [] };
+  }
+
+  return {
+    error: null,
+    chats: Array.isArray(data) ? data : []
+  };
+}
+
+export async function sendJaadSupport(message: string) {
+  const access = await requireWorkspacePermission('support');
+
+  if (!access) {
+    return { error: 'Support access denied.' };
+  }
+
+  if (
+    typeof message !== 'string' ||
+    !message.trim() ||
+    message.trim().length > 4000
+  ) {
+    return { error: 'Enter a valid message.' };
+  }
+
+  const supabase = await createClient();
+
+  const { data, error } = await supabase.rpc(
+    'jaad_registered_support_start',
+    {
+      p_customer_id: access.customerId,
+      p_company_id: access.companyId,
+      p_message: message.trim()
+    }
+  );
+
+  if (error || !data) {
+    return { error: 'Message delivery could not be confirmed.' };
+  }
+
+  return { error: null, chatId: String(data) };
+}
+
+export async function sendJaadSupportVoice(formData: FormData) {
+  const access = await requireWorkspacePermission('support');
+  if (!access) return { error: 'Support access denied.' };
+  return saveRegisteredSupportVoice({
+    kind: 'customer', customerId: access.customerId,
+    companyId: access.companyId, userId: access.userId
+  }, formData);
+}
+
+export async function sendJaadSupportFile(formData: FormData) {
+  const access = await requireWorkspacePermission('support');
+  if (!access) return { error: 'Support access denied.' };
+  return saveRegisteredSupportFile({kind:'customer',customerId:access.customerId,companyId:access.companyId,userId:access.userId},formData);
 }

@@ -1,11 +1,14 @@
+import KbPublicationButton from './kb-publication-button';
 import { createClient } from '@/lib/supabase/server';
 import { PrioritySwitch, TicketStatusSwitch } from './switches';
 import LiveChatPanel from './live-chat-panel';
+import { readPublicVisitorChats } from '@/lib/security/visitor-support';
 import EmailPanel from './email-panel';
 import SmsPanel from './sms-panel';
 import CallPanel from './call-panel';
 import WhatsappPanel from './whatsapp-panel';
 import NewTicketForm from './new-ticket-form';
+import TicketDetailsPopup from './ticket-details-popup';
 import TeamChatPanel from './team-chat-panel';
 import NewKbForm from './new-kb-form';
 import EditKbForm from './edit-kb-form';
@@ -26,10 +29,10 @@ export default async function SupportPage({
   }
 
   const tickets = view === 'tickets'
-    ? await supabase.from('tickets').select('id, ticket_no, customer_name, subject, message, priority, status, channel, opened_at, closed_at').order('opened_at', { ascending: false })
+    ? await supabase.from('tickets').select('id, ticket_no, customer_name, subject, message, priority, status, channel, opened_at, closed_at, chat_id').order('opened_at', { ascending: false })
     : null;
   const kb = view === 'kb'
-    ? await supabase.from('kb_articles').select('id, question, answer').order('created_at', { ascending: false })
+    ? await supabase.from('kb_articles').select('id, question, answer, is_public').order('created_at', { ascending: false })
     : null;
 
   const chats = view === 'livechat'
@@ -38,6 +41,44 @@ export default async function SupportPage({
   const chatMessages = view === 'livechat'
     ? await supabase.from('live_chat_messages').select('id, chat_id, sender, message, created_at').order('created_at', { ascending: true })
     : null;
+
+  const publicVisitors = view === 'livechat'
+    ? await readPublicVisitorChats()
+    : { chats: [], messages: [] };
+
+  const registeredSupport = view === 'livechat'
+    ? await supabase.rpc('jaad_registered_support_admin_read')
+    : null;
+
+  if (registeredSupport?.error) {
+    console.error('[REGISTERED-SUPPORT-INBOX]', registeredSupport.error.code);
+  }
+
+  const registeredChats = Array.isArray(registeredSupport?.data)
+    ? registeredSupport.data
+    : [];
+
+  const registeredChatsWithBadges = await Promise.all(
+    registeredChats.map(async (chat: any) => {
+      const { data, error } = await supabase.rpc(
+        'jaad_registered_support_badge',
+        { p_chat_id: chat.id }
+      );
+
+      if (error) {
+        console.error('[REGISTERED-BADGE]', error.code);
+      }
+
+      return {
+        ...chat,
+        badge_color: error ? null : data
+      };
+    })
+  );
+
+  const registeredMessages = registeredChats.flatMap(
+    (chat: any) => Array.isArray(chat.messages) ? chat.messages : []
+  );
 
   const emails = view === 'email'
     ? await supabase.from('support_emails').select('id, to_address, from_address, subject, body, status, direction, read, created_at, scheduled_at, attachments').order('created_at', { ascending: false })
@@ -121,7 +162,7 @@ export default async function SupportPage({
       )}
 
       {view === 'livechat' && (
-        <LiveChatPanel chats={chats?.data ?? []} messages={chatMessages?.data ?? []} />
+        <LiveChatPanel chats={[...registeredChatsWithBadges.map(({ messages: _messages, ...chat }: any) => chat), ...(publicVisitors.chats ?? []), ...(chats?.data ?? [])]} messages={[...registeredMessages, ...(publicVisitors.messages ?? []), ...(chatMessages?.data ?? [])]} />
       )}
 
       {view === 'email' && <EmailPanel emails={emails?.data ?? []} />}
@@ -149,7 +190,10 @@ export default async function SupportPage({
             <div key={k.id} className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
               <div className="mb-1 flex items-start justify-between gap-3">
                 <div className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{k.question}</div>
-                <EditKbForm id={k.id} question={k.question} answer={k.answer} />
+                <div className="flex items-center gap-2">
+  <KbPublicationButton id={k.id} published={k.is_public === true} />
+  <EditKbForm id={k.id} question={k.question} answer={k.answer} />
+</div>
               </div>
               <p className="text-sm text-neutral-600 dark:text-neutral-400">{k.answer}</p>
             </div>
@@ -188,7 +232,7 @@ function ChannelBadge({ channel }: { channel: string | null }) {
 function OpenTicketTable({
   rows,
 }: {
-  rows: { id: string; ticket_no: string; customer_name: string | null; subject: string; message?: string | null; priority: string; status: string; channel: string | null }[];
+  rows: { id: string; ticket_no: string; customer_name: string | null; subject: string; message?: string | null; priority: string; status: string; channel: string | null; opened_at?: string | null; closed_at?: string | null; chat_id?: string | null }[];
 }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
@@ -200,7 +244,9 @@ function OpenTicketTable({
         <tbody>
           {rows.map((t) => (
             <tr key={t.id} className="border-t border-neutral-100 dark:border-neutral-800">
-              <td className="px-3 py-2.5 font-mono text-neutral-900 dark:text-neutral-100">{t.ticket_no}</td>
+              <td className="px-3 py-2.5 font-mono">
+                <TicketDetailsPopup ticket={t} />
+              </td>
               <td className="px-3 py-2.5 text-neutral-700 dark:text-neutral-300">{t.customer_name}</td>
               <td className="px-3 py-2.5 text-neutral-700 dark:text-neutral-300"><div className="truncate font-medium" title={t.subject}>{t.subject}</div>{t.message && <div className="mt-0.5 truncate text-xs font-normal text-neutral-400" title={t.message}>{t.message}</div>}</td>
               <td className="px-3 py-2.5"><ChannelBadge channel={t.channel} /></td>
@@ -218,7 +264,7 @@ function OpenTicketTable({
 function ResolvedTicketTable({
   rows,
 }: {
-  rows: { id: string; ticket_no: string; customer_name: string | null; subject: string; message?: string | null; status: string; channel: string | null; closed_at?: string | null }[];
+  rows: { id: string; ticket_no: string; customer_name: string | null; subject: string; message?: string | null; status: string; channel: string | null; priority?: string; opened_at?: string | null; closed_at?: string | null; chat_id?: string | null }[];
 }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
@@ -230,7 +276,9 @@ function ResolvedTicketTable({
         <tbody>
           {rows.map((t) => (
             <tr key={t.id} className="border-t border-neutral-100 dark:border-neutral-800">
-              <td className="px-3 py-2.5 font-mono text-neutral-900 dark:text-neutral-100">{t.ticket_no}</td>
+              <td className="px-3 py-2.5 font-mono">
+                <TicketDetailsPopup ticket={t} />
+              </td>
               <td className="px-3 py-2.5 text-neutral-700 dark:text-neutral-300">{t.customer_name}</td>
               <td className="px-3 py-2.5 text-neutral-700 dark:text-neutral-300"><div className="truncate font-medium" title={t.subject}>{t.subject}</div>{t.message && <div className="mt-0.5 truncate text-xs font-normal text-neutral-400" title={t.message}>{t.message}</div>}</td>
               <td className="px-3 py-2.5"><ChannelBadge channel={t.channel} /></td>

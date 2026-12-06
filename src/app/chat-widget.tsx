@@ -2,12 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { createClient } from '@/lib/supabase/client';
+import VoiceNoteRecorder from './voice-note-recorder';
+import ChatPdfPreview from './chat-pdf-preview';
+import VisitorVoiceMessage from './visitor-voice-message';
+
 
 type Msg = { id: string; sender: string; message: string; created_at: string };
 
 export default function ChatWidget() {
-  const supabase = createClient();
+
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -19,151 +22,308 @@ export default function ChatWidget() {
   const [chatId, setChatId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [draft, setDraft] = useState('');
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const draftRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = draftRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 128) + 'px';
+  }, [draft, started, open]);
+
+  function insertEmoji(emoji: string) {
+    const el = draftRef.current;
+    const start = el?.selectionStart ?? draft.length;
+    const end = el?.selectionEnd ?? start;
+    setDraft(draft.slice(0, start) + emoji + draft.slice(end));
+    setEmojiOpen(false);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(start + emoji.length, start + emoji.length);
+    });
+  }
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const activeChatRef = useRef<string | null>(null);
+  const busyRef = useRef(false);
+  const messageRevisionRef = useRef(0);
+  const [restoring, setRestoring] = useState(true);
+
+  async function visitorRequest(body?: Record<string, unknown>) {
+    const response = await fetch('/api/visitor-chat', {
+      method: body ? 'POST' : 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      ...(body ? {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      } : {}),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || 'Chat service unavailable.');
+    }
+
+    return result;
+  }
+
+  function closeResolvedChat() {
+    activeChatRef.current = null;
+    setChatId(null);
+    setStarted(false);
+    setMessages([]);
+    setDraft('');
+    setInitialMessage('');
+    setName('');
+    setEmail('');
+    setPhone('');
+    setEmojiOpen(false);
+    setFormError(null);
+    setOpen(false);
+    if (fileRef.current) fileRef.current.value = '';
+  }
 
   useEffect(() => {
-    const saved = typeof window !== 'undefined' ? localStorage.getItem('jaad_chat_id') : null;
-    if (saved) {
-      setChatId(saved);
-      setStarted(true);
+    let cancelled = false;
+    let polling = false;
+
+    localStorage.removeItem('jaad_chat_id');
+
+    async function refresh() {
+      if (cancelled || polling || busyRef.current) return;
+      polling = true;
+      const revision = messageRevisionRef.current;
+
+      try {
+        const result = await visitorRequest();
+
+        if (cancelled || busyRef.current || revision !== messageRevisionRef.current) return;
+
+        if (result.active && typeof result.chatId === 'string') {
+          activeChatRef.current = result.chatId;
+          setChatId(result.chatId);
+          setStarted(true);
+          setMessages(result.messages || []);
+        } else if (activeChatRef.current) {
+          closeResolvedChat();
+        }
+      } catch {
+        // Preserve the current conversation during network failures.
+      } finally {
+        polling = false;
+        if (!cancelled) setRestoring(false);
+      }
     }
+
+    void refresh();
+
+    const timer = window.setInterval(refresh, 3000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
   }, []);
 
   useEffect(() => {
-    if (!chatId || !open) return;
-    loadMessages();
-
-    const channel = supabase
-      .channel('customer-chat-' + chatId)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'live_chat_messages', filter: `chat_id=eq.${chatId}` },
-        (payload) => {
-          const incoming = payload.new as Msg;
-          setMessages((prev) => prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]);
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chatId, open]);
-
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+    scrollRef.current?.scrollTo({
+      top: scrollRef.current.scrollHeight,
+    });
   }, [messages]);
 
-  async function ensureSignedIn() {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session) return session;
-    const { data, error } = await supabase.auth.signInAnonymously();
-    if (error) return null;
-    return data.session;
-  }
-
   async function loadMessages() {
-    if (!chatId) return;
-    const { data } = await supabase
-      .from('live_chat_messages')
-      .select('id, sender, message, created_at')
-      .eq('chat_id', chatId)
-      .order('created_at', { ascending: true });
-    setMessages(data ?? []);
+    const result = await visitorRequest();
+
+    if (!result.active) {
+      closeResolvedChat();
+      return;
+    }
+
+    if (result.chatId === activeChatRef.current) {
+      setMessages(result.messages || []);
+    }
   }
 
   async function startChat() {
-    if (!name.trim() || !email.trim() || !phone.trim() || !initialMessage.trim()) {
+    if (busyRef.current || restoring) return;
+
+    if (!name.trim() || !email.trim() ||
+        !phone.trim() || !initialMessage.trim()) {
       setFormError('Please enter your name, email, phone number, and message.');
       return;
     }
-    if (starting) return;
+
+    busyRef.current = true;
     setStarting(true);
     setFormError(null);
 
-    const session = await ensureSignedIn();
-    if (!session) {
+    try {
+      const result = await visitorRequest({
+        action: 'start',
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+      });
+
+      if (typeof result.chatId !== 'string') {
+        throw new Error('Could not start conversation.');
+      }
+
+      activeChatRef.current = result.chatId;
+      setChatId(result.chatId);
+      setStarted(true);
+      setDraft(initialMessage);
+
+      try {
+        await visitorRequest({
+          action: 'send',
+          message: initialMessage.trim(),
+        });
+
+        setDraft('');
+      } catch {
+        alert('Conversation created. Please resend your message.');
+      }
+
+      setInitialMessage('');
+      await loadMessages();
+    } catch (error) {
+      setFormError(error instanceof Error
+        ? error.message : 'Could not start conversation.');
+    } finally {
+      busyRef.current = false;
       setStarting(false);
-      setFormError('Chat is temporarily unavailable, please try again in a moment.');
-      return;
     }
-
-    const { data, error } = await supabase
-      .from('live_chats')
-      .insert({
-        customer_name: name.trim(),
-        customer_email: email.trim(),
-        customer_phone: phone.trim(),
-        status: 'Open',
-        user_id: session.user.id,
-      })
-      .select('id')
-      .single();
-
-    if (error || !data) {
-      setStarting(false);
-      setFormError('Could not start chat, please try again.');
-      return;
-    }
-
-    const { error: firstMessageError } = await supabase.from('live_chat_messages').insert({
-      chat_id: data.id, sender: 'customer', message: initialMessage.trim(),
-    });
-    if (firstMessageError) {
-      setStarting(false);
-      setFormError('Your chat was created, but the message could not be sent. Please try again.');
-      return;
-    }
-
-    localStorage.setItem('jaad_chat_id', data.id);
-    setChatId(data.id);
-    setInitialMessage('');
-    setStarted(true);
-    setStarting(false);
   }
 
   async function send() {
     const text = draft.trim();
-    if (!text || !chatId) return;
+    const targetChat = activeChatRef.current;
+
+    if (!text || !targetChat || busyRef.current) return;
+
+    busyRef.current = true;
     setSending(true);
 
-    const { error } = await supabase
-      .from('live_chat_messages')
-      .insert({ chat_id: chatId, sender: 'customer', message: text });
+    messageRevisionRef.current += 1;
+    const temporaryId = 'pending-' + crypto.randomUUID();
 
-    setSending(false);
-    if (error) { alert('Message could not be sent, please try again.'); return; }
+    const optimisticMessage: Msg = {
+      id: temporaryId,
+      sender: 'customer',
+      message: text,
+      created_at: new Date().toISOString(),
+    };
+
+    setMessages(current => [...current, optimisticMessage]);
     setDraft('');
+
+    try {
+      const result = await visitorRequest({
+        action: 'send',
+        message: text,
+      });
+
+      if (typeof result.messageId !== 'string') {
+        throw new Error('Message confirmation unavailable.');
+      }
+
+      if (activeChatRef.current === targetChat) {
+        setMessages(current =>
+          current.map(m =>
+            m.id === temporaryId
+              ? { ...m, id: result.messageId }
+              : m
+          )
+        );
+      }
+    } catch {
+      if (activeChatRef.current === targetChat) {
+        setMessages(current =>
+          current.filter(m => m.id !== temporaryId)
+        );
+        setDraft(current => current || text);
+        alert('Message delivery could not be confirmed. Check the conversation before resending.');
+      }
+    } finally {
+      busyRef.current = false;
+      setSending(false);
+    }
+  }
+
+  async function sendVoiceNote(file: File) {
+    const target = activeChatRef.current;
+
+    if (!target || busyRef.current) {
+      throw new Error('Conversation unavailable or busy.');
+    }
+
+    busyRef.current = true;
+    setUploading(true);
+    messageRevisionRef.current++;
+
+    try {
+      const form = new FormData();
+      form.set('chatId', target);
+      form.set('file', file);
+
+      const response = await fetch('/api/chat-attachments/visitor', {
+        method: 'POST',
+        credentials: 'same-origin',
+        body: form
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || result.error) {
+        throw new Error(result.error || 'Voice note delivery failed.');
+      }
+
+      await loadMessages().catch(() => {});
+    } finally {
+      busyRef.current = false;
+      setUploading(false);
+    }
   }
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file || !chatId) return;
+    e.target.value = '';
+
+    if (!file || !activeChatRef.current || busyRef.current) return;
+
+    busyRef.current = true;
     setUploading(true);
 
-    const path = `${chatId}/${Date.now()}-${file.name}`;
-    const { error: uploadError } = await supabase.storage.from('chat-attachments').upload(path, file);
+    try {
+      const form = new FormData();
+      form.set('chatId',activeChatRef.current);
+      form.set('file',file);
 
-    if (uploadError) {
+      const response = await fetch('/api/chat-attachments/visitor',{
+        method:'POST',
+        credentials:'same-origin',
+        body:form,
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || result.error) {
+        throw new Error(result.error || 'Attachment failed.');
+      }
+
+      await loadMessages();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Attachment failed.');
+    } finally {
+      busyRef.current = false;
       setUploading(false);
-      alert('File could not be uploaded, please try again.');
-      e.target.value = '';
-      return;
     }
-
-    const { data: urlData } = supabase.storage.from('chat-attachments').getPublicUrl(path);
-
-    const { error: msgError } = await supabase
-      .from('live_chat_messages')
-      .insert({ chat_id: chatId, sender: 'customer', message: urlData.publicUrl });
-
-    setUploading(false);
-    e.target.value = '';
-    if (msgError) alert('File uploaded, but could not attach it to the chat.');
   }
 
   return (
@@ -185,9 +345,9 @@ export default function ChatWidget() {
       </button>
 
       {open && (
-        <div className="fixed bottom-24 right-4 z-[9999] flex h-[min(440px,calc(100dvh-120px))] w-[92vw] max-w-[320px] flex-col overflow-hidden rounded-xl bg-white shadow-[0_10px_40px_rgba(0,0,0,.3)]">
-          <div className="flex items-center gap-2.5 bg-[#0b0b0d] px-4 py-3.5">
-            <Image src="/logo.png" alt="JAAD Logistics" width={26} height={26} />
+        <div className={`fixed bottom-24 right-4 z-[9999] flex ${started ? "h-[min(640px,calc(100dvh-120px))]" : "h-auto max-h-[calc(100dvh-120px)]"} w-[92vw] max-w-[400px] flex-col overflow-hidden rounded-[24px] border border-neutral-200 bg-white shadow-[0_12px_40px_rgba(0,0,0,.18)]`}>
+          <div className="flex shrink-0 items-center gap-3 bg-[#0b0b0d] px-5 py-5">
+            <Image src="/logo.png" alt="JAAD Logistics" width={36} height={36} />
             <span className="text-sm font-bold text-white">Chat with JAAD Logistics</span>
           </div>
 
@@ -223,7 +383,7 @@ export default function ChatWidget() {
               {formError && <p className="text-[12.5px] text-[#e5231b]">{formError}</p>}
               <button
                 onClick={startChat}
-                disabled={starting}
+                disabled={starting || restoring}
                 className="w-full rounded-lg bg-[#e5231b] px-3.5 py-2 text-sm font-bold text-white disabled:opacity-60"
               >
                 {starting ? 'Starting chat…' : 'Start chat'}
@@ -231,54 +391,114 @@ export default function ChatWidget() {
             </div>
           ) : (
             <>
-              <div ref={scrollRef} className="jaad-chat-scroll flex-1 space-y-2 overflow-y-auto bg-[#f5f5f6] p-3">
+              <div ref={scrollRef} className="jaad-chat-scroll flex-1 min-h-0 space-y-3 overflow-y-auto bg-white p-4">
                 {messages.length === 0 && (
                   <div className="pt-6 text-center text-xs text-[#6c6c72]">No messages yet, say hello.</div>
                 )}
                 {messages.map((m) => {
-                  const isFile = /^https?:\/\/.*\.(png|jpe?g|gif|webp|pdf|docx?|xlsx?)/i.test(m.message);
+                  const isFile = m.message.startsWith('/api/chat-attachments/visitor?path=') || /^https?:\/\/.*\.(png|jpe?g|gif|webp|pdf|docx?|xlsx?)/i.test(m.message);
                   return (
                     <div
                       key={m.id}
-                      className={`max-w-[78%] rounded-lg px-3 py-2 text-[13px] ${
-                        m.sender === 'agent' ? 'bg-[#eceef0] text-[#0b0b0d]' : 'ml-auto bg-[#e5231b] text-white'
+                      className={`w-fit max-w-[80%] whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed ${
+                        (m.sender === 'agent' || m.sender === 'bot') ? 'bg-[#eceef0] text-[#0b0b0d]' : 'ml-auto bg-[#e5231b] text-white'
                       }`}
                     >
-                      {isFile ? (
-                        <a href={m.message} target="_blank" rel="noopener noreferrer" className="underline">
+                      {m.sender === 'bot' && (
+                        <div className="mb-1 text-[10px] font-semibold opacity-70">
+                          JAAD Virtual Assistant
+                        </div>
+                      )}
+                      {m.message.startsWith('/api/chat-attachments/visitor?path=') && /\.(webm|ogg|m4a)$/i.test(m.message) ? (
+                        <VisitorVoiceMessage key={m.message} url={m.message} />
+                      ) : m.message.startsWith('/api/chat-attachments/visitor?path=') && /\.pdf$/i.test(m.message) ? (
+                        <ChatPdfPreview url={m.message} preview={m.message+'&preview=1'} />
+                      ) : m.message.startsWith('/api/chat-attachments/visitor?path=') && /\.(png|jpg|webp)$/i.test(m.message) ? (
+                        <a href={m.message} target="_blank" rel="noopener noreferrer">
+                          <img src={m.message} alt="Chat attachment" className="max-h-64 max-w-full rounded-xl object-contain" loading="lazy" />
+                        </a>
+                      ) : isFile ? (
+                        <a href={(() => {
+                          const match = m.message.match(/^https?:\/\/[^/]+\/storage\/v1\/object\/public\/chat-attachments\/(.+)$/);
+                          return match ? `/api/chat-attachments/visitor?path=${encodeURIComponent(decodeURIComponent(match[1]))}` : m.message;
+                        })()} target="_blank" rel="noopener noreferrer" className="underline">
                           📎 Attached file
                         </a>
                       ) : (
-                        m.message
+                        m.message.trim()
+                      )}
+                      {m.id.startsWith('pending-') && (
+                        <div className="mt-1 text-[10px] opacity-70">
+                          Sending...
+                        </div>
                       )}
                     </div>
                   );
                 })}
               </div>
-              <div className="flex items-center gap-1.5 border-t border-[#eceef0] p-2">
-                <input ref={fileRef} type="file" className="hidden" onChange={handleFile} />
+              {emojiOpen && (
+                <div className="grid grid-cols-8 gap-1 border-t border-gray-200 bg-white p-2">
+                  {Array.from('😀😃😄😁😊😂🤣🙂😍🥰😎🤔😢😭😡🙏👍👎👏🤝🎉🚚📦').concat(['❤️','✅']).map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      onClick={() => insertEmoji(emoji)}
+                      className="rounded p-1 text-xl hover:bg-gray-100"
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="relative mx-3 mb-3 mt-2 flex shrink-0 items-center gap-1 rounded-[24px] border-2 border-[#0b0b0d] bg-white px-3 py-2">
+                <button
+                  type="button"
+                  onClick={() => setEmojiOpen(v => !v)}
+                  aria-label="Choose emoji"
+                  aria-expanded={emojiOpen}
+                  title="Choose emoji"
+                  className="shrink-0 rounded-lg p-1 text-xl hover:bg-gray-100"
+                >
+                  😊
+                </button>
+                <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" onChange={handleFile} />
                 <button
                   onClick={() => fileRef.current?.click()}
                   disabled={uploading}
-                  className="shrink-0 text-lg text-[#6c6c72] disabled:opacity-40"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-black hover:bg-gray-200 disabled:opacity-40"
                   title="Attach a file"
                   aria-label="Attach a file"
                 >
-                  📎
+                  <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l10.61-10.6a4 4 0 0 1 5.66 5.66L9.41 17.41a2 2 0 0 1-2.83-2.83l9.19-9.19"/></svg>
                 </button>
-                <input
+                <VoiceNoteRecorder
+                  key={chatId}
+                  disabled={sending || uploading}
+                  onSend={sendVoiceNote}
+                />
+                <textarea
+                  ref={draftRef}
                   value={draft}
+                  rows={1}
                   onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && send()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      if (!sending && draft.trim()) void send();
+                    }
+                  }}
                   placeholder="Type a message..."
-                  className="w-full rounded-lg border border-[#d8d8db] px-3 py-2 text-[13px] outline-none"
+                  className="min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1 py-2 text-[14px] text-black outline-none"
                 />
                 <button
                   disabled={sending || !draft.trim()}
-                  onClick={send}
-                  className="shrink-0 rounded-lg bg-[#e5231b] px-3.5 py-2 text-[13px] font-bold text-white disabled:opacity-50"
+                  onClick={send} aria-label="Send message"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e5231b] text-white disabled:opacity-40"
                 >
-                  Send
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Send message">
+                    <path d="m22 2-7 20-4-9-9-4 20-7Z" />
+                    <path d="M22 2 11 13" />
+                  </svg>
                 </button>
               </div>
             </>

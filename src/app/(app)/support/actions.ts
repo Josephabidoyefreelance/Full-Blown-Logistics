@@ -1,4 +1,8 @@
 'use server';
+import { saveVisitorAttachment } from '@/lib/security/visitor-attachments';
+import { saveRegisteredSupportVoice } from '@/lib/security/registered-support-voice';
+import { saveRegisteredSupportFile } from '@/lib/security/registered-support-file';
+import { visitorSupportContext } from '@/lib/security/visitor-support';
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
@@ -54,9 +58,88 @@ export async function createLiveChat(formData: FormData) {
 }
 
 export async function updateLiveChatStatus(id: string, status: string) {
+  if (!['Open', 'Pending', 'Resolved'].includes(status)) {
+    return { error: 'Invalid chat status.' };
+  }
+
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    return { error: 'Invalid conversation.' };
+  }
+
+  const context = await visitorSupportContext();
+
+  if (context) {
+    const { data: visitor, error: lookupError } = await context.db
+      .from('live_chats')
+      .select('id,status')
+      .eq('id', id)
+      .is('company_id', null)
+      .is('user_id', null)
+      .maybeSingle();
+
+    if (lookupError) return { error: 'Conversation unavailable.' };
+
+    if (visitor) {
+      if (visitor.status === 'Resolved') {
+        return { error: 'Resolved visitor conversations cannot be reopened.' };
+      }
+
+
+
+      const { data, error } = await context.db
+        .from('live_chats')
+        .update({ status })
+        .eq('id', id)
+        .eq('status', visitor.status)
+        .is('company_id', null)
+        .is('user_id', null)
+        .select('id')
+        .maybeSingle();
+
+      if (error || !data) {
+        return { error: 'Conversation status could not be updated.' };
+      }
+
+      revalidatePath('/support');
+      return { error: null };
+    }
+  }
+
   const supabase = await createClient();
-  const { error } = await supabase.from('live_chats').update({ status }).eq('id', id);
-  if (error) return { error: error.message };
+
+  if (context) {
+    const check = await supabase.rpc('jaad_is_registered_support_chat', {
+      p_chat_id: id
+    });
+
+    if (check.error) return { error: 'Conversation verification failed.' };
+
+    if (check.data === true) {
+      const result = await supabase.rpc('jaad_registered_support_admin_status', {
+        p_chat_id: id,
+        p_status: status
+      });
+
+      if (result.error || result.data !== true) {
+        return { error: 'Conversation unavailable or already resolved.' };
+      }
+
+      revalidatePath('/support');
+      return { error: null };
+    }
+  }
+
+  const { data, error } = await supabase
+    .from('live_chats')
+    .update({ status })
+    .eq('id', id)
+    .select('id')
+    .maybeSingle();
+
+  if (error || !data) {
+    return { error: 'Conversation unavailable or access denied.' };
+  }
+
   revalidatePath('/support');
   return { error: null };
 }
@@ -70,16 +153,73 @@ export async function markEmailRead(id: string) {
 }
 
 export async function sendLiveChatMessage(chatId: string, message: string) {
-  if (!message.trim()) return { error: 'Message is empty.' };
+  if (
+    typeof message !== 'string' ||
+    !message.trim() ||
+    message.trim().length > 4000 ||
+    !/^[0-9a-f-]{36}$/i.test(chatId)
+  ) {
+    return { error: 'Invalid conversation or message.' };
+  }
+
+  const db = await createClient();
+  const registered = await db.rpc('jaad_is_registered_support_chat', { p_chat_id: chatId });
+  if (registered.error) {
+    console.error('[REGISTERED-SUPPORT-LOOKUP]', registered.error.code, registered.error.message);
+    return { error: 'Conversation verification failed.' };
+  }
+  if (registered.data === true) {
+    const result = await db.rpc('jaad_registered_support_admin_reply', {
+      p_chat_id: chatId, p_message: message.trim()
+    });
+    if (result.error || !result.data) {
+      console.error('[REGISTERED-SUPPORT-REPLY]', result.error?.code, result.error?.message);
+      return { error: 'Registered customer reply denied or conversation closed.' };
+    }
+    return { error: null, messageId: String(result.data) };
+  }
+  const context = await visitorSupportContext();
+
+  if (context) {
+    const { data: visitor, error: lookupError } = await context.db
+      .from('live_chats')
+      .select('id')
+      .eq('id', chatId)
+      .is('company_id', null)
+      .is('user_id', null)
+      .maybeSingle();
+
+    if (lookupError) return { error: 'Conversation unavailable.' };
+
+    if (visitor) {
+      const { data, error } = await context.db.rpc('jaad_reply_to_visitor', {
+        p_actor_id: context.actorId,
+        p_session_id: context.sessionId,
+        p_chat_id: chatId,
+        p_message: message.trim(),
+      });
+
+      if (error) {
+        return { error: 'Visitor reply denied or conversation closed.' };
+      }
+
+      return { error: null, messageId: String(data) };
+    }
+  }
+
   const supabase = await createClient();
-  const { error } = await supabase.from('live_chat_messages').insert({
+
+  const { data, error } = await supabase.from('live_chat_messages').insert({
     chat_id: chatId,
     sender: 'agent',
-    message,
-  });
-  if (error) return { error: error.message };
-  revalidatePath('/support');
-  return { error: null };
+    message: message.trim(),
+  }).select('id').single();
+
+  if (error || !data) {
+    return { error: error?.message || 'Message confirmation unavailable.' };
+  }
+
+  return { error: null, messageId: data.id };
 }
 
 // ---------- Email ----------
@@ -306,9 +446,16 @@ export async function createTicket(formData: FormData) {
 
   if (!customer_name || !subject || !message) return { error: 'Customer, subject and message are required.' };
 
+  const chat_id = String(formData.get('chat_id') ?? '').trim();
+
+  if (chat_id && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(chat_id)) {
+    return { error: 'Invalid conversation reference.' };
+  }
+
   const ticket_no = await nextTicketNo(supabase);
 
   const { error } = await supabase.from('tickets').insert({
+    ...(chat_id ? { chat_id } : {}),
     ticket_no,
     customer_name,
     subject,
@@ -359,8 +506,33 @@ export async function markTeamChatRead(currentUserName: string, senderName: stri
 // Stage 21 containment: no public URL generation for private attachments.
 // Re-enable only with conversation membership checks, tenant-scoped storage paths,
 // and authorized short-lived download URLs.
-export async function uploadLiveChatFile(_chatId: string, _formData: FormData) {
-  return { error: 'Private chat attachments are temporarily unavailable pending secure access controls.' };
+export async function uploadLiveChatFile(chatId: string, formData: FormData) {
+  const context = await visitorSupportContext();
+  const file = formData.get('file');
+
+  if (!context || !(file instanceof File) ||
+      !/^[0-9a-f-]{36}$/i.test(chatId)) {
+    return { error: 'Attachment access denied.' };
+  }
+
+  const db = await createClient();
+  const registered = await db.rpc('jaad_is_registered_support_chat', { p_chat_id: chatId });
+  if (registered.error) return { error: 'Conversation verification failed.' };
+  if (registered.data === true) return saveRegisteredSupportFile({kind:'admin', chatId}, formData);
+  const result = await saveVisitorAttachment(chatId,file,async message => {
+    const { error } = await context.db.rpc('jaad_reply_to_visitor',{
+      p_actor_id: context.actorId,
+      p_session_id: context.sessionId,
+      p_chat_id: chatId,
+      p_message: message,
+    });
+
+    return !error;
+  });
+
+  if (!result.error) revalidatePath('/support');
+
+  return result;
 }
 
 export async function uploadTeamChatFile(_senderName: string, _formData: FormData, _recipientName: string | null = null) {
@@ -409,4 +581,52 @@ export async function deleteKbArticle(id: string) {
   if (error) return { error: error.message };
   revalidatePath('/support');
   return { error: null };
+}
+
+
+export async function setKbPublication(id: string, formData: FormData) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    throw new Error('Invalid article.');
+  }
+
+  const value = formData.get('is_public');
+  if (value !== 'true' && value !== 'false') {
+    throw new Error('Invalid publication status.');
+  }
+
+  const supabase = await createClient();
+  const { data: allowed, error: authError } = await supabase.rpc('jaad_visitor_support_authorized');
+
+  if (authError || allowed !== true) {
+    console.error('[KB-PUBLISH-AUTH]', {
+      allowed,
+      code: authError?.code,
+      message: authError?.message
+    });
+    throw new Error('Knowledge base access denied.');
+  }
+
+  const { data, error } = await supabase
+    .from('kb_articles')
+    .update({ is_public: value === 'true' })
+    .eq('id', id)
+    .select('id')
+    .maybeSingle();
+
+  if (error || !data) {
+    console.error('[KB-PUBLISH-UPDATE]', {
+      code: error?.code,
+      message: error?.message,
+      rowUpdated: !!data
+    });
+    throw new Error('Article publication could not be updated.');
+  }
+
+  console.info('[KB-PUBLISH-SUCCESS]', value);
+
+  revalidatePath('/support');
+}
+
+export async function uploadRegisteredSupportVoice(chatId: string, formData: FormData) {
+  return saveRegisteredSupportVoice({ kind: 'admin', chatId }, formData);
 }

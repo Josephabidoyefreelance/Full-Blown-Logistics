@@ -1,9 +1,11 @@
 import Link from 'next/link';
+import { createClient as createSessionClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import { requireAdminContext } from '@/lib/admin-security';
 import EditRoleAccess from './edit-role-access';
 import UserStatusSwitch from './user-status-switch';
 import AddUserButton from './add-user-button';
+import EmployeeRoleEditor from './employee-role-editor';
 import PostAnnouncementButton from './post-announcement-button';
 import AuditLogRefreshButton from './audit-log-refresh-button';
 
@@ -59,12 +61,22 @@ export default async function AdminPage({
   }
 
   const db = access.context.admin;
+  const sessionClient = await createSessionClient();
+  const internalStaff = view === 'users'
+    ? await sessionClient.rpc('jaad_internal_staff_ids')
+    : null;
+
+  const internalIds: string[] = Array.isArray(internalStaff?.data)
+    ? internalStaff.data.map((row: { user_id: string }) => row.user_id)
+    : [];
   const [rolesResult, usersResult, auditResult, announcementsResult] = await Promise.all([
-    view === 'roles'
+    view === 'roles' || view === 'users'
       ? db.from('roles').select('id, name, description, permitted_modules').order('name', { ascending: true })
       : Promise.resolve(null),
     view === 'users'
-      ? db.from('profiles').select('id, full_name, email, status, created_at, roles(name)').order('created_at', { ascending: false })
+      ? internalStaff?.error || !internalIds.length
+        ? Promise.resolve(null)
+        : db.from('profiles').select('id, full_name, email, status, created_at, roles(name)').in('id', internalIds).order('created_at', { ascending: false })
       : Promise.resolve(null),
     view === 'audit'
       ? db.from('audit_log').select('id, actor_name, action, entity_type, entity_id, details, created_at').order('created_at', { ascending: false }).limit(100)
@@ -74,7 +86,51 @@ export default async function AdminPage({
       : Promise.resolve(null),
   ]);
 
+  const candidateRoles = (rolesResult?.data ?? []).filter(
+    (role) => !['', 'customer company owner', 'owner', 'unassigned']
+      .includes(String(role.name).trim().toLowerCase())
+  );
+
+  const roleClassification = await Promise.all(
+    candidateRoles.map(async (role) => {
+      const { data, error } = await sessionClient.rpc(
+        'jaad_is_internal_custom_role',
+        { p_role_id: role.id }
+      );
+      return { role, custom: data === true, valid: !error && typeof data === 'boolean' };
+    })
+  );
+
+  const classificationFailed = roleClassification.some(item => !item.valid);
+
+  const internalRoles = classificationFailed
+    ? []
+    : roleClassification.filter(item => !item.custom).map(item => item.role);
+
+  const customRoles = classificationFailed
+    ? []
+    : roleClassification.filter(item => item.custom).map(item => item.role);
+
+  const roleAssignments = view === 'users'
+    ? await sessionClient.rpc('jaad_get_internal_staff_roles')
+    : null;
+
+  const currentIdentity = view === 'users'
+    ? await sessionClient.auth.getUser()
+    : null;
+
+  const assignedRoles: {
+    user_id: string;
+    role_id: string;
+    role_name: string;
+  }[] = Array.isArray(roleAssignments?.data)
+    ? roleAssignments.data
+    : [];
+
   const loadError =
+    (classificationFailed ? 'Unable to verify role ownership. Role management is unavailable.' : null) ??
+    roleAssignments?.error?.message ??
+    internalStaff?.error?.message ??
     rolesResult?.error?.message ??
     usersResult?.error?.message ??
     auditResult?.error?.message ??
@@ -89,7 +145,8 @@ export default async function AdminPage({
           <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Manage users, role access, company announcements, and activity records.</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {view === 'users' && <AddUserButton />}
+          {view === 'users' && !classificationFailed && <AddUserButton />}
+
           {view === 'announcements' && <PostAnnouncementButton />}
           {view === 'audit' && <AuditLogRefreshButton />}
         </div>
@@ -148,12 +205,31 @@ export default async function AdminPage({
               </thead>
               <tbody>
                 {(usersResult?.data ?? []).map((user) => {
-                  const role = Array.isArray(user.roles) ? user.roles[0] : user.roles;
+                  const employeeRoles = assignedRoles.filter(
+                    assignment => assignment.user_id === user.id
+                  );
                   return (
                     <tr key={user.id} className="border-t border-neutral-100 align-middle hover:bg-neutral-50/70 dark:border-neutral-800 dark:hover:bg-neutral-800/30">
-                      <td className="truncate px-4 py-3 font-medium text-neutral-900 dark:text-neutral-100" title={user.full_name ?? ''}>{user.full_name || 'Unnamed user'}</td>
+                      <td className="truncate px-4 py-3 font-medium text-neutral-900 dark:text-neutral-100" title={user.full_name ?? ''}><EmployeeRoleEditor
+                        userId={user.id}
+                        name={user.full_name || 'Unnamed user'}
+                        roles={[...internalRoles, ...customRoles.filter(role => employeeRoles.some(item => item.role_id === role.id))]}
+                        assigned={employeeRoles.map(item => item.role_id)}
+                        customRoleIds={customRoles.filter(role => employeeRoles.some(item => item.role_id === role.id)).map(role => role.id)}
+                        customModules={customRoles.filter(role => employeeRoles.some(item => item.role_id === role.id)).flatMap(role => role.permitted_modules ?? [])}
+                        customizationDisabled={
+                          employeeRoles.some(item => item.role_name.trim().toLowerCase() === 'super admin')
+                        }
+                        disabled={
+                          classificationFailed || Boolean(roleAssignments?.error) ||
+                          Boolean(rolesResult?.error) ||
+                          !currentIdentity?.data.user ||
+                          currentIdentity.data.user.id === user.id ||
+                          employeeRoles.length === 0
+                        }
+                      /></td>
                       <td className="truncate px-4 py-3 text-neutral-600 dark:text-neutral-400" title={user.email ?? ''}>{user.email || '—'}</td>
-                      <td className="truncate px-4 py-3 text-neutral-600 dark:text-neutral-400" title={role?.name ?? ''}>{role?.name ?? 'Unassigned'}</td>
+                      <td className="truncate px-4 py-3 text-neutral-600 dark:text-neutral-400" title={employeeRoles.map(item => item.role_name).join(', ')}>{employeeRoles.map(item => item.role_name).join(', ') || 'Unassigned'}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-neutral-500 dark:text-neutral-400">{formatDate(user.created_at)}</td>
                       <td className="px-4 py-3 text-right"><UserStatusSwitch id={user.id} status={user.status} /></td>
                     </tr>
@@ -186,7 +262,7 @@ export default async function AdminPage({
                 </tr>
               </thead>
               <tbody>
-                {(rolesResult?.data ?? []).map((role) => (
+                {internalRoles.map((role) => (
                   <tr key={role.id} className="border-t border-neutral-100 align-top dark:border-neutral-800">
                     <td className="px-4 py-3 font-semibold text-neutral-900 dark:text-neutral-100">{role.name}</td>
                     <td className="break-words px-4 py-3 text-neutral-500 dark:text-neutral-400">{role.description || '—'}</td>
@@ -242,6 +318,8 @@ export default async function AdminPage({
           ))}
         </section>
       )}
+
+
 
       {view === 'audit' && !auditResult?.error && (
         <section className="space-y-3">

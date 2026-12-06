@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from 'react';
 import { createTicket } from './actions';
 
-export default function NewTicketForm({ triggerLabel = "+ New ticket", customerName = "", initialChannel = "Email" }: { triggerLabel?: string; customerName?: string; initialChannel?: string } = {}) {
+export default function NewTicketForm({ triggerLabel = "+ New ticket", customerName = "", initialChannel = "Email", chatId }: { triggerLabel?: string; customerName?: string; initialChannel?: string; chatId?: string } = {}) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +40,7 @@ export default function NewTicketForm({ triggerLabel = "+ New ticket", customerN
               action={(fd) => {
                 setError(null);
                 startTransition(async () => {
+                  if (chatId) fd.set('chat_id', chatId);
                   const res = await createTicket(fd);
                   if (res?.error) {
                     setError(res.error);

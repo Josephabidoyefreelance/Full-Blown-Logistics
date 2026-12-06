@@ -1,0 +1,242 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { readJaadSupport, sendJaadSupport, sendJaadSupportVoice, sendJaadSupportFile } from './actions';
+import RegisteredSupportVoiceMessage from '@/app/registered-support-voice-message';
+import VoiceNoteRecorder from '@/app/voice-note-recorder';
+
+type Message = {
+  id: string;
+  sender: string;
+  message: string;
+  created_at: string;
+};
+
+type Chat = {
+  id: string;
+  status: string;
+  created_at: string;
+  messages: Message[];
+};
+
+export default function JaadSupportPanel() {
+  const [chats, setChats] = useState<Chat[]>([]);
+  const [draft, setDraft] = useState('');
+  const [pending, setPending] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [mode, setMode] = useState<'normal' | 'minimized' | 'maximized'>('normal');
+
+  const busy = useRef(false);
+  const reading = useRef(false);
+  const revision = useRef(0);
+  const bottom = useRef<HTMLDivElement>(null);
+
+  const refresh = useCallback(async () => {
+    if (reading.current || busy.current) return;
+
+    reading.current = true;
+    const version = revision.current;
+
+    try {
+      const result = await readJaadSupport();
+
+      if (version !== revision.current) return;
+
+      if (result.error) {
+        setChats([]);
+        setError(result.error);
+      } else {
+        setChats(result.chats as Chat[]);
+        setError(null);
+      }
+    } catch {
+      setError('Support connection unavailable.');
+    } finally {
+      reading.current = false;
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refresh();
+    }, 3000);
+
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
+  const messageCount = chats.reduce(
+    (total, chat) => total + chat.messages.length, 0
+  );
+
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: 'end' });
+  }, [messageCount, pending]);
+
+  async function sendVoice(file: File) {
+    if (busy.current) throw new Error('Another message is sending.');
+    busy.current = true;
+    revision.current++;
+    setPending('Voice note');
+    setError(null);
+    try {
+      const form = new FormData();
+      form.set('file', file);
+      const result = await sendJaadSupportVoice(form);
+      if (result.error) throw new Error(result.error);
+      try {
+        const history = await readJaadSupport();
+        if (!history.error) setChats(history.chats as Chat[]);
+      } catch { setError('Voice sent. History will refresh shortly.'); }
+    } finally {
+      busy.current = false;
+      setPending(null);
+    }
+  }
+
+  async function sendFile(file: File) {
+    if (busy.current) return;
+    busy.current = true;
+    revision.current++;
+    setPending(file.name);
+    setError(null);
+    try {
+      const form = new FormData();
+      form.set('file', file);
+      const result = await sendJaadSupportFile(form);
+      if (result.error) throw new Error(result.error);
+      const history = await readJaadSupport();
+      if (!history.error) setChats(history.chats as Chat[]);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Attachment delivery unavailable.'); }
+    finally { busy.current = false; setPending(null); }
+  }
+
+  async function send() {
+    if (busy.current || !draft.trim()) return;
+
+    const message = draft.trim();
+
+    busy.current = true;
+    revision.current++;
+    setPending(message);
+    setDraft('');
+    setError(null);
+
+    try {
+      const result = await sendJaadSupport(message);
+
+      if (result.error) throw new Error(result.error);
+
+      const history = await readJaadSupport();
+
+      if (history.error) {
+        setError('Message sent. History will refresh shortly.');
+      } else {
+        setChats(history.chats as Chat[]);
+      }
+    } catch (e) {
+      setDraft(current => current || message);
+      setError(e instanceof Error ? e.message : 'Delivery unconfirmed.');
+    } finally {
+      setPending(null);
+      busy.current = false;
+    }
+  }
+
+  return (
+    <section className={`flex min-h-0 flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950 ${mode === 'maximized' ? 'fixed inset-4 z-[100] shadow-2xl' : mode === 'minimized' ? 'shrink-0' : 'flex-1'}`}>
+      <header className="shrink-0 border-b border-neutral-200 p-4 dark:border-neutral-800">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">JAAD Customer Support</h2>
+          <div className="flex gap-2">
+            <button type="button" disabled={!!pending} onClick={() => setMode(mode === 'minimized' ? 'normal' : 'minimized')} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs dark:border-neutral-700" aria-expanded={mode !== 'minimized'}>{mode === 'minimized' ? 'Restore' : 'Minimize'}</button>
+            <button type="button" onClick={() => setMode(mode === 'maximized' ? 'normal' : 'maximized')} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs dark:border-neutral-700">{mode === 'maximized' ? 'Restore' : 'Maximize'}</button>
+          </div>
+        </div>
+        <p className="mt-1 text-xs text-neutral-500">
+          Communicate directly with the JAAD support team.
+        </p>
+      </header>
+
+      <div className={mode === 'minimized' ? 'hidden' : 'min-h-0 flex-1 space-y-4 overflow-y-auto p-4'} aria-live="polite">
+        {loading && <p className="text-sm text-neutral-500">Loading conversation...</p>}
+
+        {!loading && !chats.length && (
+          <p className="text-center text-sm text-neutral-500">
+            How can we assist you today?
+          </p>
+        )}
+
+        {[...chats].reverse().map(chat => (
+          <div key={chat.id} className="space-y-3">
+            <div className="text-center text-xs text-neutral-400">
+              {new Date(chat.created_at).toLocaleString()} · {chat.status}
+            </div>
+
+            {chat.messages.map(message => (
+              <div key={message.id}
+                className={`w-fit max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-sm ${
+                  message.sender === 'customer'
+                    ? 'ml-auto bg-red-600 text-white'
+                    : 'mr-auto bg-neutral-100 dark:bg-neutral-800'
+                }`}>
+                {message.sender !== 'customer' && (
+                  <div className="mb-1 text-xs font-semibold">JAAD Support</div>
+                )}
+                <RegisteredSupportVoiceMessage messageId={message.id} message={message.message} />
+                <div className="mt-1 text-[10px] opacity-70">
+                  {new Date(message.created_at).toLocaleTimeString()}
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
+
+        {pending && (
+          <div className="ml-auto w-fit max-w-[80%] whitespace-pre-wrap rounded-2xl bg-red-600 px-4 py-3 text-sm text-white">
+            {pending}
+            <div className="mt-1 text-xs opacity-70">Sending...</div>
+          </div>
+        )}
+
+        <div ref={bottom} />
+      </div>
+
+      {error && (
+        <div role="alert" className="px-4 py-2 text-xs text-red-600">
+          {error}
+        </div>
+      )}
+
+      <form
+        className={mode === 'minimized' ? 'hidden' : 'relative flex shrink-0 items-center gap-2 border-t border-neutral-200 p-3 dark:border-neutral-800'}
+        onSubmit={e => { e.preventDefault(); void send(); }}
+      >
+        <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-neutral-200 dark:border-neutral-700" title="Attach PDF or image">
+          <span aria-hidden="true">&#128206;</span>
+          <input type="file" aria-label="Attach file" className="sr-only" accept="application/pdf,image/jpeg,image/png" disabled={loading || !!pending} onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (file) void sendFile(file); }} />
+        </label>
+        <VoiceNoteRecorder disabled={loading || !!pending} onSend={sendVoice} />
+        <input
+          value={draft}
+          maxLength={4000}
+          onChange={e => setDraft(e.target.value)}
+          placeholder="Type your message..."
+          aria-label="Message to JAAD support"
+          className="min-w-0 flex-1 rounded-xl border border-neutral-200 bg-transparent px-4 py-3 text-sm outline-none focus:border-red-600 dark:border-neutral-700"
+        />
+
+        <button
+          type="submit"
+          disabled={loading || !!pending || !draft.trim()}
+          className="rounded-xl bg-red-600 px-5 text-sm font-semibold text-white disabled:opacity-50"
+        >
+          Send
+        </button>
+      </form>
+    </section>
+  );
+}
