@@ -2,9 +2,10 @@
 import JaadLegalLink from "next/link";
 
 
-import { FormEvent, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import PolicyPdfLink from "@/components/PolicyPdfLink";
+import ChatWidget from "@/app/chat-widget";
 
 const services = [
   { number: "01", title: "Haulage & freight", text: "Coordinate commercial cargo movement with clear communication from collection to destination.", icon: "↗", image: "/haulage-freight.jpg" },
@@ -14,50 +15,7 @@ const services = [
 ];
 
 export default function Homepage() {
-  const [chatOpen, setChatOpen] = useState(false);
-  const [leadSubmitted, setLeadSubmitted] = useState(false);
-  const [lead, setLead] = useState({ name: "", email: "", company: "", topic: "Logistics services" });
-  const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState<string[]>([]);
-  const [agentRequested, setAgentRequested] = useState(false);
   const [faqOpen, setFaqOpen] = useState<number | null>(null);
-
-  function submitLead(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    // UI hand-off only. Connect this submit to the project's approved enquiry API before production.
-    setLeadSubmitted(true);
-    setMessages(["JAAD: Thanks for contacting us. You can ask about shipments, delivery, returns, booking, billing or support. Type “agent” whenever you want a human support team member."]);
-  }
-
-  function sendMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const trimmed = message.trim();
-    if (!trimmed) return;
-    setMessages((current) => [...current, `You: ${trimmed}`]);
-    const lower = trimmed.toLowerCase();
-    if (/(\bagent\b|human|speak to someone|representative|complaint)/.test(lower)) {
-      setAgentRequested(true);
-      setMessages((current) => [...current, "JAAD: I’ve marked this conversation for a human support team member. The live hand-off must be connected to the JAAD support inbox to notify an agent; please also use support@jaadlogistics.com or WhatsApp/Call 234-(707)-568-8573 for direct contact."]);
-    } else if (!agentRequested) {
-      const faq: [RegExp, string][] = [
-        [/track|tracking|where.*package|shipment status/, "To check a shipment, provide your tracking number. Tracking updates may pause for 12–48 hours between sorting facilities; if there is no update after 48 hours, contact support for an investigation."],
-        [/delivery time|how long|deliver.*take|express/, "Standard delivery typically takes 3–5 business days. Express delivery is next business day when booked before 3 PM local time. Same-day delivery is available in select cities; availability varies by area."],
-        [/not home|missed delivery|delivery attempt/, "JAAD makes up to three delivery attempts. After the third attempt, a package is held at the nearest depot for 5 business days before it is returned to the sender."],
-        [/damaged|damage|lost|not received/, "For a missing or damaged shipment, share your tracking number with support. For damage, take clear photos of the item and packaging and keep the original packaging while the claim is reviewed."],
-        [/return|refund/, "Standard returns are accepted within 30 days of the original delivery date. Share your order number with support to arrange a return or collection."],
-        [/book|booking|pickup|collection|new shipment/, "To arrange a shipment, provide pickup and delivery addresses, package dimensions and weight. You can contact JAAD to receive a quote and confirm booking."],
-        [/invoice|billing|charged|payment/, "Invoices are available in your online account under billing. For a billing dispute, share your invoice number and describe the discrepancy so the billing team can review it."],
-        [/international|customs|import duty|duty|tax/, "JAAD handles international shipments. Delivery times and rates depend on destination. Customs clearance can take 1–10 business days; share your tracking number for a shipment-specific update."],
-        [/business account|company account|account/, "Business accounts may include volume pricing, consolidated monthly invoicing and a dedicated account manager. Share your company and contact details with the JAAD team to enquire."],
-        [/support hours|opening hours|working hours/, "Chat support hours listed in the JAAD FAQ are Monday–Friday, 8 AM–8 PM, and Saturday, 9 AM–5 PM. Outside these hours, leave a message or email support@jaadlogistics.com."]
-      ];
-      const match = faq.find(([pattern]) => pattern.test(lower));
-      setMessages((current) => [...current, `JAAD: ${match ? match[1] : "I can’t confidently answer that from the approved JAAD FAQ. Type “agent” to request human support, or email support@jaadlogistics.com / WhatsApp or call 234-(707)-568-8573."}`]);
-    } else {
-      setMessages((current) => [...current, "JAAD: This conversation is marked for human support, so automated replies are paused. Please wait for the support team or contact support@jaadlogistics.com / WhatsApp or call 234-(707)-568-8573."]);
-    }
-    setMessage("");
-  }
 
   return (
     <main className="jaad-home">
@@ -112,8 +70,7 @@ export default function Homepage() {
 
       <footer className="jaad-footer"><div className="jaad-wrap"><div className="jaad-footer-grid"><div className="jaad-footer-about"><img className="jaad-footer-brand" src="/jaad-logo.png" alt="JAAD logo"/><p>Logistics services for businesses that need goods moved, deliveries coordinated and customers kept informed.</p><div className="jaad-footer-contact"><a href="mailto:support@jaadlogistics.com" aria-label="Email JAAD"><img className="jaad-contact-logo" src="/email.png?v=704f143" alt="" aria-hidden="true"/><span>support@jaadlogistics.com</span></a><a href="https://wa.me/2347075688573" target="_blank" rel="noreferrer" aria-label="WhatsApp JAAD"><img className="jaad-contact-logo" src="/whatsapp.png?v=704f143" alt="" aria-hidden="true"/><span>WhatsApp</span></a><a href="https://www.instagram.com/jaadlogistics/" target="_blank" rel="noreferrer" aria-label="Instagram"><img className="jaad-contact-logo" src="/instagram.png?v=704f143" alt="" aria-hidden="true"/><span>Instagram</span></a><a href="tel:+2347075688573" aria-label="Call JAAD"><span className="jaad-contact-icon jaad-phone-icon" aria-hidden="true">☎</span><span>234-(707)-568-8573</span></a></div></div><div><h3>LOGISTICS</h3><ul><li><a href="#services">Haulage &amp; freight</a></li><li><a href="#services">Delivery coordination</a></li><li><a href="#services">Shipment visibility</a></li><li><a href="#contact">Discuss a service</a></li></ul></div><div><h3>BUSINESS SOFTWARE</h3><ul><li><Link href="/erp">ERP &amp; CRM overview</Link></li><li><Link href="/customer/signup">Create customer account</Link></li><li><a href="mailto:support@jaadlogistics.com">Product enquiries</a></li></ul></div><div><h3>COMPANY</h3><ul><li><a href="#about">About Us</a></li><li><a href="/careers">Careers</a></li><li><Link className="jaad-admin-access" href="/admin/login" aria-label="Admin login" title="Admin login"><span aria-hidden="true">•</span></Link></li></ul></div></div><div className="jaad-footer-bottom"><span>© 2026 JAAD Logistics. All rights reserved.</span><div className="jaad-footer-legal"><PolicyPdfLink title="Privacy policy" href="/privacy-policy" /><PolicyPdfLink title="Terms & conditions" href="/terms-of-service" /><PolicyPdfLink title="User agreement" href="/user-agreement" /><PolicyPdfLink title="Cookie policy" href="/cookie-policy" /><PolicyPdfLink title="Customer protection" href="/customer-protection" /><PolicyPdfLink title="Data processing addendum" href="/data-processing-addendum" /></div></div></div></footer>
 
-      {chatOpen && <section className="jaad-chat-window" aria-label="JAAD contact chat"><div className="jaad-chat-head"><img src="/jaad-logo.png" alt="JAAD"/><button type="button" onClick={() => setChatOpen(false)} aria-label="Close chat">×</button></div>{!leadSubmitted ? <div className="jaad-chat-content"><h3>How can we help?</h3><p>Share your details first so the JAAD team can identify your enquiry.</p><form className="jaad-chat-form" onSubmit={submitLead}><label>Full name<input required value={lead.name} onChange={(e) => setLead({...lead,name:e.target.value})} placeholder="Your full name"/></label><label>Work email<input required type="email" value={lead.email} onChange={(e) => setLead({...lead,email:e.target.value})} placeholder="you@company.com"/></label><label>Company name<input required value={lead.company} onChange={(e) => setLead({...lead,company:e.target.value})} placeholder="Your business"/></label><label>What is your enquiry about?<select value={lead.topic} onChange={(e) => setLead({...lead,topic:e.target.value})}><option>Logistics services</option><option>JAAD ERP & CRM</option><option>Existing customer support</option><option>Other enquiry</option></select></label><button type="submit">Continue to message</button></form></div> : <><div className="jaad-chat-content"><div className="jaad-chat-bubble">Thanks, {lead.name}. Your details are ready. Type your message below.</div><div className="jaad-chat-bubble"><strong>Enquiry:</strong> {lead.topic}<br/><strong>Company:</strong> {lead.company}<br/><strong>Email:</strong> {lead.email}</div>{agentRequested&&<div className="jaad-chat-status">Human support requested. Automated answers are paused for this conversation.</div>}{messages.map((item,index)=><div className="jaad-chat-bubble" key={`${index}-${item}`}>{item}</div>)}</div><form className="jaad-chat-send" onSubmit={sendMessage}><input aria-label="Type a message" value={message} onChange={(e)=>setMessage(e.target.value)} placeholder="Type your message…"/><button type="submit">Send</button></form></>}</section>}
-      <button className="jaad-chat-launch" type="button" onClick={() => setChatOpen((open) => !open)} aria-label="Open JAAD chat"><img src="/jaad-logo.png" alt=""/></button>
+      <ChatWidget />
     </main>
   );
 }
