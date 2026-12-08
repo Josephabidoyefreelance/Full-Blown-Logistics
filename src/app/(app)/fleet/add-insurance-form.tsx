@@ -41,7 +41,7 @@ export default function AddInsuranceForm({ vehicles }: { vehicles: { id: string;
               <div><label className={label}>Insurer</label><input name="insurer" required placeholder="AXA Mansard" className={input} /></div>
               <div><label className={label}>Policy number</label><input name="policy_number" placeholder="POL-2026-001" className={input} /></div>
               <div><label className={label}>Coverage</label><input name="coverage_type" placeholder="Comprehensive / Third Party" className={input} /></div>
-              <div><label className={label}>Premium (₦)</label><input type="number" min="0" name="premium" className={input} /></div>
+              <div><label className={label}>Premium</label><input type="number" min="0" name="premium" className={input} /></div>
               <div><label className={label}>Start date</label><input type="date" name="start_date" className={input} /></div>
               <div><label className={label}>Expiry date</label><input type="date" name="expiry_date" className={input} /></div>
             </div>

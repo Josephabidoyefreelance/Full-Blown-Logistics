@@ -1,10 +1,11 @@
 'use client';
+import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useState, useTransition } from 'react';
 import { getVehicleMaintenanceHistory } from './actions';
 
 type Vehicle = { id: string; plate: string; type?: string };
-type RecordRow = { id: string; description: string; cost: number | null; service_date: string | null; status: string };
+type RecordRow = { id: string; description: string; cost: number | null; currency?: string | null; service_date: string | null; status: string };
 
 function money(value: number | null) {
   return value == null ? '—' : `₦${Number(value).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
@@ -38,7 +39,7 @@ export default function MaintenanceRecordsButton({ vehicles }: { vehicles: Vehic
       <tr>
         <td>${r.service_date ?? ''}</td>
         <td>${r.description.replace(/</g, '&lt;')}</td>
-        <td>${money(r.cost)}</td>
+        <td>${formatRecordedMoney(r.cost, r.currency)}</td>
         <td>${r.status}</td>
       </tr>
     `).join('');
@@ -119,7 +120,7 @@ export default function MaintenanceRecordsButton({ vehicles }: { vehicles: Vehic
                         <tr key={r.id} className="border-t border-neutral-100 dark:border-neutral-800">
                           <td className="px-4 py-3">{r.service_date ?? '—'}</td>
                           <td className="px-4 py-3 font-medium">{r.description}</td>
-                          <td className="px-4 py-3">{money(r.cost)}</td>
+                          <td className="px-4 py-3">{formatRecordedMoney(r.cost, r.currency)}</td>
                           <td className="px-4 py-3">{r.status}</td>
                         </tr>
                       ))}

@@ -111,7 +111,7 @@ export default function NewLeadForm() {
           </div>
         </div>
 
-        <label className={labelClass}>Estimated deal value, NGN</label>
+        <label className={labelClass}>Estimated deal value</label>
         <input type="number" name="value" className={`mb-3 ${inputClass}`} />
 
         {error && <p className="mb-3 text-sm text-red-600 dark:text-red-400">{error}</p>}

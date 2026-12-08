@@ -1,4 +1,5 @@
 'use client';
+import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useMemo, useState, useTransition } from 'react';
 import type { DragEvent } from 'react';
@@ -22,6 +23,7 @@ type Lead = {
   phone?: string | null;
   priority: string;
   status: string;
+  currency?: string | null;
   value: number | string | null;
   assigned_to?: string | null;
   source?: string | null;
@@ -171,7 +173,7 @@ export default function KanbanBoard({ leads, staff }: { leads: Lead[]; staff: St
                     <LeadDetailTrigger lead={{ ...lead, value: Number(lead.value) || 0 }} staff={staff} />
                   </div>
                   <div className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                    {lead.contact_name} · {nairaFmt(lead.value)}
+                    {lead.contact_name} · {formatRecordedMoney(lead.value == null ? null : Number(lead.value), lead.currency)}
                   </div>
                   <div className="mt-2 flex items-center justify-between text-[10px] text-neutral-400 dark:text-neutral-500">
                     <span>{lead.priority}</span>

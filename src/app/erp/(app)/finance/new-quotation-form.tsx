@@ -34,7 +34,7 @@ export default function NewQuotationForm() {
 
             {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
 
-            <FinanceWorkspacePreferences />
+            <FinanceWorkspacePreferences showTax />
             <form
               ref={formRef}
               action={(fd) => {

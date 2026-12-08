@@ -6,7 +6,7 @@ import * as XLSX from 'xlsx';
 const headers = [
   'company', 'contact_name', 'job_title', 'email',
   'phone', 'source', 'priority', 'transport_mode',
-  'origin', 'destination', 'value', 'status',
+  'origin', 'destination', 'value', 'currency', 'status',
   'callback_date', 'follow_up_date', 'industry',
   'cargo_type', 'frequency', 'current_provider',
   'requirements', 'volume_weight', 'notes'
@@ -30,7 +30,7 @@ export default function ExportLeadsButton({
       const rows = leads.map(lead =>
         headers.map(key =>
           key === 'value'
-            ? Number(lead[key]) || 0
+            ? lead[key] == null ? "" : Number(lead[key])
             : String(lead[key] ?? '')
         )
       );

@@ -1,3 +1,4 @@
+import { formatRecordedMoney, summarizeRecordedMoney } from '@/lib/recorded-money';
 import CrmLeadSort from '@/components/crm-lead-sort';
 import { sortCrmLeads, leadSortOptions } from '@/lib/crm-lead-sort';
 import ExportLeadsButton from './export-leads-button';
@@ -44,7 +45,7 @@ export default async function CRMPage({
     supabase
       .from('leads')
       .select(
-        'id, company, contact_name, job_title, email, phone, priority, status, value, assigned_to, source, transport_mode, origin, destination, callback_date'
+        'id, company, contact_name, job_title, email, phone, priority, status, value, currency, assigned_to, source, transport_mode, origin, destination, callback_date'
       )
       .eq('company_id', tenant.companyId)
       .order('created_at', { ascending: false }),
@@ -130,8 +131,8 @@ export default async function CRMPage({
 
           {Object.entries(sourceGroups).map(([source, stats]) => {
             const color = SOURCE_COLORS[source] ?? SOURCE_COLORS.Other;
-            const totalValue = (leads ?? []).reduce((s, l) => s + (Number(l.value) || 0), 0);
-            const share = totalValue > 0 ? Math.round((stats.value / totalValue) * 100) : 0;
+            const totalValue = leads.length;
+            const share = totalValue > 0 ? Math.round((stats.count / totalValue) * 100) : 0;
             return (
               <div
                 key={source}
@@ -150,7 +151,7 @@ export default async function CRMPage({
                   </div>
                   <div className="text-right">
                     <div className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-                      {nairaFmt(stats.value)}
+                      {summarizeRecordedMoney(leads.filter(l => (SOURCE_COLORS[l.source || ''] ? l.source : 'Other') === source), l => l.value)}
                     </div>
                     <div className="text-[11px] text-neutral-500 dark:text-neutral-400">pipeline value</div>
                   </div>
@@ -163,7 +164,7 @@ export default async function CRMPage({
                   />
                 </div>
                 <div className="mt-1 text-[10px] text-neutral-400 dark:text-neutral-500">
-                  {share}% of pipeline value
+                  {share}% of leads
                 </div>
               </div>
             );
@@ -205,7 +206,7 @@ export default async function CRMPage({
                   <LeadStatusSwitch id={l.id} status={l.status} />
                 </div>
                 <AssignedToSwitch id={l.id} assignedTo={l.assigned_to ?? null} staff={staff ?? []} />
-                <div className="text-neutral-900 dark:text-neutral-100">{nairaFmt(l.value)}</div>
+                <div className="text-neutral-900 dark:text-neutral-100">{formatRecordedMoney(l.value, l.currency)}</div>
                 <div className="truncate text-xs text-neutral-500 dark:text-neutral-400">
                   {noteCounts[l.id] ? `${noteCounts[l.id]} note${noteCounts[l.id] > 1 ? 's' : ''}` : '—'}
                 </div>

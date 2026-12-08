@@ -1,4 +1,5 @@
 'use client';
+import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useEffect, useState, useTransition } from 'react';
 import LeadStatusSwitch from './lead-status-switch';
@@ -19,6 +20,7 @@ type Lead = {
   transport_mode?: string | null;
   origin?: string | null;
   destination?: string | null;
+  currency?: string | null;
   value: number;
   assigned_to?: string | null;
   callback_date?: string | null;
@@ -216,7 +218,7 @@ export default function LeadDetailTrigger({ lead, staff }: { lead: Lead; staff: 
                     </dd>
                   </div>
 
-                  <Field label="Deal value" value={nairaFmt(lead.value)} />
+                  <Field label="Deal value" value={formatRecordedMoney(lead.value == null ? null : Number(lead.value), lead.currency)} />
                 </dl>
 
                 <div className="mt-5 border-t border-neutral-100 pt-5 dark:border-neutral-800">
@@ -311,7 +313,7 @@ export default function LeadDetailTrigger({ lead, staff }: { lead: Lead; staff: 
                   <EditField label="Transport mode" name="transport_mode" defaultValue={lead.transport_mode ?? ''} />
                   <EditField label="Origin" name="origin" defaultValue={lead.origin ?? ''} />
                   <EditField label="Destination" name="destination" defaultValue={lead.destination ?? ''} />
-                  <EditField label="Deal value, NGN" name="value" defaultValue={String(lead.value ?? '')} type="number" />
+                  <EditField label={`Deal value (${lead.currency ?? "currency unrecorded"})`} name="value" defaultValue={String(lead.value ?? '')} type="number" />
                 </div>
 
                 {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}

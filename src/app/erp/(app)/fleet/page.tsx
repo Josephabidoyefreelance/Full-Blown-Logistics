@@ -1,3 +1,4 @@
+import { formatRecordedMoney, summarizeRecordedMoney } from '@/lib/recorded-money';
 import { createClient } from '@/lib/supabase/server';
 import FleetLiveRefresh from './live-refresh';
 import FleetStatusSwitch from './status-switch';
@@ -64,11 +65,11 @@ export default async function FleetPage({
       supabase.from('fleet_vehicles').select('id, plate, type, status, next_service_date, insurer').order('plate'),
       supabase
         .from('fleet_insurance')
-        .select('id, vehicle_id, insurer, policy_number, coverage_type, premium, start_date, expiry_date')
+        .select('id, vehicle_id, insurer, policy_number, coverage_type, premium, currency, start_date, expiry_date')
         .order('expiry_date', { ascending: true }),
       supabase
         .from('fleet_maintenance')
-        .select('id, vehicle_id, description, cost, service_date, status')
+        .select('id, vehicle_id, description, cost, currency, service_date, status')
         .order('service_date', { ascending: false }),
     ]);
 
@@ -313,7 +314,7 @@ export default async function FleetPage({
                 ['Vehicles in workshop', counts.maintenance + counts.out],
                 ['Open work orders', openMaintenance],
                 ['Completed records', maintenance.filter((m) => m.status === 'Completed').length],
-                ['Maintenance spend', money(maintenanceSpend)],
+                ['Maintenance spend', summarizeRecordedMoney(maintenance, m => m.cost)],
               ].map(([label, value]) => (
                 <div key={String(label)} className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{label}</p>
@@ -338,7 +339,7 @@ export default async function FleetPage({
                         <svg width="52" height="52" viewBox="0 0 52 52" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M10 30h32" /><path d="M13 30l3-11h20l4 11" /><circle cx="17" cy="35" r="4" /><circle cx="37" cy="35" r="4" /><path d="M26 8v7M22 11h8" /></svg>
                       </div>
                       <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-800/60"><div className="text-[9px] font-semibold uppercase tracking-wide text-neutral-400">Work order</div><p className="mt-1 line-clamp-3 text-sm font-medium text-neutral-800 dark:text-neutral-100">{m.description}</p></div>
-                      <div className="mt-3 grid grid-cols-2 gap-2 text-xs"><div className="rounded-lg bg-neutral-50 px-3 py-2.5 dark:bg-neutral-800/60"><div className="text-[9px] uppercase tracking-wide text-neutral-400">Service date</div><div className="mt-1 font-medium text-neutral-700 dark:text-neutral-200">{dateText(m.service_date)}</div></div><div className="rounded-lg bg-neutral-50 px-3 py-2.5 dark:bg-neutral-800/60"><div className="text-[9px] uppercase tracking-wide text-neutral-400">Cost</div><div className="mt-1 font-medium text-neutral-700 dark:text-neutral-200">{m.cost == null ? '—' : money(m.cost)}</div></div></div>
+                      <div className="mt-3 grid grid-cols-2 gap-2 text-xs"><div className="rounded-lg bg-neutral-50 px-3 py-2.5 dark:bg-neutral-800/60"><div className="text-[9px] uppercase tracking-wide text-neutral-400">Service date</div><div className="mt-1 font-medium text-neutral-700 dark:text-neutral-200">{dateText(m.service_date)}</div></div><div className="rounded-lg bg-neutral-50 px-3 py-2.5 dark:bg-neutral-800/60"><div className="text-[9px] uppercase tracking-wide text-neutral-400">Cost</div><div className="mt-1 font-medium text-neutral-700 dark:text-neutral-200">{m.cost == null ? '—' : formatRecordedMoney(m.cost, m.currency)}</div></div></div>
                       <div className="mt-3 flex items-center justify-between"><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${m.status === 'In Progress' ? 'bg-blue-500/10 text-blue-600' : 'bg-amber-500/10 text-amber-600'}`}>{m.status}</span><span className="text-[10px] text-neutral-400">Complete to return vehicle</span></div>
                     </div>
                     <div className="border-t border-neutral-100 bg-neutral-50/70 px-4 py-2.5 text-[10px] text-neutral-400 dark:border-neutral-800 dark:bg-neutral-800/30">Active maintenance record</div>
@@ -386,7 +387,7 @@ export default async function FleetPage({
                       <div className="truncate text-neutral-700 dark:text-neutral-300">{p.insurer}</div>
                       <div className="truncate text-neutral-700 dark:text-neutral-300">{p.policy_number ?? '—'}</div>
                       <div className="truncate text-neutral-700 dark:text-neutral-300">{p.coverage_type ?? '—'}</div>
-                      <div className="text-neutral-700 dark:text-neutral-300">{p.premium == null ? '—' : money(p.premium)}</div>
+                      <div className="text-neutral-700 dark:text-neutral-300">{p.premium == null ? '—' : formatRecordedMoney(p.premium, p.currency)}</div>
                       <div className="text-neutral-700 dark:text-neutral-300">{dateText(p.start_date)}</div>
                       <div className={`text-right font-medium ${soon ? 'text-amber-600' : 'text-neutral-700 dark:text-neutral-300'}`}>{dateText(p.expiry_date)}</div>
                     </div>

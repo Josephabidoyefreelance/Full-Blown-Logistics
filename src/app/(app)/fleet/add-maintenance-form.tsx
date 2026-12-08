@@ -40,7 +40,7 @@ export default function AddMaintenanceForm({ vehicles }: { vehicles: { id: strin
               <div><label className={label}>Vehicle</label><select name="vehicle_id" required className={input}><option value="">Select vehicle</option>{vehicles.map(v => <option key={v.id} value={v.id}>{v.plate}</option>)}</select></div>
               <div><label className={label}>Service date</label><input type="date" name="service_date" className={input} /></div>
               <div className="md:col-span-2"><label className={label}>Work / repair description</label><textarea name="description" required rows={3} placeholder="e.g. Engine service, brake replacement, tyres..." className={input} /></div>
-              <div><label className={label}>Estimated / actual cost (₦)</label><input type="number" min="0" name="cost" className={input} /></div>
+              <div><label className={label}>Estimated / actual cost</label><input type="number" min="0" name="cost" className={input} /></div>
               <div><label className={label}>Status</label><select name="status" defaultValue="Scheduled" className={input}><option>Scheduled</option><option>In Progress</option><option>Completed</option></select></div>
             </div>
 

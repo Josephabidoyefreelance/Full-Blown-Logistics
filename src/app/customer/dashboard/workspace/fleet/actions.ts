@@ -263,7 +263,7 @@ export async function getVehicleMaintenanceHistory(vehicleId: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('fleet_maintenance')
-    .select('id, description, cost, service_date, status')
+    .select('id, description, cost, currency, service_date, status')
     .eq('vehicle_id', vehicleId)
     .order('service_date', { ascending: false }).eq('company_id', tenantCompanyId);
 
