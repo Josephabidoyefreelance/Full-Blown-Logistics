@@ -189,7 +189,7 @@ export default async function FinancePage({
 
       .from('employees')
 
-      .select('id, name, role_title, gross_pay, deductions')
+      .select('id, name, role_title, gross_pay, deductions, currency')
 
       .not('gross_pay', 'is', null)
 
@@ -392,7 +392,7 @@ export default async function FinancePage({
 
               <a href="/finance?view=payroll" className="rounded-lg border border-neutral-200 bg-white px-3.5 py-3 shadow-sm hover:border-red-300 dark:border-neutral-800 dark:bg-neutral-900">
 
-                <p className="text-[10px] uppercase tracking-wide text-neutral-500">Payroll</p><p className="mt-1 text-lg font-bold text-neutral-900 dark:text-white">{nairaFmt(payrollNet)}</p><p className="text-[10px] text-neutral-500">{payrollRows.length} employees</p>
+                <p className="text-[10px] uppercase tracking-wide text-neutral-500">Payroll</p><p className="mt-1 text-lg font-bold text-neutral-900 dark:text-white">{summarizeRecordedMoney(payrollRows, p => p.gross_pay == null || p.deductions == null ? null : Number(p.gross_pay) - Number(p.deductions))}</p><p className="text-[10px] text-neutral-500">{payrollRows.length} employees</p>
 
               </a>
 
@@ -424,7 +424,7 @@ export default async function FinancePage({
 
                   <div className="p-3.5"><p className="text-[10px] text-neutral-500">Expenses</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{summarizeRecordedMoney(paidExpenses, e => e.amount)}</p></div>
 
-                  <div className="p-3.5"><p className="text-[10px] text-neutral-500">Payroll net</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{nairaFmt(payrollNet)}</p></div>
+                  <div className="p-3.5"><p className="text-[10px] text-neutral-500">Payroll net</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{summarizeRecordedMoney(payrollRows, p => p.gross_pay == null || p.deductions == null ? null : Number(p.gross_pay) - Number(p.deductions))}</p></div>
 
                   <div className="p-3.5"><p className="text-[10px] text-neutral-500">Tax / Recorded invoice tax</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{summarizeRecordedMoney(paidInvoices, i => i.tax_amount)}</p></div>
 
@@ -528,7 +528,7 @@ export default async function FinancePage({
 
                 <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={th}>Employee</th><th className={th}>Role</th><th className={`${th} text-right`}>Gross</th><th className={`${th} text-right`}>Deductions</th><th className={`${th} text-right`}>Net pay</th><th className={`${th} text-right`}>Document</th></tr></thead>
 
-                <tbody>{payrollRows.map((p) => { const net = Number(p.gross_pay ?? 0) - Number(p.deductions ?? 0); return <tr key={p.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40"><td className={`${td} font-medium`}><PayslipModal name={p.name} role={p.role_title} grossPay={p.gross_pay ?? 0} deductions={p.deductions ?? 0} /></td><td className={`${td} truncate`}>{p.role_title}</td><td className={`${td} text-right`}>{nairaFmt(p.gross_pay ?? 0)}</td><td className={`${td} text-right`}>{nairaFmt(p.deductions ?? 0)}</td><td className={`${td} text-right font-semibold`}>{nairaFmt(net)}</td><td className={`${td} text-right`}><span className={statusBadge('Approved')}>Payslip</span></td></tr>; })}</tbody>
+                <tbody>{payrollRows.map((p) => { const net = Number(p.gross_pay ?? 0) - Number(p.deductions ?? 0); return <tr key={p.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40"><td className={`${td} font-medium`}><PayslipModal recordedCurrency={p.currency} name={p.name} role={p.role_title} grossPay={p.gross_pay ?? 0} deductions={p.deductions ?? 0} /></td><td className={`${td} truncate`}>{p.role_title}</td><td className={`${td} text-right`}>{formatRecordedMoney(p.gross_pay, p.currency)}</td><td className={`${td} text-right`}>{formatRecordedMoney(p.deductions, p.currency)}</td><td className={`${td} text-right font-semibold`}>{formatRecordedMoney(p.gross_pay == null || p.deductions == null ? null : net, p.currency)}</td><td className={`${td} text-right`}><span className={statusBadge('Approved')}>Payslip</span></td></tr>; })}</tbody>
 
               </table>
 

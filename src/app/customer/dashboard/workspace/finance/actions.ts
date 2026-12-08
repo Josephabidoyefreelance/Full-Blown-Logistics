@@ -175,7 +175,9 @@ export async function createPayrollEntry(formData: FormData) {
   if (!Number.isFinite(gross_pay) || gross_pay < 0) return { error: 'Gross pay is invalid.' };
   if (!Number.isFinite(deductions) || deductions < 0 || deductions > gross_pay) return { error: 'Deductions are invalid.' };
 
-  const { error } = await supabase.from('employees').insert({ company_id: tenantCompanyId, name, role_title, gross_pay, deductions });
+  const { currency } = await loadWorkspaceMoney(supabase, tenantCompanyId);
+
+  const { error } = await supabase.from('employees').insert({ company_id: tenantCompanyId, currency, name, role_title, gross_pay, deductions });
   if (error) return { error: error.message };
   revalidateFinance();
   return { error: null };

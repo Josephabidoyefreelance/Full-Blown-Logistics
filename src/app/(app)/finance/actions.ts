@@ -206,7 +206,13 @@ export async function createPayrollEntry(formData: FormData) {
   if (!Number.isFinite(gross_pay) || gross_pay < 0) return { error: 'Gross pay is invalid.' };
   if (!Number.isFinite(deductions) || deductions < 0 || deductions > gross_pay) return { error: 'Deductions are invalid.' };
 
-  const { error } = await supabase.from('employees').insert({ name, role_title, gross_pay, deductions });
+  const money = await readFinanceCurrency(supabase);
+
+  if (!money) {
+    return { error: 'Unable to load authorized workspace currency.' };
+  }
+
+  const { error } = await supabase.from('employees').insert({ name, role_title, gross_pay, deductions, ...money });
   if (error) return { error: error.message };
   revalidateFinance();
   return { error: null };

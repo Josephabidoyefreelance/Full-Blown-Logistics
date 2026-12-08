@@ -96,7 +96,7 @@ export default async function FinancePage({
       .order('expense_date', { ascending: false }),
     supabase
       .from('employees')
-      .select('id, name, role_title, gross_pay, deductions')
+      .select('id, name, role_title, gross_pay, deductions, currency')
       .not('gross_pay', 'is', null)
       .order('name', { ascending: true }),
     supabase
@@ -199,7 +199,7 @@ export default async function FinancePage({
                 <p className="text-[10px] uppercase tracking-wide text-neutral-500">Invoices</p><p className="mt-1 text-lg font-bold text-neutral-900 dark:text-white">{invoiceRows.length}</p><p className="text-[10px] text-neutral-500">{pendingInvoices.length + overdueInvoices.length} outstanding</p>
               </a>
               <a href="/finance?view=payroll" className="rounded-lg border border-neutral-200 bg-white px-3.5 py-3 shadow-sm hover:border-red-300 dark:border-neutral-800 dark:bg-neutral-900">
-                <p className="text-[10px] uppercase tracking-wide text-neutral-500">Payroll</p><p className="mt-1 text-lg font-bold text-neutral-900 dark:text-white">{nairaFmt(payrollNet)}</p><p className="text-[10px] text-neutral-500">{payrollRows.length} employees</p>
+                <p className="text-[10px] uppercase tracking-wide text-neutral-500">Payroll</p><p className="mt-1 text-lg font-bold text-neutral-900 dark:text-white">{summarizeRecordedMoney(payrollRows, p => p.gross_pay == null || p.deductions == null ? null : Number(p.gross_pay) - Number(p.deductions))}</p><p className="text-[10px] text-neutral-500">{payrollRows.length} employees</p>
               </a>
               <a href="/finance?view=purchase-orders" className="rounded-lg border border-neutral-200 bg-white px-3.5 py-3 shadow-sm hover:border-red-300 dark:border-neutral-800 dark:bg-neutral-900">
                 <p className="text-[10px] uppercase tracking-wide text-neutral-500">Purchase orders</p><p className="mt-1 text-lg font-bold text-neutral-900 dark:text-white">{purchaseOrderRows.length}</p><p className="text-[10px] text-neutral-500">{receivedPOs} received</p>
@@ -215,7 +215,7 @@ export default async function FinancePage({
                 <div className="grid grid-cols-2 divide-x divide-y divide-neutral-100 dark:divide-neutral-800 sm:grid-cols-4 sm:divide-y-0">
                   <div className="p-3.5"><p className="text-[10px] text-neutral-500">Paid revenue</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{summarizeRecordedMoney(paidInvoices, i => i.amount)}</p></div>
                   <div className="p-3.5"><p className="text-[10px] text-neutral-500">Expenses</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{summarizeRecordedMoney(paidExpenseRows, e => e.amount)}</p></div>
-                  <div className="p-3.5"><p className="text-[10px] text-neutral-500">Payroll net</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{nairaFmt(payrollNet)}</p></div>
+                  <div className="p-3.5"><p className="text-[10px] text-neutral-500">Payroll net</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{summarizeRecordedMoney(payrollRows, p => p.gross_pay == null || p.deductions == null ? null : Number(p.gross_pay) - Number(p.deductions))}</p></div>
                   <div className="p-3.5"><p className="text-[10px] text-neutral-500">Recorded invoice tax</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{summarizeRecordedMoney(paidInvoices, i => i.tax_amount)}</p></div>
                 </div>
               </section>
@@ -267,7 +267,7 @@ export default async function FinancePage({
             <TableShell minWidth="1180px">
               <table className="w-full border-collapse table-fixed text-left"><colgroup><col className="w-[24%]" /><col className="w-[21%]" /><col className="w-[14%]" /><col className="w-[14%]" /><col className="w-[14%]" /><col className="w-[13%]" /></colgroup>
                 <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={wideTh}>Employee</th><th className={wideTh}>Role</th><th className={`${wideTh} text-right`}>Gross</th><th className={`${wideTh} text-right`}>Deductions</th><th className={`${wideTh} text-right`}>Net pay</th><th className={`${wideTh} text-right`}>Document</th></tr></thead>
-                <tbody>{payrollRows.map((p) => { const net = Number(p.gross_pay ?? 0) - Number(p.deductions ?? 0); return <tr key={p.id} className="transition-all duration-200 hover:bg-red-50/40 hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.08)] dark:hover:bg-red-950/10"><td className={`${wideTd} font-medium`}><PayslipModal name={p.name} role={p.role_title} grossPay={p.gross_pay ?? 0} deductions={p.deductions ?? 0} /></td><td className={`${wideTd} truncate`}>{p.role_title}</td><td className={`${wideTd} text-right`}>{nairaFmt(p.gross_pay ?? 0)}</td><td className={`${wideTd} text-right`}>{nairaFmt(p.deductions ?? 0)}</td><td className={`${wideTd} text-right font-semibold`}>{nairaFmt(net)}</td><td className={`${wideTd} text-right`}><span className={statusBadge('Approved')}>Payslip</span></td></tr>; })}</tbody>
+                <tbody>{payrollRows.map((p) => { const net = Number(p.gross_pay ?? 0) - Number(p.deductions ?? 0); return <tr key={p.id} className="transition-all duration-200 hover:bg-red-50/40 hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.08)] dark:hover:bg-red-950/10"><td className={`${wideTd} font-medium`}><PayslipModal recordedCurrency={p.currency} name={p.name} role={p.role_title} grossPay={p.gross_pay ?? 0} deductions={p.deductions ?? 0} /></td><td className={`${wideTd} truncate`}>{p.role_title}</td><td className={`${wideTd} text-right`}>{formatRecordedMoney(p.gross_pay, p.currency)}</td><td className={`${wideTd} text-right`}>{formatRecordedMoney(p.deductions, p.currency)}</td><td className={`${wideTd} text-right font-semibold`}>{formatRecordedMoney(p.gross_pay == null || p.deductions == null ? null : net, p.currency)}</td><td className={`${wideTd} text-right`}><span className={statusBadge('Approved')}>Payslip</span></td></tr>; })}</tbody>
               </table>
               {!payrollRows.length && <div className="px-4 py-5 text-center text-xs text-neutral-400">No payroll entries yet.</div>}
             </TableShell>

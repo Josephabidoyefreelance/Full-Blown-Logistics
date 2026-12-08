@@ -1,4 +1,5 @@
 'use client';
+import { formatRecordedMoney } from '@/lib/recorded-money';
 import { useCustomerWorkspaceMoney } from '@/components/customer-workspace-preferences';
 
 import { useState } from 'react';
@@ -8,6 +9,7 @@ function nairaFmt(n: number) {
 }
 
 export default function PayslipModal({
+  recordedCurrency,
   name,
   role,
   grossPay,
@@ -17,6 +19,7 @@ export default function PayslipModal({
   role: string;
   grossPay: number;
   deductions: number;
+  recordedCurrency: string | null;
 }) {
   const { format: nairaFmt, currency, taxRate } = useCustomerWorkspaceMoney();
   const [open, setOpen] = useState(false);
@@ -77,15 +80,15 @@ export default function PayslipModal({
               <div className="space-y-2 border-t border-neutral-200 pt-4 text-sm">
                 <div className="flex justify-between">
                   <span className="text-neutral-600">Gross pay</span>
-                  <span className="font-medium text-neutral-900">{nairaFmt(grossPay)}</span>
+                  <span className="font-medium text-neutral-900">{formatRecordedMoney(grossPay, recordedCurrency)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-neutral-600">Deductions</span>
-                  <span className="font-medium text-neutral-900">({nairaFmt(deductions)})</span>
+                  <span className="font-medium text-neutral-900">({formatRecordedMoney(deductions, recordedCurrency)})</span>
                 </div>
                 <div className="flex justify-between border-t border-neutral-200 pt-2 text-base font-bold">
                   <span className="text-neutral-900">Net pay</span>
-                  <span className="text-neutral-900">{nairaFmt(netPay)}</span>
+                  <span className="text-neutral-900">{formatRecordedMoney(netPay, recordedCurrency)}</span>
                 </div>
               </div>
 
