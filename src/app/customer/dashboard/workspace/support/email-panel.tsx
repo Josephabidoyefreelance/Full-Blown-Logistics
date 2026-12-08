@@ -69,7 +69,7 @@ function EmailDetailModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" onClick={onClose}>
       <div
-        className="max-h-[90vh] w-full max-w-5xl overflow-hidden rounded-xl bg-white shadow-xl dark:bg-neutral-900"
+        className="max-h-[92vh] w-full max-w-6xl overflow-hidden rounded-xl bg-white shadow-xl dark:bg-neutral-900"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between border-b border-neutral-200 px-6 py-4 dark:border-neutral-800">
@@ -96,7 +96,7 @@ function EmailDetailModal({
           </div>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto px-6 py-4">
+        <div className="max-h-[70vh] overflow-y-auto px-6 py-4">
           <div
             className="email-body break-words text-[14px] leading-6 text-neutral-800 dark:text-neutral-200"
             dangerouslySetInnerHTML={{ __html: safeEmailHtml(email.body || '<p class="text-neutral-400">(No message body was saved for this email.)</p>') }}
@@ -378,7 +378,7 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
 
   function handleReply(email: Email) {
     setSelectedEmail(null);
-    setTo(email.from_address || email.to_address);
+    setTo((email.from_address || email.to_address).match(/<([^<>]+)>/)?.[1] || email.from_address || email.to_address);
     setCc('');
     setBcc('');
     setShowCc(false);
