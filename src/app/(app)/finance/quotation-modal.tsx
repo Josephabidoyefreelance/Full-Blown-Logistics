@@ -26,9 +26,9 @@ export default function QuotationModal({
   status: string;
 }) {
   const [open, setOpen] = useState(false);
-  const VAT_RATE = 0.075;
+
   const subtotal = amount;
-  const vat = Math.round(subtotal * VAT_RATE);
+  const vat = 0;
   const grandTotal = subtotal + vat;
   const colors = statusColor(status);
   const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -102,8 +102,8 @@ export default function QuotationModal({
                   <span>{nairaFmt(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-neutral-600">
-                  <span>Tax / VAT</span>
-                  <span>{nairaFmt(vat)}</span>
+                  <span>Tax breakdown</span>
+                  <span>Not separately recorded</span>
                 </div>
                 <div className="flex justify-between border-t-2 border-neutral-900 pt-2 text-base font-bold">
                   <span className="text-neutral-900">Total</span>
