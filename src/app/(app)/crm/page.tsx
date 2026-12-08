@@ -1,4 +1,7 @@
-import { CrmCommunicationHost } from './crm-communication';
+import CrmLeadSort from '@/components/crm-lead-sort';
+import { sortCrmLeads, leadSortOptions } from '@/lib/crm-lead-sort';
+import ExportLeadsButton from './export-leads-button';
+import { CrmContactButton, CrmCommunicationHost } from './crm-communication';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import LeadStatusSwitch from './lead-status-switch';
@@ -28,12 +31,13 @@ const SOURCE_COLORS: Record<string, string> = {
 export default async function CRMPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; sort?: string }>;
 }) {
-  const { view = 'leads' } = await searchParams;
+  const { view = 'leads', sort: requestedSort = 'newest' } = await searchParams;
+  const sort = leadSortOptions.some(([key]) => key === requestedSort) ? requestedSort : 'newest';
   const supabase = await createClient();
 
-  const [{ data: leads, error }, { data: staff }, { data: noteRows }] = await Promise.all([
+  const [{ data: rawLeads, error }, { data: staff }, { data: noteRows }] = await Promise.all([
     supabase
       .from('leads')
       .select(
@@ -43,6 +47,8 @@ export default async function CRMPage({
     supabase.from('profiles').select('id, full_name').order('full_name'),
     supabase.from('lead_notes').select('lead_id'),
   ]);
+
+  const leads = sortCrmLeads(rawLeads ?? [], sort);
 
   const noteCounts: Record<string, number> = {};
   (noteRows ?? []).forEach((n: { lead_id: string }) => {
@@ -66,7 +72,7 @@ export default async function CRMPage({
           <p className="text-sm text-neutral-500 dark:text-neutral-400">Lead capture through to customer conversion.</p>
         </div>
         <div className="flex gap-2">
-          <ImportLeadsButton />
+          <ImportLeadsButton /> <ExportLeadsButton leads={leads ?? []} /> <CrmLeadSort sort={sort} />
           <NewLeadForm />
         </div>
       </div>
@@ -203,8 +209,7 @@ export default async function CRMPage({
                   <ConvertLeadButton id={l.id} company={l.company} />
                 </div>
                 <div className="flex justify-end gap-1.5">
-                  <a
-                    href={l.phone ? `tel:${l.phone}` : undefined}
+                  <CrmContactButton kind="call" value={l.phone ?? ""}
                     title={l.phone ? `Call ${l.phone}` : 'No phone on file'}
                     className={`rounded-md border border-neutral-300 p-1.5 dark:border-neutral-700 ${
                       l.phone
@@ -215,9 +220,8 @@ export default async function CRMPage({
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
                     </svg>
-                  </a>
-                  <a
-                    href={l.email ? `mailto:${l.email}` : undefined}
+                  </CrmContactButton>
+                  <CrmContactButton kind="email" value={l.email ?? ""}
                     title={l.email ? `Email ${l.email}` : 'No email on file'}
                     className={`rounded-md border border-neutral-300 p-1.5 dark:border-neutral-700 ${
                       l.email
@@ -230,7 +234,7 @@ export default async function CRMPage({
                       <path d="M22 6c0-1.1-.9-2-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h16a2 2 0 0 0 2-2V6z" />
                       <path d="m22 6-10 7L2 6" />
                     </svg>
-                  </a>
+                  </CrmContactButton>
                 </div>
               </div>
             ))}
