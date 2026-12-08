@@ -1,4 +1,5 @@
 'use client';
+import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useState } from 'react';
 
@@ -11,7 +12,7 @@ function statusColor(status: string) {
   return { text: 'text-amber-600', border: 'border-amber-600' };
 }
 
-export default function PurchaseOrderModal({
+export default function PurchaseOrderModal({ currency,
   poNo,
   supplier,
   description,
@@ -19,7 +20,7 @@ export default function PurchaseOrderModal({
   date,
   status,
   category, requestedBy, expectedDate, paymentTerms, priority,
-}: {
+}: { currency: string | null;
   poNo: string;
   supplier: string;
   description: string | null;
@@ -103,7 +104,7 @@ export default function PurchaseOrderModal({
               <div className="space-y-2 border-t border-neutral-200 pt-4 text-sm">
                 <div className="flex justify-between text-neutral-600">
                   <span>Subtotal</span>
-                  <span>{nairaFmt(subtotal)}</span>
+                  <span>{formatRecordedMoney(subtotal, currency)}</span>
                 </div>
                 <div className="flex justify-between text-neutral-600">
                   <span>Tax breakdown</span>
@@ -111,7 +112,7 @@ export default function PurchaseOrderModal({
                 </div>
                 <div className="flex justify-between border-t-2 border-neutral-900 pt-2 text-base font-bold">
                   <span className="text-neutral-900">Total</span>
-                  <span className="text-neutral-900">{nairaFmt(grandTotal)}</span>
+                  <span className="text-neutral-900">{formatRecordedMoney(grandTotal, currency)}</span>
                 </div>
               </div>
 

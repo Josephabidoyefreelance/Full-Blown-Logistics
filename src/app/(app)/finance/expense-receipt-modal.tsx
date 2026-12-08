@@ -1,4 +1,5 @@
 'use client';
+import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useState } from 'react';
 
@@ -6,13 +7,13 @@ function nairaFmt(n: number) {
   return '\u20a6' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 });
 }
 
-export default function ExpenseReceiptModal({
+export default function ExpenseReceiptModal({ currency,
   category,
   vendor,
   amount,
   date,
   status,
-}: {
+}: { currency: string | null;
   category: string;
   vendor: string;
   amount: number;
@@ -86,7 +87,7 @@ export default function ExpenseReceiptModal({
                   </div>
                   <div className="grid grid-cols-[1fr_180px] border-t border-neutral-100 px-4 py-3 text-sm">
                     <div className="text-neutral-700">{category}</div>
-                    <div className="text-right font-semibold text-neutral-900">{nairaFmt(amount)}</div>
+                    <div className="text-right font-semibold text-neutral-900">{formatRecordedMoney(amount, currency)}</div>
                   </div>
                 </div>
 
@@ -103,7 +104,7 @@ export default function ExpenseReceiptModal({
                   <div className="w-56">
                     <div className="flex justify-between border-b-2 border-neutral-900 pb-2 text-base font-bold">
                       <span className="text-neutral-900">Total</span>
-                      <span className="text-neutral-900">{nairaFmt(amount)}</span>
+                      <span className="text-neutral-900">{formatRecordedMoney(amount, currency)}</span>
                     </div>
                   </div>
                 </div>
