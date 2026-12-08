@@ -416,7 +416,7 @@ export default async function FinancePage({
 
               <section className="rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
 
-                <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3 dark:border-neutral-800"><div><h2 className="text-sm font-semibold text-neutral-900 dark:text-white">Financial position</h2><p className="text-[10px] text-neutral-500">Current figures from live finance records</p></div><span className="text-[10px] font-medium text-neutral-400">Tax / VAT 7.5%</span></div>
+                <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3 dark:border-neutral-800"><div><h2 className="text-sm font-semibold text-neutral-900 dark:text-white">Financial position</h2><p className="text-[10px] text-neutral-500">Current figures from live finance records</p></div><span className="text-[10px] font-medium text-neutral-400">Recorded tax / VAT</span></div>
 
                 <div className="grid grid-cols-2 divide-x divide-y divide-neutral-100 dark:divide-neutral-800 sm:grid-cols-4 sm:divide-y-0">
 
@@ -474,7 +474,7 @@ export default async function FinancePage({
 
                 <colgroup><col className="w-[11%]" /><col className="w-[20%]" /><col className="w-[14%]" /><col className="w-[11%]" /><col className="w-[13%]" /><col className="w-[15%]" /><col className="w-[16%]" /></colgroup>
 
-                <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={th}>Invoice</th><th className={th}>Customer</th><th className={`${th} text-right`}>Subtotal</th><th className={`${th} text-right`}>VAT (7.5%)</th><th className={`${th} text-right`}>Total</th><th className={th}>Date</th><th className={`${th} text-right`}>Payment status</th></tr></thead>
+                <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={th}>Invoice</th><th className={th}>Customer</th><th className={`${th} text-right`}>Subtotal</th><th className={`${th} text-right`}>Recorded VAT</th><th className={`${th} text-right`}>Total</th><th className={th}>Date</th><th className={`${th} text-right`}>Payment status</th></tr></thead>
 
                 <tbody>{invoiceRows.map((i) => { const vatAmount = i.tax_amount; return <tr key={i.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40"><td className={td}><InvoiceModal recordedCurrency={i.currency} invoiceNo={i.invoice_no} customerName={i.customer_name} amount={i.amount} date={i.invoice_date} status={i.status} autoOpen={i.id === openInvoiceId} savedTaxRate={i.tax_rate} savedTaxAmount={i.tax_amount} savedTotalAmount={i.total_amount} /></td><td className={`${td} truncate font-medium`}>{i.customer_name}</td><td className={`${td} whitespace-nowrap text-right`}>{formatRecordedMoney(i.amount, i.currency)}</td><td className={`${td} whitespace-nowrap text-right`}>{formatRecordedMoney(i.tax_amount, i.currency)}</td><td className={`${td} whitespace-nowrap text-right font-semibold`}>{formatRecordedMoney(i.total_amount, i.currency)}</td><td className={`${td} whitespace-nowrap`}><span>{i.invoice_date}</span><span className="ml-1 text-[10px] text-neutral-400">· {dateAge(i.invoice_date)}</span></td><td className={`${td} whitespace-nowrap text-right`}><StatusSwitch id={i.id} status={i.status} /></td></tr>; })}</tbody>
 

@@ -1,3 +1,4 @@
+import { formatRecordedMoney } from '@/lib/recorded-money';
 import { redirectIfNotCustomerModule } from '@/lib/customer-tenant';
 import { loadWorkspaceMoney, moneyText } from '@/lib/customer-workspace-money';
 import { createClient } from '@/lib/supabase/server';
@@ -71,10 +72,10 @@ export default async function CustomersPage() {
                 <td className="truncate px-4 py-2.5 text-neutral-700 dark:text-neutral-300">{c.type}</td>
                 <td className="truncate px-4 py-2.5 text-neutral-700 dark:text-neutral-300">{c.contact}</td>
                 <td className="truncate px-4 py-2.5 text-neutral-900 dark:text-neutral-100">
-                  {nairaFmt(c.credit_limit)}
+                  {formatRecordedMoney(c.credit_limit, c.currency)}
                 </td>
                 <td className="truncate px-4 py-2.5 text-neutral-900 dark:text-neutral-100">
-                  {c.balance ? nairaFmt(c.balance) : '\u2014'}
+                  {c.balance ? formatRecordedMoney(c.balance, c.currency) : '\u2014'}
                 </td>
                 <td className="truncate px-4 py-2.5 text-neutral-700 dark:text-neutral-300">{c.client_since}</td>
                 <td className="px-4 py-2.5">

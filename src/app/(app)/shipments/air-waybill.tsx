@@ -1,3 +1,4 @@
+import { formatRecordedMoney } from '@/lib/recorded-money';
 import Image from 'next/image';
 
 type CargoItem = {
@@ -22,6 +23,7 @@ type Booking = {
   receiver_address?: string | null;
   receiver_phone?: string | null;
   declared_value_customs?: string | null;
+  currency?: string | null;
   insurance_amount?: number | null;
   freight_terms?: string | null;
 };
@@ -129,7 +131,7 @@ export default function AirWaybill({ booking, cargoItems }: { booking: Booking; 
         </div>
         <div className="p-3">
           <div className="font-bold">AMOUNT OF INSURANCE</div>
-          <div>{booking.insurance_amount ? nairaFmt(booking.insurance_amount) : 'NIL'}</div>
+          <div>{booking.insurance_amount ? formatRecordedMoney(booking.insurance_amount, booking.currency) : 'NIL'}</div>
         </div>
         <div className="col-span-3 border-t border-neutral-300 p-3">
           <div className="font-bold">FREIGHT CHARGES</div>

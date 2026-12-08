@@ -1,5 +1,6 @@
 'use client';
 
+import { formatRecordedMoney } from '@/lib/recorded-money';
 import { useMemo, useState } from 'react';
 import AssignedToSwitch from './assigned-to-switch';
 import StatusSwitch from './status-switch';
@@ -108,9 +109,9 @@ export default function CustomerTable({ customers, staff }: { customers: Custome
                 </td>
                 <td className="truncate px-3 py-2.5 text-neutral-700 dark:text-neutral-300">{customer.type}</td>
                 <td className="truncate px-3 py-2.5 text-neutral-700 dark:text-neutral-300">{customer.contact || '—'}</td>
-                <td className="truncate px-3 py-2.5 text-neutral-900 dark:text-neutral-100">{nairaFmt(customer.credit_limit)}</td>
+                <td className="truncate px-3 py-2.5 text-neutral-900 dark:text-neutral-100">{formatRecordedMoney(customer.credit_limit, customer.currency)}</td>
                 <td className="truncate px-3 py-2.5 text-neutral-900 dark:text-neutral-100">
-                  {customer.balance ? nairaFmt(customer.balance) : '—'}
+                  {customer.balance ? formatRecordedMoney(customer.balance, customer.currency) : '—'}
                 </td>
                 <td className="truncate px-3 py-2.5 text-neutral-700 dark:text-neutral-300">{customer.client_since || '—'}</td>
                 <td className="px-3 py-2.5">

@@ -1,3 +1,4 @@
+import { formatRecordedMoney } from '@/lib/recorded-money';
 import { createClient } from '@/lib/supabase/server';
 import StatusSwitch from './status-switch';
 import AssignedToSwitch from './assigned-to-switch';
@@ -62,9 +63,9 @@ export default async function CustomersPage() {
               <CustomerDetailTrigger customer={c} staff={staff ?? []} />
               <div className="text-neutral-700 dark:text-neutral-300">{c.type}</div>
               <div className="truncate text-neutral-700 dark:text-neutral-300">{c.contact}</div>
-              <div className="text-neutral-900 dark:text-neutral-100">{nairaFmt(c.credit_limit)}</div>
+              <div className="text-neutral-900 dark:text-neutral-100">{formatRecordedMoney(c.credit_limit, c.currency)}</div>
               <div className="text-neutral-900 dark:text-neutral-100">
-                {c.balance ? nairaFmt(c.balance) : '\u2014'}
+                {c.balance ? formatRecordedMoney(c.balance, c.currency) : '\u2014'}
               </div>
               <div className="text-neutral-700 dark:text-neutral-300">{c.client_since}</div>
               <AssignedToSwitch id={c.id} assignedTo={c.assigned_to ?? null} staff={staff ?? []} />

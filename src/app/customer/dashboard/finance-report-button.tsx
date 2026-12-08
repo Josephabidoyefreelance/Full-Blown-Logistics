@@ -109,7 +109,7 @@ export default function FinanceReportButton({
               <div className="grid grid-cols-4 gap-3 text-sm">
                 {[
                   ['Revenue', revenue],
-                  ['Tax (7.5%)', tax],
+                  ['Recorded tax', tax],
                   ['Profit', profit],
                   ['Income', income],
                 ].map(([label, value]) => (

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatRecordedMoney } from '@/lib/recorded-money';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import MyInvoiceForm from './my-invoice-form';
@@ -189,8 +190,8 @@ function OwnInvoiceDetail({
               <div key={it.id} className="grid grid-cols-[1fr_60px_100px_110px] gap-2 border-b border-neutral-100 px-4 py-3 text-sm last:border-b-0">
                 <div className="text-neutral-900">{it.description}</div>
                 <div className="text-right text-neutral-900">{it.quantity}</div>
-                <div className="text-right text-neutral-900">{sym}{it.unit_price.toLocaleString()}</div>
-                <div className="text-right text-neutral-900">{sym}{it.amount.toLocaleString()}</div>
+                <div className="text-right text-neutral-900">{formatRecordedMoney(it.unit_price, invoice.currency)}</div>
+                <div className="text-right text-neutral-900">{formatRecordedMoney(it.amount, invoice.currency)}</div>
               </div>
             ))
           )}
@@ -199,13 +200,13 @@ function OwnInvoiceDetail({
         <div className="mb-8 flex justify-end">
           <div className="w-full max-w-[240px] space-y-1.5 text-sm">
             <div className="flex justify-between text-neutral-500">
-              <span>Subtotal</span><span>{sym}{invoice.subtotal.toLocaleString()}</span>
+              <span>Subtotal</span><span>{formatRecordedMoney(invoice.subtotal, invoice.currency)}</span>
             </div>
             <div className="flex justify-between text-neutral-500">
-              <span>Tax (7.5%)</span><span>{sym}{invoice.tax.toLocaleString()}</span>
+              <span>Recorded tax</span><span>{formatRecordedMoney(invoice.tax, invoice.currency)}</span>
             </div>
             <div className="flex justify-between border-t border-neutral-200 pt-2 text-base font-bold text-neutral-900">
-              <span>Total due</span><span>{sym}{invoice.total.toLocaleString()}</span>
+              <span>Total due</span><span>{formatRecordedMoney(invoice.total, invoice.currency)}</span>
             </div>
           </div>
         </div>
@@ -314,7 +315,7 @@ export default function MyInvoicesTab({
                   {inv.status}
                 </span>
                 <span className="text-sm font-bold text-[var(--text)]">
-                  {symbolFor(inv.currency)}{inv.total.toLocaleString()}
+                  {formatRecordedMoney(inv.total, inv.currency)}
                 </span>
               </div>
             </div>

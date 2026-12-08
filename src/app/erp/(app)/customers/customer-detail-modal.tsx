@@ -1,5 +1,6 @@
 'use client';
 
+import { formatRecordedMoney } from '@/lib/recorded-money';
 import { useState, useTransition } from 'react';
 import StatusSwitch from './status-switch';
 import AssignedToSwitch from './assigned-to-switch';
@@ -121,8 +122,8 @@ export default function CustomerDetailTrigger({ customer, staff }: { customer: C
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
                   <Field label="Type" value={customer.type} />
                   <Field label="Contact" value={customer.contact || '—'} />
-                  <Field label="Credit limit" value={nairaFmt(customer.credit_limit)} />
-                  <Field label="Balance" value={customer.balance ? nairaFmt(customer.balance) : '—'} />
+                  <Field label="Credit limit" value={formatRecordedMoney(customer.credit_limit, customer.currency)} />
+                  <Field label="Balance" value={customer.balance ? formatRecordedMoney(customer.balance, customer.currency) : '—'} />
                   <Field label="Client since" value={customer.client_since || '—'} />
                   <Field label="Currency" value={customer.currency || 'NGN'} />
                   <Field label="Tax rate" value={`${customer.tax_rate ?? 7.5}%`} />

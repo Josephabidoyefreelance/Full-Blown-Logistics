@@ -1,3 +1,4 @@
+import { formatRecordedMoney } from '@/lib/recorded-money';
 import { createClient } from '@/lib/supabase/server';
 import StatusSwitch from './status-switch';
 import NewBookingForm from './new-booking-form';
@@ -39,7 +40,7 @@ export default async function ShipmentsPage({
   const { data: bookings, error } = await supabase
     .from('bookings')
     .select(
-      'id, tracking_no, customer_name, origin, destination, type, status, pickup_date, declared_value, weight, sender_name, sender_address, sender_email, sender_phone, receiver_name, receiver_address, receiver_phone, vehicle_number, driver_name, driver_phone, checked_by, dispatched_by, declared_value_customs, insurance_amount, freight_terms'
+      'id, tracking_no, customer_name, origin, destination, type, status, pickup_date, declared_value, currency, weight, sender_name, sender_address, sender_email, sender_phone, receiver_name, receiver_address, receiver_phone, vehicle_number, driver_name, driver_phone, checked_by, dispatched_by, declared_value_customs, insurance_amount, freight_terms'
     )
     .order('pickup_date', { ascending: false });
 
@@ -237,7 +238,7 @@ export default async function ShipmentsPage({
                   </div>
                   <div className="text-neutral-700 dark:text-neutral-300">{b.type}</div>
                   <div className="text-neutral-700 dark:text-neutral-300">{b.pickup_date}</div>
-                  <div className="text-neutral-900 dark:text-neutral-100">{nairaFmt(b.declared_value)}</div>
+                  <div className="text-neutral-900 dark:text-neutral-100">{formatRecordedMoney(b.declared_value, b.currency)}</div>
                   <div>
                     <StatusSwitch id={b.id} status={b.status} />
                   </div>

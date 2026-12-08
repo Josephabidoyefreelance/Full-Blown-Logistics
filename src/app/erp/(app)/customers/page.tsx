@@ -1,3 +1,4 @@
+import { formatRecordedMoney } from '@/lib/recorded-money';
 import { createClient } from '@/lib/supabase/server';
 import StatusSwitch from './status-switch';
 import AssignedToSwitch from './assigned-to-switch';
@@ -16,7 +17,7 @@ export default async function CustomersPage() {
   const [{ data: customers, error }, { data: staff }] = await Promise.all([
     supabase
       .from('customers')
-      .select('id, name, type, contact, credit_limit, balance, status, client_since, assigned_to')
+      .select('id, name, type, contact, credit_limit, balance, status, client_since, assigned_to, currency')
       .order('created_at', { ascending: false }),
     supabase.from('profiles').select('id, full_name').order('full_name'),
   ]);
@@ -64,10 +65,10 @@ export default async function CustomersPage() {
                 <td className="truncate px-4 py-2.5 text-neutral-700 dark:text-neutral-300">{c.type}</td>
                 <td className="truncate px-4 py-2.5 text-neutral-700 dark:text-neutral-300">{c.contact}</td>
                 <td className="truncate px-4 py-2.5 text-neutral-900 dark:text-neutral-100">
-                  {nairaFmt(c.credit_limit)}
+                  {formatRecordedMoney(c.credit_limit, c.currency)}
                 </td>
                 <td className="truncate px-4 py-2.5 text-neutral-900 dark:text-neutral-100">
-                  {c.balance ? nairaFmt(c.balance) : '\u2014'}
+                  {c.balance ? formatRecordedMoney(c.balance, c.currency) : '\u2014'}
                 </td>
                 <td className="truncate px-4 py-2.5 text-neutral-700 dark:text-neutral-300">{c.client_since}</td>
                 <td className="px-4 py-2.5">
