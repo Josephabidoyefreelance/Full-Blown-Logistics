@@ -106,7 +106,7 @@ export default function PurchaseOrderModal({
                   <span>{nairaFmt(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-neutral-600">
-                  <span>VAT, 7.5%</span>
+                  <span>Tax / VAT</span>
                   <span>{nairaFmt(vat)}</span>
                 </div>
                 <div className="flex justify-between border-t-2 border-neutral-900 pt-2 text-base font-bold">

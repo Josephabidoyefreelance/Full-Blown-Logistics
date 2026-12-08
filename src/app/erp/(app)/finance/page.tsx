@@ -210,7 +210,7 @@ export default async function FinancePage({
 
             <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-[1.35fr_.65fr]">
               <section className="rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-                <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3 dark:border-neutral-800"><div><h2 className="text-sm font-semibold text-neutral-900 dark:text-white">Financial position</h2><p className="text-[10px] text-neutral-500">Current figures from live finance records</p></div><span className="text-[10px] font-medium text-neutral-400">VAT 7.5%</span></div>
+                <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3 dark:border-neutral-800"><div><h2 className="text-sm font-semibold text-neutral-900 dark:text-white">Financial position</h2><p className="text-[10px] text-neutral-500">Current figures from live finance records</p></div><span className="text-[10px] font-medium text-neutral-400">Tax / VAT</span></div>
                 <div className="grid grid-cols-2 divide-x divide-y divide-neutral-100 dark:divide-neutral-800 sm:grid-cols-4 sm:divide-y-0">
                   <div className="p-3.5"><p className="text-[10px] text-neutral-500">Paid revenue</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{nairaFmt(revenue)}</p></div>
                   <div className="p-3.5"><p className="text-[10px] text-neutral-500">Expenses</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{nairaFmt(expenseTotal)}</p></div>
