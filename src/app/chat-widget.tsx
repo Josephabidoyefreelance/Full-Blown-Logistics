@@ -1,4 +1,5 @@
 'use client';
+import { SecureChatImage } from '@/components/secure-chat-attachment';
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
@@ -414,9 +415,7 @@ export default function ChatWidget() {
                       ) : m.message.startsWith('/api/chat-attachments/visitor?path=') && /\.pdf$/i.test(m.message) ? (
                         <ChatPdfPreview url={m.message} preview={m.message+'&preview=1'} />
                       ) : m.message.startsWith('/api/chat-attachments/visitor?path=') && /\.(png|jpg|webp)$/i.test(m.message) ? (
-                        <a href={m.message} target="_blank" rel="noopener noreferrer">
-                          <img src={m.message} alt="Chat attachment" className="max-h-64 max-w-full rounded-xl object-contain" loading="lazy" />
-                        </a>
+                        <SecureChatImage src={m.message} />
                       ) : isFile ? (
                         <a href={(() => {
                           const match = m.message.match(/^https?:\/\/[^/]+\/storage\/v1\/object\/public\/chat-attachments\/(.+)$/);

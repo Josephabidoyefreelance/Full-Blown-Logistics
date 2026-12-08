@@ -1,4 +1,5 @@
 'use client';
+import SecureChatAttachment from '@/components/secure-chat-attachment';
 
 import { useState } from 'react';
 
@@ -6,7 +7,7 @@ import { useState } from 'react';
 export default function MessageContent({ message }: { message: string }) {
   const match = message.match(/^📎 (.+)\|(https?:\/\/\S+)$/);
   const [open, setOpen] = useState(false);
-  if (!match) return <>{message}</>;
+  if (!match) return <SecureChatAttachment message={message} />;
 
   const [, filename, url] = match;
   const isImage = /\.(png|jpe?g|gif|webp|bmp|svg|avif)(?:[?#].*)?$/i.test(filename) || /\.(png|jpe?g|gif|webp|bmp|svg|avif)(?:[?#].*)?$/i.test(url);

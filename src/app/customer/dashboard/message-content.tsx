@@ -1,4 +1,5 @@
 'use client';
+import SecureChatAttachment from '@/components/secure-chat-attachment';
 
 // A file attachment is stored as: "\ud83d\udcce filename|https://..."
 // This renders images as an inline preview and other files as a document card,
@@ -13,7 +14,7 @@ function isImageUrl(filename: string) {
 
 export default function MessageContent({ message }: { message: string }) {
   const match = message.match(/^\u{1F4CE} (.+)\|(https?:\/\/\S+)$/u);
-  if (!match) return <>{message}</>;
+  if (!match) return <SecureChatAttachment message={message} />;
 
   const [, filename, url] = match;
 
