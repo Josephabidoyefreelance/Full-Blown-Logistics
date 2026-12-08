@@ -62,3 +62,16 @@ export function summarizeRecordedMoney<T extends {
 
   return parts.length ? parts.join(' | ') : 'No recorded amounts';
 }
+
+// Invoice amount is the pre-tax subtotal; do not deduct invoice VAT twice.
+export function summarizeNetPosition(
+  invoices: { currency?: string | null; amount?: number | null }[],
+  expenses: { currency?: string | null; amount?: number | null }[],
+  payroll: { currency?: string | null; gross_pay?: number | null; deductions?: number | null }[]
+): string {
+  return summarizeRecordedMoney([
+    ...invoices.map(i => ({ currency: i.currency, amount: i.amount })),
+    ...expenses.map(e => ({ currency: e.currency, amount: e.amount == null ? null : -Number(e.amount) })),
+    ...payroll.map(p => ({ currency: p.currency, amount: p.gross_pay == null || p.deductions == null ? null : Number(p.deductions) - Number(p.gross_pay) }))
+  ], row => row.amount);
+}

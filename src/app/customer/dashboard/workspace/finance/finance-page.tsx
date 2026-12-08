@@ -1,4 +1,4 @@
-import { formatRecordedMoney, summarizeRecordedMoney } from '@/lib/recorded-money';
+import { formatRecordedMoney, summarizeRecordedMoney, summarizeNetPosition } from '@/lib/recorded-money';
 import { createClient } from '@/lib/supabase/server';
 
 import FinanceLiveRefresh from './live-refresh';
@@ -372,9 +372,9 @@ export default async function FinancePage({
 
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">Net position</p>
 
-                <p className={`mt-1.5 text-xl font-bold text-neutral-900 dark:text-white`}>Pending currency reconciliation</p>
+                <p className={`mt-1.5 text-xl font-bold text-neutral-900 dark:text-white`}>{summarizeNetPosition(paidInvoices, paidExpenses, payrollRows)}</p>
 
-                <p className="mt-1 text-[10px] text-neutral-500">After payroll and VAT</p>
+                <p className="mt-1 text-[10px] text-neutral-500">Recorded revenue less paid expenses and payroll; excluding invoice tax</p>
 
               </div>
 
@@ -552,7 +552,7 @@ export default async function FinancePage({
 
               <div className="rounded-xl border border-neutral-200 bg-white px-3.5 py-3 shadow-sm transition-all duration-200 hover:border-red-300 hover:shadow-[0_0_20px_rgba(239,68,68,0.14)] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-red-900/70 dark:hover:shadow-[0_0_20px_rgba(239,68,68,0.12)]"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Total POs</p><p className="mt-1 text-lg font-bold">{purchaseOrderRows.length}</p><p className="text-[10px] text-neutral-500">{orderedPOs} ordered · {receivedPOs} received</p></div>
 
-              <div className="rounded-xl border border-neutral-200 bg-white px-3.5 py-3 shadow-sm transition-all duration-200 hover:border-red-300 hover:shadow-[0_0_20px_rgba(239,68,68,0.14)] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-red-900/70 dark:hover:shadow-[0_0_20px_rgba(239,68,68,0.12)]"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Procurement value</p><p className="mt-1 text-lg font-bold">{summarizeRecordedMoney(purchaseOrderRows, p => p.total_amount)}</p><p className="text-[10px] text-neutral-500">Before VAT</p></div>
+              <div className="rounded-xl border border-neutral-200 bg-white px-3.5 py-3 shadow-sm transition-all duration-200 hover:border-red-300 hover:shadow-[0_0_20px_rgba(239,68,68,0.14)] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-red-900/70 dark:hover:shadow-[0_0_20px_rgba(239,68,68,0.12)]"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Procurement value</p><p className="mt-1 text-lg font-bold">{summarizeRecordedMoney(purchaseOrderRows, p => p.total_amount)}</p><p className="text-[10px] text-neutral-500">Recorded total including tax where available</p></div>
 
               <div className="rounded-xl border border-neutral-200 bg-white px-3.5 py-3 shadow-sm transition-all duration-200 hover:border-red-300 hover:shadow-[0_0_20px_rgba(239,68,68,0.14)] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-red-900/70 dark:hover:shadow-[0_0_20px_rgba(239,68,68,0.12)]"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Suppliers</p><p className="mt-1 text-lg font-bold">{new Set(purchaseOrderRows.map((p) => p.supplier)).size}</p><p className="text-[10px] text-neutral-500">Active supplier records</p></div>
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { formatRecordedMoney } from '@/lib/recorded-money';
 import { createClient } from '@/lib/supabase/client';
 
 type Lead = {
@@ -17,6 +18,7 @@ type Lead = {
   origin: string | null;
   destination: string | null;
   deal_value: number | null;
+  currency: string | null;
   call_back_date: string | null;
 };
 
@@ -171,7 +173,7 @@ function LeadDetailModal({ lead, onClose, onUpdated }: { lead: Lead; onClose: ()
           <div>
             <dt className="text-[10px] uppercase text-[var(--subtext)]">Deal value</dt>
             <dd className="font-semibold text-[var(--text)]">
-              {lead.deal_value ? `\u20a6${lead.deal_value.toLocaleString()}` : '—'}
+              {formatRecordedMoney(lead.deal_value, lead.currency)}
             </dd>
           </div>
         </dl>
@@ -257,7 +259,7 @@ export default function LeadsTab({ ownerUserId: _ownerUserId }: { ownerUserId?: 
     setLoading(true);
     const { data, error } = await supabase
       .from('customer_leads')
-      .select('id, name, company, job_title, email, phone, source, status, priority, transport_mode, origin, destination, deal_value, call_back_date')
+      .select('id, name, company, job_title, email, phone, source, status, priority, transport_mode, origin, destination, deal_value, currency, call_back_date')
       .order('created_at', { ascending: false });
 
     if (error) setError(error.message);
@@ -303,6 +305,26 @@ export default function LeadsTab({ ownerUserId: _ownerUserId }: { ownerUserId?: 
       return;
     }
 
+    const existing = editingId ? leads.find(lead => lead.id === editingId) : undefined;
+    const value = Number(form.deal_value || 0);
+    let currency = existing?.currency ?? null;
+    if (!Number.isFinite(value) || value < 0 || (editingId && !existing)) {
+      setError('Invalid deal value or missing lead.'); setSaving(false); return;
+    }
+    if (existing && !currency && value !== Number(existing.deal_value ?? 0)) {
+      setError('Reconcile the recorded currency before changing this deal value.'); setSaving(false); return;
+    }
+    if (!existing) {
+      try {
+        const response = await fetch('/api/customer/workspace-settings', { cache: 'no-store' });
+        const settings = await response.json();
+        if (!response.ok || !/^[A-Z]{3}$/.test(settings.currency ?? '')) throw new Error('Workspace currency unavailable.');
+        currency = settings.currency;
+      } catch {
+        setError('Workspace currency unavailable.'); setSaving(false); return;
+      }
+    }
+
     const payload = {
       user_id: user.id,
       name: form.name,
@@ -316,7 +338,8 @@ export default function LeadsTab({ ownerUserId: _ownerUserId }: { ownerUserId?: 
       transport_mode: form.transport_mode || null,
       origin: form.origin || null,
       destination: form.destination || null,
-      deal_value: form.deal_value ? Number(form.deal_value) : 0,
+      deal_value: value,
+      currency,
       call_back_date: form.call_back_date || null,
     };
 
@@ -430,7 +453,7 @@ export default function LeadsTab({ ownerUserId: _ownerUserId }: { ownerUserId?: 
                   </select>
                 </div>
                 <div className="truncate px-5 py-4 text-[var(--text)]">
-                  {lead.deal_value ? `\u20a6${lead.deal_value.toLocaleString()}` : '—'}
+                  {formatRecordedMoney(lead.deal_value, lead.currency)}
                 </div>
                 <div className="px-5 py-4">
                   <div className="flex justify-end gap-1.5">
