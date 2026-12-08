@@ -1,11 +1,9 @@
 'use client';
-import { useCustomerWorkspaceMoney } from '@/components/customer-workspace-preferences';
+import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useState } from 'react';
 
-function nairaFmt(n: number) {
-  return '\u20a6' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
-}
+
 
 function statusColor(status: string) {
   if (status === 'Received') return { text: 'text-green-600', border: 'border-green-600' };
@@ -13,6 +11,7 @@ function statusColor(status: string) {
 }
 
 export default function PurchaseOrderModal({
+  recordedCurrency,
   poNo,
   supplier,
   description,
@@ -21,6 +20,7 @@ export default function PurchaseOrderModal({
   status,
   category, requestedBy, expectedDate, paymentTerms, priority,
 }: {
+  recordedCurrency?: string | null;
   poNo: string;
   supplier: string;
   description: string | null;
@@ -29,11 +29,11 @@ export default function PurchaseOrderModal({
   status: string;
   category?: string | null; requestedBy?: string | null; expectedDate?: string | null; paymentTerms?: string | null; priority?: string | null;
 }) {
-  const { format: nairaFmt, currency, taxRate } = useCustomerWorkspaceMoney();
+  const nairaFmt = (amount: number | null | undefined) => formatRecordedMoney(amount, recordedCurrency);
   const [open, setOpen] = useState(false);
   const subtotal = Number(total || 0);
-  const vat = Math.round(subtotal * (taxRate / 100) * 100) / 100;
-  const grandTotal = subtotal + vat;
+  const vat = null;
+  const grandTotal = subtotal;
   const colors = statusColor(status);
   const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -108,8 +108,8 @@ export default function PurchaseOrderModal({
                   <span>{nairaFmt(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-neutral-600">
-                  <span>VAT, {taxRate}%</span>
-                  <span>{nairaFmt(vat)}</span>
+                  <span>Tax breakdown</span>
+                  <span>Not separately recorded</span>
                 </div>
                 <div className="flex justify-between border-t-2 border-neutral-900 pt-2 text-base font-bold">
                   <span className="text-neutral-900">Total</span>

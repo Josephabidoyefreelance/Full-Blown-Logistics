@@ -1,11 +1,9 @@
 'use client';
-import { useCustomerWorkspaceMoney } from '@/components/customer-workspace-preferences';
+import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useState } from 'react';
 
-function nairaFmt(n: number) {
-  return '\u20a6' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
-}
+
 
 function statusColor(status: string) {
   if (status === 'Approved') return { text: 'text-green-600', border: 'border-green-600' };
@@ -14,24 +12,26 @@ function statusColor(status: string) {
 }
 
 export default function QuotationModal({
+  recordedCurrency,
   reference,
   customer,
   route,
   amount,
   status,
 }: {
+  recordedCurrency?: string | null;
   reference: string;
   customer: string;
   route: string | null;
   amount: number;
   status: string;
 }) {
-  const { format: nairaFmt, currency, taxRate } = useCustomerWorkspaceMoney();
+  const nairaFmt = (amount: number | null | undefined) => formatRecordedMoney(amount, recordedCurrency);
   const [open, setOpen] = useState(false);
-  const VAT_RATE = taxRate / 100;
+
   const subtotal = amount;
-  const vat = Math.round(subtotal * VAT_RATE);
-  const grandTotal = subtotal + vat;
+  const vat = null;
+  const grandTotal = subtotal;
   const colors = statusColor(status);
   const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -104,8 +104,8 @@ export default function QuotationModal({
                   <span>{nairaFmt(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-neutral-600">
-                  <span>VAT, {taxRate}%</span>
-                  <span>{nairaFmt(vat)}</span>
+                  <span>Tax breakdown</span>
+                  <span>Not separately recorded</span>
                 </div>
                 <div className="flex justify-between border-t-2 border-neutral-900 pt-2 text-base font-bold">
                   <span className="text-neutral-900">Total</span>

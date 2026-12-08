@@ -1,3 +1,4 @@
+import { formatRecordedMoney, summarizeRecordedMoney } from '@/lib/recorded-money';
 import { createClient } from '@/lib/supabase/server';
 
 import FinanceLiveRefresh from './live-refresh';
@@ -172,7 +173,7 @@ export default async function FinancePage({
 
       .from('invoices')
 
-      .select('id, invoice_no, customer_name, amount, status, invoice_date')
+      .select('id, invoice_no, customer_name, amount, status, invoice_date, currency, tax_rate, tax_amount, total_amount')
 
       .order('invoice_date', { ascending: false }),
 
@@ -180,7 +181,7 @@ export default async function FinancePage({
 
       .from('expenses')
 
-      .select('id, category, vendor, amount, expense_date, status')
+      .select('id, category, vendor, amount, expense_date, status, currency')
 
       .order('expense_date', { ascending: false }),
 
@@ -198,7 +199,7 @@ export default async function FinancePage({
 
       .from('purchase_orders')
 
-      .select('id, po_no, supplier, description, total, order_date, po_date, status, category, requested_by, expected_date, payment_terms, priority')
+      .select('id, po_no, supplier, description, total, order_date, po_date, status, category, requested_by, expected_date, payment_terms, priority, currency')
 
       .order('order_date', { ascending: false }),
 
@@ -206,7 +207,7 @@ export default async function FinancePage({
 
       .from('quotations')
 
-      .select('id, ref, customer_name, contact, route, mode, amount, quote_date, valid_until, status')
+      .select('id, ref, customer_name, contact, route, mode, amount, quote_date, valid_until, status, currency')
 
       .order('quote_date', { ascending: false }),
 
@@ -341,7 +342,7 @@ export default async function FinancePage({
 
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">Paid revenue</p>
 
-                <p className="mt-1.5 text-xl font-bold text-neutral-900 dark:text-white">{nairaFmt(revenue)}</p>
+                <p className="mt-1.5 text-xl font-bold text-neutral-900 dark:text-white">{summarizeRecordedMoney(paidInvoices, i => i.amount)}</p>
 
                 <p className="mt-1 text-[10px] text-green-600">{paidInvoices.length} paid invoices</p>
 
@@ -351,7 +352,7 @@ export default async function FinancePage({
 
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">Outstanding</p>
 
-                <p className="mt-1.5 text-xl font-bold text-neutral-900 dark:text-white">{nairaFmt(outstandingAmount)}</p>
+                <p className="mt-1.5 text-xl font-bold text-neutral-900 dark:text-white">{summarizeRecordedMoney([...pendingInvoices, ...overdueInvoices], i => i.total_amount)}</p>
 
                 <p className="mt-1 text-[10px] text-amber-600">{pendingInvoices.length} pending · {overdueInvoices.length} overdue</p>
 
@@ -361,7 +362,7 @@ export default async function FinancePage({
 
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">Operating expenses</p>
 
-                <p className="mt-1.5 text-xl font-bold text-neutral-900 dark:text-white">{nairaFmt(expenseTotal)}</p>
+                <p className="mt-1.5 text-xl font-bold text-neutral-900 dark:text-white">{summarizeRecordedMoney(paidExpenses, e => e.amount)}</p>
 
                 <p className="mt-1 text-[10px] text-neutral-500">{paidExpenses.length} paid entries</p>
 
@@ -371,7 +372,7 @@ export default async function FinancePage({
 
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">Net position</p>
 
-                <p className={`mt-1.5 text-xl font-bold ${netPosition >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600'}`}>{nairaFmt(netPosition)}</p>
+                <p className={`mt-1.5 text-xl font-bold text-neutral-900 dark:text-white`}>Pending currency reconciliation</p>
 
                 <p className="mt-1 text-[10px] text-neutral-500">After payroll and VAT</p>
 
@@ -419,13 +420,13 @@ export default async function FinancePage({
 
                 <div className="grid grid-cols-2 divide-x divide-y divide-neutral-100 dark:divide-neutral-800 sm:grid-cols-4 sm:divide-y-0">
 
-                  <div className="p-3.5"><p className="text-[10px] text-neutral-500">Paid revenue</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{nairaFmt(revenue)}</p></div>
+                  <div className="p-3.5"><p className="text-[10px] text-neutral-500">Paid revenue</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{summarizeRecordedMoney(paidInvoices, i => i.amount)}</p></div>
 
-                  <div className="p-3.5"><p className="text-[10px] text-neutral-500">Expenses</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{nairaFmt(expenseTotal)}</p></div>
+                  <div className="p-3.5"><p className="text-[10px] text-neutral-500">Expenses</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{summarizeRecordedMoney(paidExpenses, e => e.amount)}</p></div>
 
                   <div className="p-3.5"><p className="text-[10px] text-neutral-500">Payroll net</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{nairaFmt(payrollNet)}</p></div>
 
-                  <div className="p-3.5"><p className="text-[10px] text-neutral-500">Tax / VAT payable</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{nairaFmt(vat)}</p></div>
+                  <div className="p-3.5"><p className="text-[10px] text-neutral-500">Tax / Recorded invoice tax</p><p className="mt-1 text-base font-bold text-neutral-900 dark:text-white">{summarizeRecordedMoney(paidInvoices, i => i.tax_amount)}</p></div>
 
                 </div>
 
@@ -475,7 +476,7 @@ export default async function FinancePage({
 
                 <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={th}>Invoice</th><th className={th}>Customer</th><th className={`${th} text-right`}>Subtotal</th><th className={`${th} text-right`}>VAT (7.5%)</th><th className={`${th} text-right`}>Total</th><th className={th}>Date</th><th className={`${th} text-right`}>Payment status</th></tr></thead>
 
-                <tbody>{invoiceRows.map((i) => { const vatAmount = Math.round(Number(i.amount || 0) * VAT_RATE); return <tr key={i.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40"><td className={td}><InvoiceModal invoiceNo={i.invoice_no} customerName={i.customer_name} amount={i.amount} date={i.invoice_date} status={i.status} autoOpen={i.id === openInvoiceId} /></td><td className={`${td} truncate font-medium`}>{i.customer_name}</td><td className={`${td} whitespace-nowrap text-right`}>{nairaFmt(i.amount)}</td><td className={`${td} whitespace-nowrap text-right`}>{nairaFmt(vatAmount)}</td><td className={`${td} whitespace-nowrap text-right font-semibold`}>{nairaFmt(Number(i.amount || 0) + vatAmount)}</td><td className={`${td} whitespace-nowrap`}><span>{i.invoice_date}</span><span className="ml-1 text-[10px] text-neutral-400">· {dateAge(i.invoice_date)}</span></td><td className={`${td} whitespace-nowrap text-right`}><StatusSwitch id={i.id} status={i.status} /></td></tr>; })}</tbody>
+                <tbody>{invoiceRows.map((i) => { const vatAmount = i.tax_amount; return <tr key={i.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40"><td className={td}><InvoiceModal recordedCurrency={i.currency} invoiceNo={i.invoice_no} customerName={i.customer_name} amount={i.amount} date={i.invoice_date} status={i.status} autoOpen={i.id === openInvoiceId} savedTaxRate={i.tax_rate} savedTaxAmount={i.tax_amount} savedTotalAmount={i.total_amount} /></td><td className={`${td} truncate font-medium`}>{i.customer_name}</td><td className={`${td} whitespace-nowrap text-right`}>{formatRecordedMoney(i.amount, i.currency)}</td><td className={`${td} whitespace-nowrap text-right`}>{formatRecordedMoney(i.tax_amount, i.currency)}</td><td className={`${td} whitespace-nowrap text-right font-semibold`}>{formatRecordedMoney(i.total_amount, i.currency)}</td><td className={`${td} whitespace-nowrap`}><span>{i.invoice_date}</span><span className="ml-1 text-[10px] text-neutral-400">· {dateAge(i.invoice_date)}</span></td><td className={`${td} whitespace-nowrap text-right`}><StatusSwitch id={i.id} status={i.status} /></td></tr>; })}</tbody>
 
               </table>
 
@@ -501,7 +502,7 @@ export default async function FinancePage({
 
                 <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={th}>Category</th><th className={th}>Vendor</th><th className={`${th} text-right`}>Amount</th><th className={th}>Expense date</th><th className={th}>Age</th><th className={`${th} text-right`}>Payment status</th></tr></thead>
 
-                <tbody>{expenseRows.map((e) => <tr key={e.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40"><td className={td}><ExpenseReceiptModal category={e.category} vendor={e.vendor} amount={e.amount} date={e.expense_date} status={e.status} /></td><td className={`${td} truncate font-medium`}>{e.vendor}</td><td className={`${td} text-right font-semibold`}>{nairaFmt(e.amount)}</td><td className={td}>{e.expense_date}</td><td className={td}>{dateAge(e.expense_date)}</td><td className={`${td} text-right`}><ExpenseStatusSwitch id={e.id} status={e.status} /></td></tr>)}</tbody>
+                <tbody>{expenseRows.map((e) => <tr key={e.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40"><td className={td}><ExpenseReceiptModal recordedCurrency={e.currency} category={e.category} vendor={e.vendor} amount={e.amount} date={e.expense_date} status={e.status} /></td><td className={`${td} truncate font-medium`}>{e.vendor}</td><td className={`${td} text-right font-semibold`}>{formatRecordedMoney(e.amount, e.currency)}</td><td className={td}>{e.expense_date}</td><td className={td}>{dateAge(e.expense_date)}</td><td className={`${td} text-right`}><ExpenseStatusSwitch id={e.id} status={e.status} /></td></tr>)}</tbody>
 
               </table>
 
@@ -551,7 +552,7 @@ export default async function FinancePage({
 
               <div className="rounded-xl border border-neutral-200 bg-white px-3.5 py-3 shadow-sm transition-all duration-200 hover:border-red-300 hover:shadow-[0_0_20px_rgba(239,68,68,0.14)] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-red-900/70 dark:hover:shadow-[0_0_20px_rgba(239,68,68,0.12)]"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Total POs</p><p className="mt-1 text-lg font-bold">{purchaseOrderRows.length}</p><p className="text-[10px] text-neutral-500">{orderedPOs} ordered · {receivedPOs} received</p></div>
 
-              <div className="rounded-xl border border-neutral-200 bg-white px-3.5 py-3 shadow-sm transition-all duration-200 hover:border-red-300 hover:shadow-[0_0_20px_rgba(239,68,68,0.14)] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-red-900/70 dark:hover:shadow-[0_0_20px_rgba(239,68,68,0.12)]"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Procurement value</p><p className="mt-1 text-lg font-bold">{nairaFmt(procurementValue)}</p><p className="text-[10px] text-neutral-500">Before VAT</p></div>
+              <div className="rounded-xl border border-neutral-200 bg-white px-3.5 py-3 shadow-sm transition-all duration-200 hover:border-red-300 hover:shadow-[0_0_20px_rgba(239,68,68,0.14)] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-red-900/70 dark:hover:shadow-[0_0_20px_rgba(239,68,68,0.12)]"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Procurement value</p><p className="mt-1 text-lg font-bold">{summarizeRecordedMoney(purchaseOrderRows, p => p.total)}</p><p className="text-[10px] text-neutral-500">Before VAT</p></div>
 
               <div className="rounded-xl border border-neutral-200 bg-white px-3.5 py-3 shadow-sm transition-all duration-200 hover:border-red-300 hover:shadow-[0_0_20px_rgba(239,68,68,0.14)] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-red-900/70 dark:hover:shadow-[0_0_20px_rgba(239,68,68,0.12)]"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Suppliers</p><p className="mt-1 text-lg font-bold">{new Set(purchaseOrderRows.map((p) => p.supplier)).size}</p><p className="text-[10px] text-neutral-500">Active supplier records</p></div>
 
@@ -565,7 +566,7 @@ export default async function FinancePage({
 
                 <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={th}>PO no.</th><th className={th}>Supplier</th><th className={th}>Category</th><th className={th}>Items / service</th><th className={th}>Requested by</th><th className={th}>Order date</th><th className={th}>Expected</th><th className={`${th} text-right`}>Total</th><th className={`${th} text-right`}>Status</th></tr></thead>
 
-                <tbody>{purchaseOrderRows.map((po) => { const vatAmount = Math.round(Number(po.total || 0) * VAT_RATE); return <tr key={po.id} className="group transition-all duration-200 hover:bg-red-50/35 dark:hover:bg-red-950/10"><td className={`${td} transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}><PurchaseOrderModal poNo={po.po_no} supplier={po.supplier} description={po.description} total={po.total} date={po.order_date || po.po_date} status={po.status} category={po.category} requestedBy={po.requested_by} expectedDate={po.expected_date} paymentTerms={po.payment_terms} priority={po.priority} /></td><td className={`${td} truncate font-medium transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{po.supplier}</td><td className={`${td} truncate transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{po.category || 'General'}</td><td className={`${td} truncate transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{po.description || 'General procurement'}</td><td className={`${td} truncate transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{po.requested_by || '—'}</td><td className={`${td} transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{po.order_date || po.po_date || '—'}</td><td className={`${td} transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{po.expected_date || '—'}</td><td className={`${td} text-right font-semibold transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{nairaFmt(Number(po.total || 0) + vatAmount)}</td><td className={`${td} text-right transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}><PurchaseOrderStatusSwitch id={po.id} status={po.status} /></td></tr>; })}</tbody>
+                <tbody>{purchaseOrderRows.map((po) => { const vatAmount = 0; return <tr key={po.id} className="group transition-all duration-200 hover:bg-red-50/35 dark:hover:bg-red-950/10"><td className={`${td} transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}><PurchaseOrderModal recordedCurrency={po.currency} poNo={po.po_no} supplier={po.supplier} description={po.description} total={po.total} date={po.order_date || po.po_date} status={po.status} category={po.category} requestedBy={po.requested_by} expectedDate={po.expected_date} paymentTerms={po.payment_terms} priority={po.priority} /></td><td className={`${td} truncate font-medium transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{po.supplier}</td><td className={`${td} truncate transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{po.category || 'General'}</td><td className={`${td} truncate transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{po.description || 'General procurement'}</td><td className={`${td} truncate transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{po.requested_by || '—'}</td><td className={`${td} transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{po.order_date || po.po_date || '—'}</td><td className={`${td} transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{po.expected_date || '—'}</td><td className={`${td} text-right font-semibold transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{formatRecordedMoney(po.total, po.currency)}</td><td className={`${td} text-right transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}><PurchaseOrderStatusSwitch id={po.id} status={po.status} /></td></tr>; })}</tbody>
 
               </table>
 
@@ -589,7 +590,7 @@ export default async function FinancePage({
 
               <div className="rounded-xl border border-neutral-200 bg-white px-3.5 py-3 shadow-sm transition-all duration-200 hover:border-red-300 hover:shadow-[0_0_20px_rgba(239,68,68,0.14)] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-red-900/70 dark:hover:shadow-[0_0_20px_rgba(239,68,68,0.12)]"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Total quotes</p><p className="mt-1 text-lg font-bold">{quotationRows.length}</p><p className="text-[10px] text-neutral-500">{approvedQuotes} approved</p></div>
 
-              <div className="rounded-xl border border-neutral-200 bg-white px-3.5 py-3 shadow-sm transition-all duration-200 hover:border-red-300 hover:shadow-[0_0_20px_rgba(239,68,68,0.14)] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-red-900/70 dark:hover:shadow-[0_0_20px_rgba(239,68,68,0.12)]"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Quote pipeline</p><p className="mt-1 text-lg font-bold">{nairaFmt(quotationRows.reduce((s, q) => s + Number(q.amount || 0), 0))}</p><p className="text-[10px] text-neutral-500">Total quoted value</p></div>
+              <div className="rounded-xl border border-neutral-200 bg-white px-3.5 py-3 shadow-sm transition-all duration-200 hover:border-red-300 hover:shadow-[0_0_20px_rgba(239,68,68,0.14)] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-red-900/70 dark:hover:shadow-[0_0_20px_rgba(239,68,68,0.12)]"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Quote pipeline</p><p className="mt-1 text-lg font-bold">{summarizeRecordedMoney(quotationRows, q => q.amount)}</p><p className="text-[10px] text-neutral-500">Total quoted value</p></div>
 
               <div className="rounded-xl border border-neutral-200 bg-white px-3.5 py-3 shadow-sm transition-all duration-200 hover:border-red-300 hover:shadow-[0_0_20px_rgba(239,68,68,0.14)] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-red-900/70 dark:hover:shadow-[0_0_20px_rgba(239,68,68,0.12)]"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Valid quotes</p><p className="mt-1 text-lg font-bold">{validQuotes}</p><p className="text-[10px] text-neutral-500">Within validity date</p></div>
 
@@ -603,7 +604,7 @@ export default async function FinancePage({
 
                 <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={th}>Reference</th><th className={th}>Customer</th><th className={th}>Route / service</th><th className={th}>Mode</th><th className={`${th} text-right`}>Value</th><th className={th}>Quote date</th><th className={th}>Valid until</th><th className={`${th} text-right`}>Status</th></tr></thead>
 
-                <tbody>{quotationRows.map((q) => <tr key={q.id} className="group transition-all duration-200 hover:bg-red-50/35 dark:hover:bg-red-950/10"><td className={`${td} transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}><QuotationModal reference={q.ref} customer={q.customer_name} route={q.route} amount={q.amount} status={q.status} /></td><td className={`${td} truncate font-medium transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{q.customer_name}</td><td className={`${td} truncate transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{q.route || 'Logistics service'}</td><td className={`${td} truncate transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{q.mode || 'Road'}</td><td className={`${td} text-right font-semibold transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{nairaFmt(q.amount)}</td><td className={`${td} transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{q.quote_date}</td><td className={`${td} transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{q.valid_until || '—'}</td><td className={`${td} text-right transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}><QuotationStatusSwitch id={q.id} status={q.status} /></td></tr>)}</tbody>
+                <tbody>{quotationRows.map((q) => <tr key={q.id} className="group transition-all duration-200 hover:bg-red-50/35 dark:hover:bg-red-950/10"><td className={`${td} transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}><QuotationModal recordedCurrency={q.currency} reference={q.ref} customer={q.customer_name} route={q.route} amount={q.amount} status={q.status} /></td><td className={`${td} truncate font-medium transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{q.customer_name}</td><td className={`${td} truncate transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{q.route || 'Logistics service'}</td><td className={`${td} truncate transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{q.mode || 'Road'}</td><td className={`${td} text-right font-semibold transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{formatRecordedMoney(q.amount, q.currency)}</td><td className={`${td} transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{q.quote_date}</td><td className={`${td} transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}>{q.valid_until || '—'}</td><td className={`${td} text-right transition-all duration-200 group-hover:bg-red-50/35 group-hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.10)]`}><QuotationStatusSwitch id={q.id} status={q.status} /></td></tr>)}</tbody>
 
               </table>
 

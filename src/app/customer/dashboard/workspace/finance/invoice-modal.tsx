@@ -1,11 +1,9 @@
 'use client';
-import { useCustomerWorkspaceMoney } from '@/components/customer-workspace-preferences';
+import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useState } from 'react';
 
-function nairaFmt(n: number) {
-  return '\u20a6' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 });
-}
+
 
 function statusColor(status: string) {
   if (status === 'Paid') return { text: 'text-green-600', border: 'border-green-600' };
@@ -14,6 +12,7 @@ function statusColor(status: string) {
 }
 
 export default function InvoiceModal({
+  recordedCurrency,
   invoiceNo,
   customerName,
   amount,
@@ -22,6 +21,7 @@ export default function InvoiceModal({
   autoOpen = false,
   savedTaxRate, savedTaxAmount, savedTotalAmount,
 }: {
+  recordedCurrency?: string | null;
   invoiceNo: string;
   customerName: string;
   amount: number;
@@ -32,13 +32,13 @@ export default function InvoiceModal({
   savedTaxAmount?: number | null;
   savedTotalAmount?: number | null;
 }) {
-  const { format: nairaFmt, currency, taxRate } = useCustomerWorkspaceMoney();
+  const nairaFmt = (amount: number | null | undefined) => formatRecordedMoney(amount, recordedCurrency);
   const [open, setOpen] = useState(autoOpen);
-  const rate = savedTaxRate ?? taxRate;
-  const VAT_RATE = rate / 100;
+  const rate = savedTaxRate;
+
   const subtotal = amount;
-  const vat = savedTaxAmount ?? Math.round(subtotal * VAT_RATE * 100) / 100;
-  const total = savedTotalAmount ?? subtotal + vat;
+  const vat = savedTaxAmount;
+  const total = savedTotalAmount;
   const colors = statusColor(status);
 
   return (
@@ -127,7 +127,7 @@ export default function InvoiceModal({
                       <span>{nairaFmt(subtotal)}</span>
                     </div>
                     <div className="flex justify-between text-neutral-600">
-                      <span>VAT, {rate}%</span>
+                      <span>Tax / VAT {rate == null ? "(rate not recorded)" : `${rate}%`}</span>
                       <span>{nairaFmt(vat)}</span>
                     </div>
                     <div className="flex justify-between border-t-2 border-neutral-900 pt-2 text-base font-bold">

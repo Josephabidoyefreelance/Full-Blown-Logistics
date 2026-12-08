@@ -1,26 +1,26 @@
 'use client';
-import { useCustomerWorkspaceMoney } from '@/components/customer-workspace-preferences';
+import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useState } from 'react';
 
-function nairaFmt(n: number) {
-  return '\u20a6' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 });
-}
+
 
 export default function ExpenseReceiptModal({
+  recordedCurrency,
   category,
   vendor,
   amount,
   date,
   status,
 }: {
+  recordedCurrency?: string | null;
   category: string;
   vendor: string;
   amount: number;
   date: string;
   status: string;
 }) {
-  const { format: nairaFmt, currency, taxRate } = useCustomerWorkspaceMoney();
+  const nairaFmt = (amount: number | null | undefined) => formatRecordedMoney(amount, recordedCurrency);
   const [open, setOpen] = useState(false);
   const isPaid = status === 'Paid';
   const stampColor = isPaid ? 'text-green-600 border-green-600' : 'text-amber-600 border-amber-600';
