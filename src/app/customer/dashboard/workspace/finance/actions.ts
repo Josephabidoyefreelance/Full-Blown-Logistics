@@ -112,7 +112,7 @@ export async function createInvoice(formData: FormData) {
 
   // Each tenant defines its own tax rate. The subtotal remains in the
   // selected workspace currency; changing currency does not convert amounts.
-  const {taxRate} = await loadWorkspaceMoney(supabase, tenantCompanyId);
+  const {currency, taxRate} = await loadWorkspaceMoney(supabase, tenantCompanyId);
   const tax_amount = Math.round(amount * (taxRate / 100) * 100) / 100;
   const total_amount = Math.round((amount + tax_amount) * 100) / 100;
   const invoice_no = await nextInvoiceNo(supabase, tenantCompanyId);
@@ -123,6 +123,7 @@ export async function createInvoice(formData: FormData) {
     amount,
     invoice_date,
     status,
+    currency,
     tax_rate: Math.round(taxRate * 100) / 100,
     tax_amount,
     total_amount,
@@ -150,7 +151,8 @@ export async function createExpense(formData: FormData) {
   if (!Number.isFinite(amount) || amount <= 0) return { error: 'Expense amount must be greater than zero.' };
   if (!validExpenseStatus(status)) return { error: 'Invalid expense status.' };
 
-  const { error } = await supabase.from('expenses').insert({ company_id: tenantCompanyId, category, vendor, amount, expense_date, status });
+  const { currency } = await loadWorkspaceMoney(supabase, tenantCompanyId);
+  const { error } = await supabase.from('expenses').insert({ company_id: tenantCompanyId, currency, category, vendor, amount, expense_date, status });
   if (error) return { error: error.message };
   revalidateFinance();
   return { error: null };
@@ -218,7 +220,9 @@ export async function createPurchaseOrder(formData: FormData) {
 
   // Write the current Finance fields and the original JAAD field aliases together.
   // This keeps new records visible to both the current history table and older data.
+  const { currency } = await loadWorkspaceMoney(supabase, tenantCompanyId);
   const payload = {
+    currency,
     company_id: tenantCompanyId,
     po_no,
     supplier,
@@ -276,7 +280,8 @@ export async function createQuotation(formData: FormData) {
   if (!validQuoteStatus(status)) return { error: 'Invalid quotation status.' };
 
   const ref = await nextQuotationRef(supabase, tenantCompanyId);
-  const { error } = await supabase.from('quotations').insert({ company_id: tenantCompanyId, ref, customer_name, route, amount, quote_date, status });
+  const { currency } = await loadWorkspaceMoney(supabase, tenantCompanyId);
+  const { error } = await supabase.from('quotations').insert({ company_id: tenantCompanyId, currency, ref, customer_name, route, amount, quote_date, status });
   if (error) return { error: error.message };
   revalidateFinance();
   return { error: null };
