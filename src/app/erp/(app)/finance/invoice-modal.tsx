@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { formatRecordedMoney } from '@/lib/recorded-money';
 
 function nairaFmt(n: number) {
   return '\u20a6' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 });
@@ -18,6 +19,10 @@ export default function InvoiceModal({
   amount,
   date,
   status,
+  currency,
+  taxRate,
+  taxAmount,
+  totalAmount,
   autoOpen = false,
 }: {
   invoiceNo: string;
@@ -25,13 +30,16 @@ export default function InvoiceModal({
   amount: number;
   date: string;
   status: string;
+  currency: string | null;
+  taxRate: number | null;
+  taxAmount: number | null;
+  totalAmount: number | null;
   autoOpen?: boolean;
 }) {
   const [open, setOpen] = useState(autoOpen);
-  const VAT_RATE = 0.075;
   const subtotal = amount;
-  const vat = Math.round(subtotal * VAT_RATE);
-  const total = subtotal + vat;
+  const vat = taxAmount;
+  const total = totalAmount;
   const colors = statusColor(status);
 
   return (
@@ -100,7 +108,7 @@ export default function InvoiceModal({
                   </div>
                   <div className="grid grid-cols-[1fr_180px] border-t border-neutral-100 px-4 py-3 text-sm">
                     <div className="text-neutral-700">Freight and logistics services rendered</div>
-                    <div className="text-right font-semibold text-neutral-900">{nairaFmt(subtotal)}</div>
+                    <div className="text-right font-semibold text-neutral-900">{formatRecordedMoney(subtotal, currency)}</div>
                   </div>
                 </div>
 
@@ -117,15 +125,15 @@ export default function InvoiceModal({
                   <div className="w-56 space-y-1 text-sm">
                     <div className="flex justify-between text-neutral-600">
                       <span>Subtotal</span>
-                      <span>{nairaFmt(subtotal)}</span>
+                      <span>{formatRecordedMoney(subtotal, currency)}</span>
                     </div>
                     <div className="flex justify-between text-neutral-600">
-                      <span>Tax / VAT</span>
-                      <span>{nairaFmt(vat)}</span>
+                      <span>Tax / VAT {taxRate == null ? "" : `(${taxRate}%)`}</span>
+                      <span>{formatRecordedMoney(vat, currency)}</span>
                     </div>
                     <div className="flex justify-between border-t-2 border-neutral-900 pt-2 text-base font-bold">
                       <span className="text-neutral-900">Total</span>
-                      <span className="text-neutral-900">{nairaFmt(total)}</span>
+                      <span className="text-neutral-900">{formatRecordedMoney(total, currency)}</span>
                     </div>
                   </div>
                 </div>

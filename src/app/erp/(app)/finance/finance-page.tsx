@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 
 import FinanceLiveRefresh from './live-refresh';
 
+import { formatRecordedMoney } from '@/lib/recorded-money';
 import InvoiceModal from './invoice-modal';
 
 import PayslipModal from './payslip-modal';
@@ -172,7 +173,7 @@ export default async function FinancePage({
 
       .from('invoices')
 
-      .select('id, invoice_no, customer_name, amount, status, invoice_date')
+      .select('id, invoice_no, customer_name, amount, status, invoice_date, currency, tax_rate, tax_amount, total_amount')
 
       .order('invoice_date', { ascending: false }),
 
@@ -475,7 +476,7 @@ export default async function FinancePage({
 
                 <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={th}>Invoice</th><th className={th}>Customer</th><th className={`${th} text-right`}>Subtotal</th><th className={`${th} text-right`}>Tax / VAT</th><th className={`${th} text-right`}>Total</th><th className={th}>Date</th><th className={`${th} text-right`}>Payment status</th></tr></thead>
 
-                <tbody>{invoiceRows.map((i) => { const vatAmount = Math.round(Number(i.amount || 0) * VAT_RATE); return <tr key={i.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40"><td className={td}><InvoiceModal invoiceNo={i.invoice_no} customerName={i.customer_name} amount={i.amount} date={i.invoice_date} status={i.status} autoOpen={i.id === openInvoiceId} /></td><td className={`${td} truncate font-medium`}>{i.customer_name}</td><td className={`${td} whitespace-nowrap text-right`}>{nairaFmt(i.amount)}</td><td className={`${td} whitespace-nowrap text-right`}>{nairaFmt(vatAmount)}</td><td className={`${td} whitespace-nowrap text-right font-semibold`}>{nairaFmt(Number(i.amount || 0) + vatAmount)}</td><td className={`${td} whitespace-nowrap`}><span>{i.invoice_date}</span><span className="ml-1 text-[10px] text-neutral-400">· {dateAge(i.invoice_date)}</span></td><td className={`${td} whitespace-nowrap text-right`}><StatusSwitch id={i.id} status={i.status} /></td></tr>; })}</tbody>
+                <tbody>{invoiceRows.map((i) => { const vatAmount = i.tax_amount; return <tr key={i.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40"><td className={td}><InvoiceModal invoiceNo={i.invoice_no} customerName={i.customer_name} amount={i.amount} currency={i.currency} taxRate={i.tax_rate} taxAmount={i.tax_amount} totalAmount={i.total_amount} date={i.invoice_date} status={i.status} autoOpen={i.id === openInvoiceId} /></td><td className={`${td} truncate font-medium`}>{i.customer_name}</td><td className={`${td} whitespace-nowrap text-right`}>{formatRecordedMoney(i.amount, i.currency)}</td><td className={`${td} whitespace-nowrap text-right`}>{formatRecordedMoney(vatAmount, i.currency)}</td><td className={`${td} whitespace-nowrap text-right font-semibold`}>{formatRecordedMoney(i.total_amount, i.currency)}</td><td className={`${td} whitespace-nowrap`}><span>{i.invoice_date}</span><span className="ml-1 text-[10px] text-neutral-400">· {dateAge(i.invoice_date)}</span></td><td className={`${td} whitespace-nowrap text-right`}><StatusSwitch id={i.id} status={i.status} /></td></tr>; })}</tbody>
 
               </table>
 

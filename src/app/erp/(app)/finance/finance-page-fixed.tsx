@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import FinanceLiveRefresh from './live-refresh';
+import { formatRecordedMoney } from '@/lib/recorded-money';
 import InvoiceModal from './invoice-modal';
 import PayslipModal from './payslip-modal';
 import ExpenseReceiptModal from './expense-receipt-modal';
@@ -87,7 +88,7 @@ export default async function FinancePage({
   const [invoices, expenses, payroll, purchaseOrders, quotations] = await Promise.all([
     supabase
       .from('invoices')
-      .select('id, invoice_no, customer_name, amount, status, invoice_date')
+      .select('id, invoice_no, customer_name, amount, status, invoice_date, currency, tax_rate, tax_amount, total_amount')
       .order('invoice_date', { ascending: false }),
     supabase
       .from('expenses')
@@ -240,7 +241,7 @@ export default async function FinancePage({
               <table className="w-full border-collapse table-fixed text-left">
                 <colgroup><col className="w-[12%]" /><col className="w-[24%]" /><col className="w-[14%]" /><col className="w-[12%]" /><col className="w-[14%]" /><col className="w-[12%]" /><col className="w-[12%]" /></colgroup>
                 <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={wideTh}>Invoice</th><th className={wideTh}>Customer</th><th className={`${wideTh} text-right`}>Subtotal</th><th className={`${wideTh} text-right`}>VAT</th><th className={`${wideTh} text-right`}>Total</th><th className={wideTh}>Date</th><th className={`${wideTh} text-right`}>Payment status</th></tr></thead>
-                <tbody>{invoiceRows.map((i) => { const vatAmount = Math.round(Number(i.amount || 0) * VAT_RATE); return <tr key={i.id} className="transition-all duration-200 hover:bg-red-50/40 hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.08)] dark:hover:bg-red-950/10"><td className={wideTd}><InvoiceModal invoiceNo={i.invoice_no} customerName={i.customer_name} amount={i.amount} date={i.invoice_date} status={i.status} autoOpen={i.id === openInvoiceId} /></td><td className={`${wideTd} truncate font-medium`}>{i.customer_name}</td><td className={`${wideTd} whitespace-nowrap text-right`}>{nairaFmt(i.amount)}</td><td className={`${wideTd} whitespace-nowrap text-right`}>{nairaFmt(vatAmount)}</td><td className={`${wideTd} whitespace-nowrap text-right font-semibold`}>{nairaFmt(Number(i.amount || 0) + vatAmount)}</td><td className={`${wideTd} whitespace-nowrap`}><span>{i.invoice_date}</span><span className="ml-1 text-[10px] text-neutral-400">· {dateAge(i.invoice_date)}</span></td><td className={`${wideTd} whitespace-nowrap text-right`}><StatusSwitch id={i.id} status={i.status} /></td></tr>; })}</tbody>
+                <tbody>{invoiceRows.map((i) => { const vatAmount = i.tax_amount; return <tr key={i.id} className="transition-all duration-200 hover:bg-red-50/40 hover:shadow-[inset_0_0_18px_rgba(239,68,68,0.08)] dark:hover:bg-red-950/10"><td className={wideTd}><InvoiceModal invoiceNo={i.invoice_no} customerName={i.customer_name} amount={i.amount} currency={i.currency} taxRate={i.tax_rate} taxAmount={i.tax_amount} totalAmount={i.total_amount} date={i.invoice_date} status={i.status} autoOpen={i.id === openInvoiceId} /></td><td className={`${wideTd} truncate font-medium`}>{i.customer_name}</td><td className={`${wideTd} whitespace-nowrap text-right`}>{formatRecordedMoney(i.amount, i.currency)}</td><td className={`${wideTd} whitespace-nowrap text-right`}>{formatRecordedMoney(vatAmount, i.currency)}</td><td className={`${wideTd} whitespace-nowrap text-right font-semibold`}>{formatRecordedMoney(i.total_amount, i.currency)}</td><td className={`${wideTd} whitespace-nowrap`}><span>{i.invoice_date}</span><span className="ml-1 text-[10px] text-neutral-400">· {dateAge(i.invoice_date)}</span></td><td className={`${wideTd} whitespace-nowrap text-right`}><StatusSwitch id={i.id} status={i.status} /></td></tr>; })}</tbody>
               </table>
               {!invoiceRows.length && <div className="px-4 py-5 text-center text-xs text-neutral-400">No invoices yet.</div>}
             </TableShell>
