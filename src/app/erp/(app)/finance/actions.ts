@@ -130,6 +130,7 @@ export async function createInvoice(formData: FormData) {
     status,
     tax_rate: taxRate,
     company_id: settings.company_id,
+    currency: currency,
     tax_amount,
     total_amount,
   });
