@@ -19,7 +19,9 @@ export async function createLead(formData: FormData) {
   const supabase = await createClient();
   const value = Number(formData.get('value') || 0);
 
+  const money = await loadWorkspaceMoney(supabase, tenant.companyId);
   const { error } = await supabase.from('leads').insert({
+    currency: money.currency,
     company_id: tenant.companyId,
     company: String(formData.get('company')),
     contact_name: String(formData.get('contact_name')),
@@ -175,6 +177,7 @@ export async function importLeads(rows: ImportRow[]) {
   if (!tenant) return { error: 'CRM access denied.', imported: 0, skipped: 0 };
   const supabase = await createClient();
 
+  const money = await loadWorkspaceMoney(supabase, tenant.companyId);
   const toInsert: Record<string, unknown>[] = [];
   let skipped = 0;
 
@@ -189,6 +192,7 @@ export async function importLeads(rows: ImportRow[]) {
     }
 
     toInsert.push({
+      currency: money.currency,
       company_id: tenant.companyId,
       company,
       contact_name,

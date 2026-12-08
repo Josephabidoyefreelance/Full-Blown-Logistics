@@ -222,8 +222,9 @@ export async function createPurchaseOrder(formData: FormData) {
 
   // Write the current Finance fields and the original JAAD field aliases together.
   // This keeps new records visible to both the current history table and older data.
-  const { currency } = await loadWorkspaceMoney(supabase, tenantCompanyId);
+  const { currency, taxRate } = await loadWorkspaceMoney(supabase, tenantCompanyId);
   const payload = {
+    tax_rate: taxRate, tax_amount: Math.round(total * taxRate) / 100, total_amount: Math.round((total + Math.round(total * taxRate) / 100) * 100) / 100,
     currency,
     company_id: tenantCompanyId,
     po_no,
@@ -282,8 +283,8 @@ export async function createQuotation(formData: FormData) {
   if (!validQuoteStatus(status)) return { error: 'Invalid quotation status.' };
 
   const ref = await nextQuotationRef(supabase, tenantCompanyId);
-  const { currency } = await loadWorkspaceMoney(supabase, tenantCompanyId);
-  const { error } = await supabase.from('quotations').insert({ company_id: tenantCompanyId, currency, ref, customer_name, route, amount, quote_date, status });
+  const { currency, taxRate } = await loadWorkspaceMoney(supabase, tenantCompanyId);
+  const { error } = await supabase.from('quotations').insert({ tax_rate: taxRate, tax_amount: Math.round(amount * taxRate) / 100, total_amount: Math.round((amount + Math.round(amount * taxRate) / 100) * 100) / 100, company_id: tenantCompanyId, currency, ref, customer_name, route, amount, quote_date, status });
   if (error) return { error: error.message };
   revalidateFinance();
   return { error: null };

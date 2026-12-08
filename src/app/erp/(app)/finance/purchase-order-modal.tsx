@@ -12,7 +12,7 @@ function statusColor(status: string) {
   return { text: 'text-amber-600', border: 'border-amber-600' };
 }
 
-export default function PurchaseOrderModal({ currency,
+export default function PurchaseOrderModal({ currency, savedTaxRate, savedTaxAmount, savedTotalAmount,
   poNo,
   supplier,
   description,
@@ -20,7 +20,7 @@ export default function PurchaseOrderModal({ currency,
   date,
   status,
   category, requestedBy, expectedDate, paymentTerms, priority,
-}: { currency: string | null;
+}: { currency: string | null; savedTaxRate?: number | null; savedTaxAmount?: number | null; savedTotalAmount?: number | null;
   poNo: string;
   supplier: string;
   description: string | null;
@@ -31,8 +31,7 @@ export default function PurchaseOrderModal({ currency,
 }) {
   const [open, setOpen] = useState(false);
   const subtotal = Number(total || 0);
-  const vat = 0;
-  const grandTotal = subtotal + vat;
+  const grandTotal = savedTotalAmount;
   const colors = statusColor(status);
   const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -107,8 +106,8 @@ export default function PurchaseOrderModal({ currency,
                   <span>{formatRecordedMoney(subtotal, currency)}</span>
                 </div>
                 <div className="flex justify-between text-neutral-600">
-                  <span>Tax breakdown</span>
-                  <span>Not separately recorded</span>
+                  <span>{savedTaxRate == null ? 'Tax breakdown' : `Tax / VAT (${savedTaxRate}%)`}</span>
+                  <span>{savedTaxAmount == null ? "Not separately recorded" : formatRecordedMoney(savedTaxAmount, currency)}</span>
                 </div>
                 <div className="flex justify-between border-t-2 border-neutral-900 pt-2 text-base font-bold">
                   <span className="text-neutral-900">Total</span>

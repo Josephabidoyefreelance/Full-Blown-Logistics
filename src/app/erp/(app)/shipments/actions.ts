@@ -1,4 +1,5 @@
 'use server';
+import { loadInternalMoney } from '@/lib/internal-workspace-money';
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
@@ -50,6 +51,7 @@ export async function createBooking(formData: FormData) {
     cargoItems = [];
   }
 
+  const money = await loadInternalMoney(supabase);
   // tracking_no is intentionally omitted: the bookings_set_tracking_no trigger
   // generates it server-side from pickup_date, so it can never be spoofed by the client.
   const { data: booking, error } = await supabase
@@ -61,6 +63,8 @@ export async function createBooking(formData: FormData) {
       type,
       pickup_date: pickupDate,
       weight,
+      currency: money.currency,
+      company_id: money.companyId,
       declared_value: declaredValue,
       sender_name: senderName,
       sender_address: senderAddress,
@@ -131,13 +135,19 @@ export async function generateInvoiceForBooking(bookingId: string) {
 
   const { data: booking, error: bookingError } = await supabase
     .from('bookings')
-    .select('customer_name, type, origin, destination, declared_value')
+    .select('customer_name, type, origin, destination, declared_value, currency, company_id')
     .eq('id', bookingId)
     .single();
 
   if (bookingError || !booking) {
     return { error: bookingError?.message ?? 'Booking not found', invoiceId: null };
   }
+
+  const invoiceMoney = await loadInternalMoney(supabase);
+  if (booking.company_id !== invoiceMoney.companyId || !booking.currency || !/^[A-Z]{3}$/.test(booking.currency)) return { error: 'Shipment currency or workspace is not recorded; reconcile before invoicing.', invoiceId: null };
+  const taxRate = invoiceMoney.taxRate;
+  const taxAmount = Math.round(Number(booking.declared_value) * taxRate) / 100;
+  const totalAmount = Math.round((Number(booking.declared_value) + taxAmount) * 100) / 100;
 
   const { data: latestInvoice } = await supabase
     .from('invoices')
@@ -162,9 +172,11 @@ export async function generateInvoiceForBooking(bookingId: string) {
       status: 'Pending',
       invoice_date: new Date().toISOString().slice(0, 10),
       linked_booking_id: bookingId,
-      tax_rate: 7.5,
-      tax_amount: Math.round(Number(booking.declared_value || 0) * 0.075 * 100) / 100,
-      total_amount: Math.round(Number(booking.declared_value || 0) * 1.075 * 100) / 100,
+      currency: booking.currency,
+      company_id: invoiceMoney.companyId,
+      tax_rate: taxRate,
+      tax_amount: taxAmount,
+      total_amount: totalAmount,
     })
     .select('id')
     .single();

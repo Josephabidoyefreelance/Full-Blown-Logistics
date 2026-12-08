@@ -1,4 +1,5 @@
 'use server';
+import { loadInternalMoney } from '@/lib/internal-workspace-money';
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
@@ -126,6 +127,7 @@ export async function createInsurancePolicy(formData: FormData) {
   const coverage_type = clean(formData.get('coverage_type'));
   const premiumRaw = String(formData.get('premium') ?? '').trim();
   const premium = premiumRaw ? Number(premiumRaw) : null;
+  const money = await loadInternalMoney(supabase);
   const start_date = clean(formData.get('start_date'));
   const expiry_date = clean(formData.get('expiry_date'));
 
@@ -137,6 +139,7 @@ export async function createInsurancePolicy(formData: FormData) {
     insurer,
     policy_number,
     coverage_type,
+    currency: money.currency,
     premium,
     start_date,
     expiry_date,
@@ -155,6 +158,7 @@ export async function createMaintenanceRecord(formData: FormData) {
   const description = String(formData.get('description') ?? '').trim();
   const costRaw = String(formData.get('cost') ?? '').trim();
   const cost = costRaw ? Number(costRaw) : null;
+  const money = await loadInternalMoney(supabase);
   const service_date = clean(formData.get('service_date'));
   const status = String(formData.get('status') ?? 'Scheduled').trim();
 
@@ -165,6 +169,7 @@ export async function createMaintenanceRecord(formData: FormData) {
   const { error } = await supabase.from('fleet_maintenance').insert({
     vehicle_id,
     description,
+    currency: money.currency,
     cost,
     service_date,
     status,

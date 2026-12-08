@@ -1,4 +1,5 @@
 'use server';
+import { loadInternalMoney } from '@/lib/internal-workspace-money';
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
@@ -9,7 +10,10 @@ export async function createLead(formData: FormData) {
   const supabase = await createClient();
   const value = Number(formData.get('value') || 0);
 
+  const money = await loadInternalMoney(supabase);
   const { error } = await supabase.from('leads').insert({
+    currency: money.currency,
+    company_id: money.companyId,
     company: String(formData.get('company')),
     contact_name: String(formData.get('contact_name')),
     job_title: String(formData.get('job_title') || ''),
@@ -132,6 +136,7 @@ const VALID_PRIORITIES = ['Hot', 'Warm', 'Cold'];
 export async function importLeads(rows: ImportRow[]) {
   const supabase = await createClient();
 
+  const money = await loadInternalMoney(supabase);
   const toInsert: Record<string, unknown>[] = [];
   let skipped = 0;
 
@@ -146,6 +151,8 @@ export async function importLeads(rows: ImportRow[]) {
     }
 
     toInsert.push({
+      currency: money.currency,
+      company_id: money.companyId,
       company,
       contact_name,
       job_title: String(row.job_title || ''),

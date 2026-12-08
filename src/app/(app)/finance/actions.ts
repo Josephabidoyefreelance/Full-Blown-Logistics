@@ -1,4 +1,5 @@
 'use server';
+import { loadInternalMoney } from '@/lib/internal-workspace-money';
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
@@ -253,12 +254,15 @@ export async function createPurchaseOrder(formData: FormData) {
 
   // Write the current Finance fields and the original JAAD field aliases together.
   // This keeps new records visible to both the current history table and older data.
-  const money = await readFinanceCurrency(supabase);
+  const settings = await loadInternalMoney(supabase);
+  const money = {currency: settings.currency, company_id: settings.companyId};
+  const taxRate = settings.taxRate;
   if (!money) {
     return { error: 'Unable to load authorized workspace currency.' };
   }
 
   const payload = {
+    tax_rate: taxRate, tax_amount: Math.round(total * taxRate) / 100, total_amount: Math.round((total + Math.round(total * taxRate) / 100) * 100) / 100,
     ...money,
     po_no,
     supplier,
@@ -312,12 +316,14 @@ export async function createQuotation(formData: FormData) {
   if (!validQuoteStatus(status)) return { error: 'Invalid quotation status.' };
 
   const ref = await nextQuotationRef(supabase);
-  const money = await readFinanceCurrency(supabase);
+  const settings = await loadInternalMoney(supabase);
+  const money = {currency: settings.currency, company_id: settings.companyId};
+  const taxRate = settings.taxRate;
   if (!money) {
     return { error: 'Unable to load authorized workspace currency.' };
   }
 
-  const { error } = await supabase.from('quotations').insert({ ref, customer_name, route, amount, quote_date, status, ...money });
+  const { error } = await supabase.from('quotations').insert({ tax_rate: taxRate, tax_amount: Math.round(amount * taxRate) / 100, total_amount: Math.round((amount + Math.round(amount * taxRate) / 100) * 100) / 100, ref, customer_name, route, amount, quote_date, status, ...money });
   if (error) return { error: error.message };
   revalidateFinance();
   return { error: null };

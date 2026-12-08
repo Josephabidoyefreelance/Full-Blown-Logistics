@@ -13,6 +13,7 @@ function statusColor(status: string) {
 
 export default function QuotationModal({
   recordedCurrency,
+  savedTaxRate, savedTaxAmount, savedTotalAmount,
   reference,
   customer,
   route,
@@ -20,6 +21,7 @@ export default function QuotationModal({
   status,
 }: {
   recordedCurrency?: string | null;
+  savedTaxRate?: number | null; savedTaxAmount?: number | null; savedTotalAmount?: number | null;
   reference: string;
   customer: string;
   route: string | null;
@@ -30,8 +32,7 @@ export default function QuotationModal({
   const [open, setOpen] = useState(false);
 
   const subtotal = amount;
-  const vat = null;
-  const grandTotal = subtotal;
+  const grandTotal = savedTotalAmount;
   const colors = statusColor(status);
   const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -104,8 +105,8 @@ export default function QuotationModal({
                   <span>{nairaFmt(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-neutral-600">
-                  <span>Tax breakdown</span>
-                  <span>Not separately recorded</span>
+                  <span>{savedTaxRate == null ? 'Tax breakdown' : `Tax / VAT (${savedTaxRate}%)`}</span>
+                  <span>{savedTaxAmount == null ? "Not separately recorded" : formatRecordedMoney(savedTaxAmount, recordedCurrency)}</span>
                 </div>
                 <div className="flex justify-between border-t-2 border-neutral-900 pt-2 text-base font-bold">
                   <span className="text-neutral-900">Total</span>
