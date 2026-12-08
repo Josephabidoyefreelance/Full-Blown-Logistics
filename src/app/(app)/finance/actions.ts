@@ -137,7 +137,9 @@ export async function createInvoice(formData: FormData) {
 
   const settings = preferences[0];
   const taxRate = Number(settings.tax_rate);
-  const currency = String(settings.currency).toUpperCase();
+  const defaultCurrency = String(settings.currency).toUpperCase();
+  const currency = String(formData.get("invoice_currency") || defaultCurrency).trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) return { error: "Invalid invoice currency." };
 
   if (!Number.isFinite(taxRate) ||
       taxRate < 0 ||

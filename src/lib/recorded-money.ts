@@ -17,7 +17,7 @@ export function formatRecordedMoney(
   return new Intl.NumberFormat('en', {
     style: 'currency',
     currency,
-    currencyDisplay: 'code',
+    currencyDisplay: 'narrowSymbol',
     maximumFractionDigits: 4
   }).format(value);
 }
@@ -53,7 +53,7 @@ export function summarizeRecordedMoney<T extends {
   const parts = Array.from(totals.entries())
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([currency, amount]) =>
-      formatRecordedMoney(amount, currency)
+      `${formatRecordedMoney(amount, currency)} (${currency})`
     );
 
   if (excluded > 0) {
