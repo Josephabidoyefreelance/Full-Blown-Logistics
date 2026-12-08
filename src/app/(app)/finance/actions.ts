@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
-const VAT_RATE = 0.075;
+
 
 function revalidateFinance() {
   revalidatePath('/finance');
@@ -88,8 +88,37 @@ export async function createInvoice(formData: FormData) {
   if (!Number.isFinite(amount) || amount <= 0) return { error: 'Invoice subtotal must be greater than zero.' };
   if (!validInvoiceStatus(status)) return { error: 'Invalid invoice status.' };
 
-  // amount is the pre-VAT subtotal. VAT is always calculated by the system at 7.5%.
-  const tax_amount = Math.round(amount * VAT_RATE * 100) / 100;
+  // Tax is calculated using authorized workspace preferences.
+  const { data: verified, error: verificationError } =
+    await supabase.rpc('jaad_admin_session_is_verified');
+
+  if (verificationError || verified !== true) {
+    return { error: 'Verified workspace session required.' };
+  }
+
+  const { data: preferences, error: preferencesError } =
+    await supabase.rpc('jaad_internal_read_workspace_preferences');
+
+  if (preferencesError ||
+      !Array.isArray(preferences) ||
+      preferences.length !== 1) {
+    return { error: 'Unable to load workspace financial settings.' };
+  }
+
+  const settings = preferences[0];
+  const taxRate = Number(settings.tax_rate);
+  const currency = String(settings.currency).toUpperCase();
+
+  if (!Number.isFinite(taxRate) ||
+      taxRate < 0 ||
+      taxRate > 100 ||
+      !/^[A-Z]{3}$/.test(currency) ||
+      typeof settings.company_id !== 'string') {
+    return { error: 'Invalid workspace financial settings.' };
+  }
+
+  const tax_amount =
+    Math.round(amount * taxRate) / 100;
   const total_amount = Math.round((amount + tax_amount) * 100) / 100;
   const invoice_no = await nextInvoiceNo(supabase);
 
@@ -99,7 +128,8 @@ export async function createInvoice(formData: FormData) {
     amount,
     invoice_date,
     status,
-    tax_rate: VAT_RATE * 100,
+    tax_rate: taxRate,
+    company_id: settings.company_id,
     tax_amount,
     total_amount,
   });
