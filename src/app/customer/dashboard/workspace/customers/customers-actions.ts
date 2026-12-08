@@ -36,12 +36,18 @@ export async function createCustomer(formData: FormData) {
   const scope = await getScope();
   if (!scope.companyId) return { error: scope.error };
   const supabase = await createClient();
-  const {currency: defaultCurrency, taxRate: defaultTaxRate} = await loadWorkspaceMoney(supabase, scope.companyId);
+  const companyId = scope.companyId;
+  const { currency, taxRate } = await loadWorkspaceMoney(supabase, companyId);
+
 
   const assignedTo = String(formData.get('assigned_to') || '');
+  if (!Number.isFinite(Number(formData.get('credit_limit') || 0)) || !Number.isFinite(Number(formData.get('balance') || 0))) return { error: 'Invalid financial amount.' };
 
   const { error } = await supabase.from('customers').insert({
-    company_id: scope.companyId,
+    company_id: companyId,
+    currency,
+    tax_rate: taxRate,
+
     name: String(formData.get('name')),
     type: String(formData.get('type') || 'B2B'),
     contact: String(formData.get('contact') || ''),
@@ -50,8 +56,8 @@ export async function createCustomer(formData: FormData) {
     status: String(formData.get('status') || 'Active'),
     client_since: String(formData.get('client_since') || new Date().getFullYear()),
     assigned_to: assignedTo || null,
-    currency: String(formData.get('currency') || defaultCurrency),
-    tax_rate: Number(formData.get('tax_rate') ?? defaultTaxRate),
+
+
   });
 
   if (error) return { error: error.message };
@@ -63,8 +69,15 @@ export async function updateCustomerDetails(id: string, formData: FormData) {
   const scope = await getScope();
   if (!scope.companyId) return { error: scope.error };
   const supabase = await createClient();
-  const {currency: defaultCurrency, taxRate: defaultTaxRate} = await loadWorkspaceMoney(supabase, scope.companyId);
+  const companyId = scope.companyId;
 
+
+  const { data: existing, error: readError } = await supabase.from('customers').select('currency, credit_limit, balance').eq('company_id', companyId).eq('id', id).single();
+  if (readError || !existing) return { error: 'Account unavailable.' };
+  const credit = formData.has('credit_limit') ? Number(formData.get('credit_limit')) : Number(existing.credit_limit);
+  const balance = formData.has('balance') ? Number(formData.get('balance')) : Number(existing.balance);
+  if (!Number.isFinite(credit) || !Number.isFinite(balance)) return { error: 'Invalid financial amount.' };
+  if (!/^[A-Z]{3}$/.test(existing.currency || '') && (credit !== Number(existing.credit_limit) || balance !== Number(existing.balance))) return { error: 'Reconcile the recorded currency before changing amounts.' };
   const assignedTo = String(formData.get('assigned_to') || '');
 
   const { error } = await supabase
@@ -73,15 +86,15 @@ export async function updateCustomerDetails(id: string, formData: FormData) {
       name: String(formData.get('name')),
       type: String(formData.get('type') || 'B2B'),
       contact: String(formData.get('contact') || ''),
-      credit_limit: Number(formData.get('credit_limit') || 0),
-      balance: Number(formData.get('balance') || 0),
+      credit_limit: credit,
+      balance: balance,
       client_since: String(formData.get('client_since') || ''),
       assigned_to: assignedTo || null,
-      currency: String(formData.get('currency') || defaultCurrency),
-      tax_rate: Number(formData.get('tax_rate') ?? defaultTaxRate),
+
+
     })
-    .eq('company_id', scope.companyId)
-    .eq('id', id);
+
+    .eq('company_id', companyId).eq('id', id);
 
   if (error) return { error: error.message };
   revalidatePath('/customer/dashboard/workspace/customers');
@@ -92,24 +105,29 @@ export async function importCustomersFromLeads() {
   const scope = await getScope();
   if (!scope.companyId) return { error: scope.error, imported: 0, skipped: 0 };
   const supabase = await createClient();
+  const companyId = scope.companyId;
+  const { currency, taxRate } = await loadWorkspaceMoney(supabase, companyId);
 
   const { data: wonLeads, error: leadsError } = await supabase
     .from('leads')
-    .select('company, contact_name, phone, value, assigned_to')
-    .eq('company_id', scope.companyId)
-    .eq('status', 'Won');
+    .select('company, contact_name, phone, value, assigned_to, currency')
+
+    .eq('company_id', companyId).eq('status', 'Won');
 
   if (leadsError) return { error: leadsError.message, imported: 0, skipped: 0 };
   if (!wonLeads?.length) return { error: null, imported: 0, skipped: 0 };
 
-  const { data: existing, error: existingError } = await supabase.from('customers').select('name').eq('company_id', scope.companyId);
+  const { data: existing, error: existingError } = await supabase.from('customers').select('name').eq('company_id', companyId);
   if (existingError) return { error: existingError.message, imported: 0, skipped: 0 };
   const existingNames = new Set((existing ?? []).map((c) => (c.name || '').toLowerCase()));
 
   const toInsert = wonLeads
-    .filter((l) => !existingNames.has((l.company || '').toLowerCase()))
+    .filter((l) => (/^[A-Z]{3}$/.test(l.currency || '') || Number(l.value || 0) === 0) && !existingNames.has((l.company || '').toLowerCase()))
     .map((l) => ({
-      company_id: scope.companyId,
+      company_id: companyId,
+      currency: /^[A-Z]{3}$/.test(l.currency || '') ? l.currency : currency,
+      tax_rate: taxRate,
+
       name: l.company,
       type: 'B2B',
       contact: [l.contact_name, l.phone].filter(Boolean).join(', '),

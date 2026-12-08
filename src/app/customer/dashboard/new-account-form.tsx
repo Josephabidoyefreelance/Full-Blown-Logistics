@@ -75,11 +75,11 @@ export default function NewAccountForm({ staff }: { staff: Staff[] }) {
 
         <div className="mb-3 grid grid-cols-2 gap-2">
           <div>
-            <label className={labelClass}>Credit limit, NGN</label>
+            <label className={labelClass}>Credit limit (workspace currency)</label>
             <input name="credit_limit" type="number" className={inputClass} />
           </div>
           <div>
-            <label className={labelClass}>Opening balance, NGN</label>
+            <label className={labelClass}>Opening balance (workspace currency)</label>
             <input name="balance" type="number" className={inputClass} />
           </div>
         </div>
@@ -89,25 +89,7 @@ export default function NewAccountForm({ staff }: { staff: Staff[] }) {
           <input name="client_since" placeholder={String(new Date().getFullYear())} className={inputClass} />
         </div>
 
-        <div className="mb-3 grid grid-cols-2 gap-2">
-          <div>
-            <label className={labelClass}>Currency</label>
-            <select name="currency" defaultValue="NGN" className={inputClass}>
-              <option>NGN</option>
-              <option>USD</option>
-              <option>GBP</option>
-              <option>EUR</option>
-              <option>GHS</option>
-              <option>KES</option>
-              <option>ZAR</option>
-              <option>CAD</option>
-            </select>
-          </div>
-          <div>
-            <label className={labelClass}>Tax rate, %</label>
-            <input name="tax_rate" type="number" step="0.1" defaultValue="7.5" className={inputClass} />
-          </div>
-        </div>
+        <p className="mb-3 text-xs text-neutral-500">Currency and tax use the authorized workspace settings.</p>
 
         <div className="mb-3">
           <label className={labelClass}>Assigned to</label>

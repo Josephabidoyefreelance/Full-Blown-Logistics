@@ -127,8 +127,8 @@ export default function CustomerDetailTrigger({ customer, staff }: { customer: C
                   <Field label="Credit limit" value={formatRecordedMoney(customer.credit_limit, customer.currency)} />
                   <Field label="Balance" value={customer.balance ? formatRecordedMoney(customer.balance, customer.currency) : '—'} />
                   <Field label="Client since" value={customer.client_since || '—'} />
-                  <Field label="Currency" value={customer.currency || currency} />
-                  <Field label="Tax rate" value={`${customer.tax_rate ?? 7.5}%`} />
+                  <Field label="Currency" value={customer.currency || "Unrecorded"} />
+                  <Field label="Tax rate" value={customer.tax_rate == null ? "Unrecorded" : `${customer.tax_rate}%`} />
                   <div>
                     <dt className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400 dark:text-neutral-500">
                       Assigned to
@@ -164,36 +164,19 @@ export default function CustomerDetailTrigger({ customer, staff }: { customer: C
                   <EditField label="Type" name="type" defaultValue={customer.type} />
                   <EditField label="Contact" name="contact" defaultValue={customer.contact ?? ''} />
                   <EditField
-                    label="Credit limit, {currency}"
+                    label={`Credit limit (${customer.currency || "unrecorded"})`}
                     name="credit_limit"
                     defaultValue={String(customer.credit_limit ?? '')}
                     type="number"
                   />
                   <EditField
-                    label="Balance, {currency}"
+                    label={`Balance (${customer.currency || "unrecorded"})`}
                     name="balance"
                     defaultValue={String(customer.balance ?? '')}
                     type="number"
                   />
                   <EditField label="Client since" name="client_since" defaultValue={customer.client_since ?? ''} />
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-neutral-600 dark:text-neutral-400">Currency</label>
-                    <select
-                      name="currency"
-                      defaultValue={customer.currency ?? currency}
-                      className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-                    >
-                      {CURRENCY_OPTIONS.map((c) => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <EditField
-                    label="Tax rate, %"
-                    name="tax_rate"
-                    defaultValue={String(customer.tax_rate ?? 7.5)}
-                    type="number"
-                  />
+                  <div className="text-xs">Recorded currency: {customer.currency || "Unrecorded"}. Recorded tax: {customer.tax_rate ?? "Unrecorded"}</div>
                 </div>
 
                 {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}

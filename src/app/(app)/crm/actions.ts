@@ -182,11 +182,12 @@ export async function importLeads(rows: ImportRow[]) {
 export async function convertLeadToCustomer(id: string) {
   if (!id) return { error: 'Missing lead id.' };
   const supabase = await createClient();
+  const {companyId, currency, taxRate} = await loadInternalMoney(supabase);
 
   const { data: lead, error: fetchError } = await supabase
     .from('leads')
     .select('id, company, contact_name, email, phone, assigned_to, value')
-    .eq('id', id)
+    .eq('company_id', companyId).eq('id', id)
     .single();
 
   if (fetchError || !lead) {
@@ -202,13 +203,14 @@ export async function convertLeadToCustomer(id: string) {
     status: 'Active',
     client_since: new Date().getFullYear(),
     assigned_to: lead.assigned_to,
-    currency: 'NGN',
-    tax_rate: 7.5,
+    company_id: companyId,
+    currency,
+    tax_rate: taxRate,
   });
 
   if (insertError) return { error: insertError.message };
 
-  const { error: deleteError } = await supabase.from('leads').delete().eq('id', id);
+  const { error: deleteError } = await supabase.from('leads').delete().eq('company_id', companyId).eq('id', id);
   if (deleteError) return { error: deleteError.message };
 
   revalidatePath('/crm');
