@@ -1,4 +1,5 @@
 'use client';
+import FinanceWorkspacePreferences from '@/components/finance-workspace-preferences';
 
 import { useRef, useState, useTransition } from 'react';
 import { createInvoice } from './actions';
@@ -33,6 +34,7 @@ export default function NewInvoiceForm() {
 
             {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
 
+            <FinanceWorkspacePreferences showTax />
             <form
               ref={formRef}
               action={(fd) => {

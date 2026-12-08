@@ -1,4 +1,5 @@
 'use client';
+import FinanceWorkspacePreferences from '@/components/finance-workspace-preferences';
 
 import { useRef, useState, useTransition } from 'react';
 import { createExpense } from './actions';
@@ -33,6 +34,7 @@ export default function NewExpenseForm() {
 
             {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
 
+            <FinanceWorkspacePreferences />
             <form
               ref={formRef}
               action={(fd) => {
