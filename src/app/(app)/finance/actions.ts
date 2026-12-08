@@ -5,6 +5,35 @@ import { revalidatePath } from 'next/cache';
 
 
 
+async function readFinanceCurrency(
+  supabase: Awaited<ReturnType<typeof createClient>>
+) {
+  const { data: verified, error: verificationError } =
+    await supabase.rpc('jaad_admin_session_is_verified');
+
+  if (verificationError || verified !== true) return null;
+
+  const { data, error } =
+    await supabase.rpc('jaad_internal_read_workspace_preferences');
+
+  if (error || !Array.isArray(data) || data.length !== 1) {
+    return null;
+  }
+
+  const settings = data[0];
+  const currency = String(settings.currency).toUpperCase();
+
+  if (!/^[A-Z]{3}$/.test(currency) ||
+      typeof settings.company_id !== 'string') {
+    return null;
+  }
+
+  return {
+    currency,
+    company_id: settings.company_id
+  };
+}
+
 function revalidateFinance() {
   revalidatePath('/finance');
   revalidatePath('/dashboard');
@@ -153,7 +182,12 @@ export async function createExpense(formData: FormData) {
   if (!Number.isFinite(amount) || amount <= 0) return { error: 'Expense amount must be greater than zero.' };
   if (!validExpenseStatus(status)) return { error: 'Invalid expense status.' };
 
-  const { error } = await supabase.from('expenses').insert({ category, vendor, amount, expense_date, status });
+  const money = await readFinanceCurrency(supabase);
+  if (!money) {
+    return { error: 'Unable to load authorized workspace currency.' };
+  }
+
+  const { error } = await supabase.from('expenses').insert({ category, vendor, amount, expense_date, status, ...money });
   if (error) return { error: error.message };
   revalidateFinance();
   return { error: null };
@@ -213,7 +247,13 @@ export async function createPurchaseOrder(formData: FormData) {
 
   // Write the current Finance fields and the original JAAD field aliases together.
   // This keeps new records visible to both the current history table and older data.
+  const money = await readFinanceCurrency(supabase);
+  if (!money) {
+    return { error: 'Unable to load authorized workspace currency.' };
+  }
+
   const payload = {
+    ...money,
     po_no,
     supplier,
     description,
@@ -266,7 +306,12 @@ export async function createQuotation(formData: FormData) {
   if (!validQuoteStatus(status)) return { error: 'Invalid quotation status.' };
 
   const ref = await nextQuotationRef(supabase);
-  const { error } = await supabase.from('quotations').insert({ ref, customer_name, route, amount, quote_date, status });
+  const money = await readFinanceCurrency(supabase);
+  if (!money) {
+    return { error: 'Unable to load authorized workspace currency.' };
+  }
+
+  const { error } = await supabase.from('quotations').insert({ ref, customer_name, route, amount, quote_date, status, ...money });
   if (error) return { error: error.message };
   revalidateFinance();
   return { error: null };
