@@ -23,6 +23,7 @@ type Chat = {
 };
 type Message = { id: string; chat_id: string; sender: string; message: string; created_at: string };
 function RegisteredBadge({ color }: { color?: string | null }) {
+  if (!color || !['blue', 'pink', 'purple', 'gold'].includes(color)) return null;
   const colors: Record<string, string> = {
     blue: '#1d9bf0',
     pink: '#ec4899',
