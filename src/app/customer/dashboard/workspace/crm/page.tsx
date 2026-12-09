@@ -1,4 +1,4 @@
-import { formatRecordedMoney, summarizeRecordedMoney } from '@/lib/recorded-money';
+import { createReportingMoney } from '@/lib/workspace-reporting-money';
 import CrmLeadSort from '@/components/crm-lead-sort';
 import { sortCrmLeads, leadSortOptions } from '@/lib/crm-lead-sort';
 import ExportLeadsButton from './export-leads-button';
@@ -39,6 +39,7 @@ export default async function CRMPage({
   const tenant = await redirectIfNotCustomerModule('crm');
   const supabase = await createClient();
   const { currency } = await loadWorkspaceMoney(supabase, tenant.companyId);
+  const reporting = await createReportingMoney(currency);
   const nairaFmt = (n: number) => moneyText(n, currency);
 
   const [{ data: rawLeads, error }, { data: staff }, { data: noteRows }] = await Promise.all([
@@ -151,7 +152,7 @@ export default async function CRMPage({
                   </div>
                   <div className="text-right">
                     <div className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-                      {summarizeRecordedMoney(leads.filter(l => (SOURCE_COLORS[l.source || ''] ? l.source : 'Other') === source), l => l.value)}
+                      {reporting.summarize(leads.filter(l => (SOURCE_COLORS[l.source || ''] ? l.source : 'Other') === source), l => l.value)}
                     </div>
                     <div className="text-[11px] text-neutral-500 dark:text-neutral-400">pipeline value</div>
                   </div>
@@ -206,7 +207,7 @@ export default async function CRMPage({
                   <LeadStatusSwitch id={l.id} status={l.status} />
                 </div>
                 <AssignedToSwitch id={l.id} assignedTo={l.assigned_to ?? null} staff={staff ?? []} />
-                <div className="text-neutral-900 dark:text-neutral-100">{formatRecordedMoney(l.value, l.currency)}</div>
+                <div className="text-neutral-900 dark:text-neutral-100">{reporting.format(l.value, l.currency)}</div>
                 <div className="truncate text-xs text-neutral-500 dark:text-neutral-400">
                   {noteCounts[l.id] ? `${noteCounts[l.id]} note${noteCounts[l.id] > 1 ? 's' : ''}` : '—'}
                 </div>
