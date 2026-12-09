@@ -38,7 +38,7 @@ const CURRENCIES = [
 
 const emptySettings = (email: string): Settings => ({
   first_name: '', last_name: '', email, phone: '', company_name: '', business_address: '',
-  currency: 'NGN', tax_rate: '7.5', logo_url: '',
+  currency: '', tax_rate: '', logo_url: '',
 });
 
 export default function ProfileMenu({ userId, name, role, email, avatarUrl, workspaceDisplayName, portal = 'customer' }: Props) {
@@ -52,6 +52,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
     : '/api/internal/workspace-logo';
   const [canEditWorkspace, setCanEditWorkspace] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
+  const [workspaceReady, setWorkspaceReady] = useState(false);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -64,6 +65,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
     let cancelled = false;
     setCanEditWorkspace(false);
     setProfileReady(false);
+    setWorkspaceReady(false);
     setCustomerId('');
     setSignedLogoUrl('');
     (async () => {
@@ -98,7 +100,12 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
          }
          const tenant = await response.json();
          if (cancelled) return;
-         setCustomerId(tenant.company_id ?? '');
+         if (typeof tenant.company_id !== 'string' || !CURRENCIES.some(([code]) => code === tenant.currency) || tenant.tax_rate == null || !Number.isFinite(Number(tenant.tax_rate))) {
+           setError('Invalid workspace preferences. Please reload.');
+           return;
+         }
+         setWorkspaceReady(true);
+         setCustomerId(tenant.company_id);
           setCanEditWorkspace(tenant.is_owner === true);
          // Logo image uses a short-lived signed URL, even when the bucket is private.
          void fetch(logoEndpoint, { cache: 'no-store' })
@@ -109,8 +116,8 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
            ...emptySettings(email), ...personal,
            company_name: tenant.company_name ?? workspaceDisplayName,
            business_address: tenant.business_address ?? '',
-           currency: tenant.currency ?? 'NGN',
-           tax_rate: String(tenant.tax_rate ?? 7.5),
+           currency: tenant.currency ?? '',
+           tax_rate: String(tenant.tax_rate ?? ''),
            logo_url: tenant.logo_url ?? '',
          });
        } catch {
@@ -204,7 +211,9 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError(''); setMessage('');
+    event.preventDefault();
+    if (!workspaceReady || !profileReady) return;
+    setBusy(true); setError(''); setMessage('');
     const tax = Number(settings.tax_rate);
     if (canEditWorkspace && (!Number.isFinite(tax) || tax < 0 || tax > 100)) {
       setError('Tax must be a number from 0 to 100.'); setBusy(false); return;
@@ -235,7 +244,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
         body: JSON.stringify({company_id:verifiedCompanyId,company_name:settings.company_name,currency:settings.currency,tax_rate:tax,business_address:settings.business_address}),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.ok || result.company_id !== verifiedCompanyId) {
+      if (!response.ok || !result.ok || result.company_id !== verifiedCompanyId || result.currency !== settings.currency || Number(result.tax_rate) !== tax) {
         setError(`Personal details saved, but workspace settings failed: ${result.error || 'Save was not confirmed'}`);
         setBusy(false); return;
       }
@@ -283,7 +292,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
     <>
       <button type="button" aria-label="Profile and workspace settings" title="Profile and workspace settings"
         onClick={() => setOpen(true)} className="flex h-9 w-9 items-center justify-center rounded-full bg-red-600 text-sm font-bold text-white shadow-sm hover:bg-red-500 focus:outline-none focus:ring-2 focus:ring-red-400">
-        {signedLogoUrl ? <img src={signedLogoUrl} alt="Workspace logo" className="h-9 w-9 rounded-full object-cover" /> : avatarUrl ? <img src={avatarUrl} alt="Profile photo" className="h-9 w-9 rounded-full object-cover" /> : (initials || '?')}
+        <SafeAvatar key={signedLogoUrl || avatarUrl || "initials"} src={signedLogoUrl || avatarUrl} initials={initials} />
       </button>
       {open && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-3 sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
         <section role="dialog" aria-modal="true" aria-labelledby="workspace-settings-title" className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-neutral-700 bg-white p-5 text-neutral-900 shadow-2xl dark:bg-neutral-900 dark:text-neutral-100 sm:p-7">
@@ -292,7 +301,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
             <button type="button" onClick={() => setOpen(false)} aria-label="Close settings" className="rounded-lg px-3 py-2 text-xl hover:bg-neutral-100 dark:hover:bg-neutral-800">×</button>
           </div>
           <div className="mb-5 flex items-center gap-3 rounded-xl border border-neutral-200 p-3 dark:border-neutral-700">
-            <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-red-50 text-sm font-bold text-red-700 dark:bg-red-950 dark:text-red-200">{signedLogoUrl ? <img src={signedLogoUrl} alt="Company logo" className="h-full w-full object-contain" /> : initials || '?'}</div>
+            <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-red-50 text-sm font-bold text-red-700 dark:bg-red-950 dark:text-red-200"><SafeAvatar key={signedLogoUrl || "initials"} src={signedLogoUrl} initials={initials} contain /></div>
             <div className="min-w-0 flex-1"><div className="font-semibold">{settings.company_name || 'Your company / workspace'}</div><div className="truncate text-xs text-neutral-500">{email} · {role}</div></div>
             <label className="cursor-pointer rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800">Upload logo<input type="file" disabled={busy || !canEditWorkspace} accept="image/png,image/jpeg,image/webp" className="hidden" onChange={uploadLogo} /></label>
           </div>
@@ -306,14 +315,14 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
             <div><h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-neutral-500">Company / tenant workspace</h3><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Company name" value={settings.company_name} readOnly onChange={(v) => update('company_name', v)} />
               <Field label="Business address" readOnly={!canEditWorkspace} value={settings.business_address} onChange={(v) => update('business_address', v)} />
-              <label className="block text-sm"><span className="mb-1.5 block font-medium">Workspace currency</span><select disabled={!canEditWorkspace} value={settings.currency} onChange={(e) => update('currency', e.target.value)} className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 outline-none focus:border-red-500 dark:border-neutral-600 dark:bg-neutral-800">{CURRENCIES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
+              <label className="block text-sm"><span className="mb-1.5 block font-medium">Workspace currency</span><select disabled={busy || !workspaceReady || !canEditWorkspace} value={settings.currency} onChange={(e) => update('currency', e.target.value)} className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 outline-none focus:border-red-500 dark:border-neutral-600 dark:bg-neutral-800"><option value="" disabled>{workspaceReady ? "Select currency" : "Loading workspace currency…"}</option>{CURRENCIES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
               <Field label="Tax rate (%) — default 7.5" type="number" readOnly={!canEditWorkspace} value={settings.tax_rate} onChange={(v) => update('tax_rate', v)} min="0" max="100" step="0.01" />
             </div><p className="mt-2 text-xs text-neutral-500">Currency and tax apply to features that read the workspace settings. Existing invoices are not automatically recalculated.</p></div>
             {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
             {message && <p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">{message}</p>}
             <div className="flex flex-col-reverse gap-2 border-t border-neutral-200 pt-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex gap-2"><button type="button" onClick={changePassword} disabled={busy} className="rounded-lg border border-neutral-300 px-3 py-2 text-sm hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-600 dark:hover:bg-neutral-800">Send password reset</button><button type="button" onClick={signOut} disabled={busy} className="rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-950/30">Log out</button></div>
-              <div className="flex gap-2"><button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm dark:border-neutral-600">Cancel</button><button type="submit" disabled={busy || !profileReady} className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">{busy ? 'Saving…' : 'Save changes'}</button></div>
+              <div className="flex gap-2"><button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm dark:border-neutral-600">Cancel</button><button type="submit" disabled={busy || !profileReady || !workspaceReady} className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">{busy ? 'Saving…' : 'Save changes'}</button></div>
             </div>
           </form>
         </section>
@@ -330,3 +339,12 @@ function Field({ label, value, onChange, type = 'text', required, readOnly, min,
 }
 
 
+
+function SafeAvatar({ src, initials, contain = false }: { src: string | null; initials: string; contain?: boolean }) {
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return <span className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit]">
+    {(!loaded || failed) && <span>{initials || '?'}</span>}
+    {src && !failed && <img src={src} alt="" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} className={`absolute inset-0 h-full w-full ${contain ? 'object-contain' : 'object-cover'} ${loaded ? 'opacity-100' : 'opacity-0'}`} />}
+  </span>;
+}
