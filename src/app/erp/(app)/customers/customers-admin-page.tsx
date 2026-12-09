@@ -7,9 +7,6 @@ import ExportCustomersButton from './export-customers-button';
 import ImportFromLeadsButton from './import-from-leads-button';
 import CustomerDetailTrigger from './customer-detail-modal';
 
-function nairaFmt(n: number) {
-  return '\u20a6' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
-}
 
 export default async function CustomersPage() {
   const supabase = await createClient();

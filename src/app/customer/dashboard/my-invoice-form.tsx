@@ -29,7 +29,7 @@ type Props = {
   initialItem?: Partial<LineItem>;
 };
 
-export default function MyInvoiceForm({ onCreated, currency, taxRate = 7.5, companyLogoUrl = null, open: openProp, onOpenChange, hideTrigger, initialItem }: Props) {
+export default function MyInvoiceForm({ onCreated, currency, taxRate, companyLogoUrl = null, open: openProp, onOpenChange, hideTrigger, initialItem }: Props) {
   const symbol = CURRENCY_SYMBOLS[currency ?? 'NGN'] ?? currency ?? '\u20a6';
   const supabase = createClient();
   const [internalOpen, setInternalOpen] = useState(false);
@@ -57,7 +57,15 @@ export default function MyInvoiceForm({ onCreated, currency, taxRate = 7.5, comp
   }
 
   const subtotal = items.reduce((sum, it) => sum + (parseFloat(it.quantity) || 0) * (parseFloat(it.unit_price) || 0), 0);
-  const safeTaxRate = Math.max(0, Math.min(100, Number(taxRate) || 0));
+  const financialSettingsValid =
+    typeof currency === 'string' &&
+    /^[A-Z]{3}$/.test(currency) &&
+    typeof taxRate === 'number' &&
+    Number.isFinite(taxRate) &&
+    taxRate >= 0 &&
+    taxRate <= 100;
+
+  const safeTaxRate = financialSettingsValid ? Number(taxRate) : 0;
   const tax = subtotal * (safeTaxRate / 100);
   const total = subtotal + tax;
 
@@ -77,6 +85,31 @@ export default function MyInvoiceForm({ onCreated, currency, taxRate = 7.5, comp
 
     if (!clientName.trim() || items.every((it) => !it.description.trim())) {
       setError('Client name and at least one line item are required.');
+      return;
+    }
+
+    if (!financialSettingsValid) {
+      setError('Authorized company financial settings are required.');
+      return;
+    }
+
+    const submittedItems = items.filter(
+      (it) => it.description.trim()
+    );
+
+    if (
+      submittedItems.length === 0 ||
+      submittedItems.length > 1000 ||
+      submittedItems.some((it) =>
+        !it.quantity.trim() ||
+        !it.unit_price.trim() ||
+        !Number.isFinite(Number(it.quantity)) ||
+        !Number.isFinite(Number(it.unit_price)) ||
+        Number(it.quantity) <= 0 ||
+        Number(it.unit_price) < 0
+      )
+    ) {
+      setError('Enter valid quantities and unit prices.');
       return;
     }
 
@@ -103,44 +136,30 @@ export default function MyInvoiceForm({ onCreated, currency, taxRate = 7.5, comp
       logoUrl = pub.publicUrl;
     }
 
-    const { data: invoice, error: invoiceError } = await supabase
-      .from('customer_own_invoices')
-      .insert({
-        user_id: user.id,
-        invoice_no: invoiceNo,
-        currency: currency ?? 'NGN',
-        client_name: clientName,
-        logo_url: logoUrl,
-        subtotal,
-        tax,
-        total,
-        status: 'Unpaid',
-      })
-      .select('id')
-      .single();
+    const validItems = items
+      .filter((it) => it.description.trim())
+      .map((it) => ({
+        description: it.description.trim(),
+        quantity: Number(it.quantity),
+        unit_price: Number(it.unit_price),
+      }));
 
-    if (invoiceError) {
-      setError(invoiceError.message);
+    const { data: invoiceId, error: invoiceError } = await supabase.rpc(
+      'jaad_create_legacy_invoice',
+      {
+        p_invoice_no: invoiceNo.trim(),
+        p_client_name: clientName.trim(),
+        p_logo_url: logoUrl,
+        p_currency: currency,
+        p_tax_rate: taxRate,
+        p_items: validItems,
+      }
+    );
+
+    if (invoiceError || !invoiceId) {
+      setError(invoiceError?.message ?? 'Could not create invoice.');
       setSaving(false);
       return;
-    }
-
-    const validItems = items.filter((it) => it.description.trim());
-    const rows = validItems.map((it) => ({
-      invoice_id: invoice.id,
-      description: it.description,
-      quantity: parseFloat(it.quantity) || 0,
-      unit_price: parseFloat(it.unit_price) || 0,
-      amount: (parseFloat(it.quantity) || 0) * (parseFloat(it.unit_price) || 0),
-    }));
-
-    if (rows.length) {
-      const { error: itemsError } = await supabase.from('customer_own_invoice_items').insert(rows);
-      if (itemsError) {
-        setError(itemsError.message);
-        setSaving(false);
-        return;
-      }
     }
 
     setSaving(false);
@@ -157,6 +176,15 @@ export default function MyInvoiceForm({ onCreated, currency, taxRate = 7.5, comp
       >
         + Create invoice
       </button>
+    );
+  }
+
+  if (!financialSettingsValid) {
+    return (
+      <p role="alert" className="text-sm text-red-600">
+        Company currency and tax settings are unavailable.
+        Reload your authorized workspace before creating an invoice.
+      </p>
     );
   }
 

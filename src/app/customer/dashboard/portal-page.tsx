@@ -1093,7 +1093,8 @@ export default function CustomerDashboard() {
 
               <MyInvoicesTab
                 onChange={refetchFinancials}
-                currency={customer?.currency ?? 'NGN'}
+                currency={customer?.currency ?? undefined}
+                taxRate={customer?.tax_rate ?? undefined}
                 initialItem={pendingInvoiceItem ?? undefined}
                 onInitialItemConsumed={() => setPendingInvoiceItem(null)}
                 ownerUserId={effectiveUserId}

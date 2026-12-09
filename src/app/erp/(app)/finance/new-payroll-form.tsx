@@ -79,7 +79,7 @@ export default function NewPayrollForm() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-neutral-500">Gross pay (₦)</label>
+                  <label className="mb-1 block text-xs font-medium text-neutral-500">Gross pay (company currency)</label>
                   <input
                     type="number"
                     name="gross_pay"
@@ -88,7 +88,7 @@ export default function NewPayrollForm() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-neutral-500">Deductions (₦)</label>
+                  <label className="mb-1 block text-xs font-medium text-neutral-500">Deductions (company currency)</label>
                   <input
                     type="number"
                     name="deductions"

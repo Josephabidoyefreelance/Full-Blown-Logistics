@@ -51,12 +51,9 @@ export default function NewInvoiceForm() {
               }}
               className="space-y-3"
             >
-              <label className="block text-xs font-medium text-neutral-500">Invoice currency
-                <select name="invoice_currency" defaultValue="" className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:bg-neutral-800">
-                  <option value="">Use workspace currency</option>
-                  {['AUD','BRL','CAD','CHF','CNY','DKK','EUR','GBP','GHS','HKD','INR','JPY','KES','NGN','NOK','NZD','PLN','SEK','SGD','USD','ZAR'].map(code => <option key={code} value={code}>{code}</option>)}
-                </select>
-              </label>
+              <p className="text-xs text-neutral-500">
+                Invoice currency and tax are inherited from your company financial settings.
+              </p>
               <p className="text-xs text-neutral-400">The invoice number is generated automatically when you save.</p>
 
               <div>
@@ -74,8 +71,8 @@ export default function NewInvoiceForm() {
                   <label className="mb-1 block text-xs font-medium text-neutral-500">Amount (invoice currency)</label>
                   <input
                     type="number"
-                    name="amount"
-                    placeholder="4600000"
+                    name="amount" min="0" step="any" required
+                    placeholder="0.00"
                     className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-red-500 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
                   />
                 </div>

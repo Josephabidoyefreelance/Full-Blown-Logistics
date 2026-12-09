@@ -15,9 +15,6 @@ import PodStatusSwitch from './pod-status-switch';
 import ShipmentLiveRefresh from './live-refresh';
 import DispatchBoard from './dispatch-board';
 
-function nairaFmt(n: number) {
-  return '\u20a6' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
-}
 
 const TABS = [
   { key: 'bookings', label: 'Bookings' },

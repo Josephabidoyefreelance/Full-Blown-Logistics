@@ -16,9 +16,6 @@ const TABS = [
   { key: 'insurance', label: 'Insurance' },
 ] as const;
 
-function money(value: number | null | undefined) {
-  return `₦${Number(value ?? 0).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
-}
 
 function dateText(value: string | null | undefined) {
   if (!value) return '—';

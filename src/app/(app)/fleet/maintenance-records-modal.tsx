@@ -7,9 +7,6 @@ import { getVehicleMaintenanceHistory } from './actions';
 type Vehicle = { id: string; plate: string; type?: string };
 type RecordRow = { id: string; description: string; cost: number | null; currency?: string | null; service_date: string | null; status: string };
 
-function money(value: number | null) {
-  return value == null ? '—' : `₦${Number(value).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
-}
 
 export default function MaintenanceRecordsButton({ vehicles }: { vehicles: Vehicle[] }) {
   const [open, setOpen] = useState(false);

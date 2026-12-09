@@ -145,6 +145,22 @@ export async function generateInvoiceForBooking(bookingId: string) {
 
   const invoiceMoney = await loadInternalMoney(supabase);
   if (booking.company_id !== invoiceMoney.companyId || !booking.currency || !/^[A-Z]{3}$/.test(booking.currency)) return { error: 'Shipment currency or workspace is not recorded; reconcile before invoicing.', invoiceId: null };
+  if (booking.currency !== invoiceMoney.currency) {
+    return {
+      error: 'Shipment currency differs from the current company currency. Reconcile the shipment value before generating an invoice.',
+      invoiceId: null
+    };
+  }
+
+  const invoiceSubtotal = Number(booking.declared_value);
+
+  if (!Number.isFinite(invoiceSubtotal) || invoiceSubtotal <= 0) {
+    return {
+      error: 'A valid positive shipment value is required.',
+      invoiceId: null
+    };
+  }
+
   const taxRate = invoiceMoney.taxRate;
   const taxAmount = Math.round(Number(booking.declared_value) * taxRate) / 100;
   const totalAmount = Math.round((Number(booking.declared_value) + taxAmount) * 100) / 100;
@@ -152,6 +168,7 @@ export async function generateInvoiceForBooking(bookingId: string) {
   const { data: latestInvoice } = await supabase
     .from('invoices')
     .select('invoice_no')
+    .eq('company_id', invoiceMoney.companyId)
     .order('invoice_no', { ascending: false })
     .limit(1);
 
@@ -168,11 +185,11 @@ export async function generateInvoiceForBooking(bookingId: string) {
     .insert({
       invoice_no: invoiceNo,
       customer_name: booking.customer_name,
-      amount: booking.declared_value,
+      amount: invoiceSubtotal,
       status: 'Pending',
       invoice_date: new Date().toISOString().slice(0, 10),
       linked_booking_id: bookingId,
-      currency: booking.currency,
+      currency: invoiceMoney.currency,
       company_id: invoiceMoney.companyId,
       tax_rate: taxRate,
       tax_amount: taxAmount,
@@ -188,7 +205,7 @@ export async function generateInvoiceForBooking(bookingId: string) {
   const { error: itemError } = await supabase.from('invoice_items').insert({
     invoice_id: invoice.id,
     description: `${booking.type} logistics service, ${booking.origin} to ${booking.destination}`,
-    amount: booking.declared_value,
+    amount: invoiceSubtotal,
   });
 
   if (itemError) {

@@ -3,9 +3,6 @@ import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useState } from 'react';
 
-function nairaFmt(n: number) {
-  return '\u20a6' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
-}
 
 export default function PayslipModal({
   recordedCurrency,

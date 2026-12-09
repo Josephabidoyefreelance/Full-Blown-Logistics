@@ -96,8 +96,8 @@ export async function updateQuotationStatus(id: string, status: string) {
   return { error: null };
 }
 
-async function nextInvoiceNo(supabase: Awaited<ReturnType<typeof createClient>>) {
-  const { data } = await supabase.from('invoices').select('invoice_no');
+async function nextInvoiceNo(supabase: Awaited<ReturnType<typeof createClient>>, companyId: string) {
+  const { data } = await supabase.from('invoices').select('invoice_no').eq('company_id', companyId);
   let maxNum = 400;
   for (const row of data ?? []) {
     const match = String(row.invoice_no ?? '').match(/(\d+)$/);
@@ -136,9 +136,9 @@ export async function createInvoice(formData: FormData) {
   }
 
   const settings = preferences[0];
-  const taxRate = Number(settings.tax_rate);
+  const taxRate = settings.tax_rate == null ? NaN : Number(settings.tax_rate);
   const defaultCurrency = String(settings.currency).toUpperCase();
-  const currency = String(formData.get("invoice_currency") || defaultCurrency).trim().toUpperCase();
+  const currency = String(defaultCurrency).trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) return { error: "Invalid invoice currency." };
 
   if (!Number.isFinite(taxRate) ||
@@ -152,7 +152,7 @@ export async function createInvoice(formData: FormData) {
   const tax_amount =
     Math.round(amount * taxRate) / 100;
   const total_amount = Math.round((amount + tax_amount) * 100) / 100;
-  const invoice_no = await nextInvoiceNo(supabase);
+  const invoice_no = await nextInvoiceNo(supabase, settings.company_id);
 
   const { error } = await supabase.from('invoices').insert({
     invoice_no,

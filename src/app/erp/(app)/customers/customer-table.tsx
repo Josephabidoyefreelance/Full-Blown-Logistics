@@ -22,9 +22,6 @@ type Customer = {
   tax_rate?: number | null;
 };
 
-function nairaFmt(n: number) {
-  return '₦' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
-}
 
 export default function CustomerTable({ customers, staff }: { customers: Customer[]; staff: Staff[] }) {
   const [query, setQuery] = useState('');

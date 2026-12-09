@@ -37,9 +37,6 @@ const STAMP_COLORS: Record<string, string> = {
   Cancelled: '#63676f',
 };
 
-function nairaFmt(n: number) {
-  return '\u20a6' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
-}
 
 export default function AirWaybill({ booking, cargoItems }: { booking: Booking; cargoItems: CargoItem[] }) {
   const stampColor = STAMP_COLORS[booking.status] ?? '#888';

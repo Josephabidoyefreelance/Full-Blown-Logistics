@@ -40,15 +40,9 @@ export const revalidate = 0;
 
 
 
-function nairaFmt(n: number) {
-
-  return '₦' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
-
-}
 
 
 
-const VAT_RATE = 0.075;
 
 
 

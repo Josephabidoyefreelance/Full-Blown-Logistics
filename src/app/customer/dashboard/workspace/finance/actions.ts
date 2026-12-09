@@ -113,7 +113,7 @@ export async function createInvoice(formData: FormData) {
   // Each tenant defines its own tax rate. The subtotal remains in the
   // selected workspace currency; changing currency does not convert amounts.
   const {currency: defaultCurrency, taxRate} = await loadWorkspaceMoney(supabase, tenantCompanyId);
-  const currency = String(formData.get("invoice_currency") || defaultCurrency).trim().toUpperCase();
+  const currency = String(defaultCurrency).trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) return { error: "Invalid invoice currency." };
   const tax_amount = Math.round(amount * (taxRate / 100) * 100) / 100;
   const total_amount = Math.round((amount + tax_amount) * 100) / 100;

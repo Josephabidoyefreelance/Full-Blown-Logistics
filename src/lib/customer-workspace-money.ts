@@ -14,7 +14,7 @@ export async function loadWorkspaceMoney(
   if (error || !Array.isArray(data) || data.length !== 1 || data[0].company_id !== companyId)
     throw new Error('Unable to read financial settings for this authorized workspace');
   const currency = String(data[0].currency).toUpperCase();
-  const taxRate = Number(data[0].tax_rate);
+  const taxRate = data[0].tax_rate == null ? NaN : Number(data[0].tax_rate);
   if (!/^[A-Z]{3}$/.test(currency) || !Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100)
     throw new Error('Workspace financial settings are invalid');
   return {currency, taxRate};

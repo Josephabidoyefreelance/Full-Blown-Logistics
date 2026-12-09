@@ -3,9 +3,6 @@ import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useState } from 'react';
 
-function nairaFmt(n: number) {
-  return '\u20a6' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
-}
 
 function statusColor(status: string) {
   if (status === 'Approved') return { text: 'text-green-600', border: 'border-green-600' };

@@ -17,9 +17,6 @@ import SheetView from './sheet-view';
 import ConvertLeadButton from './convert-lead-button';
 import KanbanBoard from './kanban-board';
 
-function nairaFmt(n: number) {
-  return '\u20a6' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
-}
 
 const SOURCE_COLORS: Record<string, string> = {
   Website: '#3b82f6',

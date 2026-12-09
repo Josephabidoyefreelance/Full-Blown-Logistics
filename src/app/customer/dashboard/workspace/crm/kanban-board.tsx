@@ -36,9 +36,6 @@ type Lead = {
 
 type Staff = { id: string; full_name: string | null };
 
-function nairaFmt(n: number | string | null | undefined) {
-  return '₦' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
-}
 
 function laneForStatus(status: string) {
   if (status === 'New') return 'New';

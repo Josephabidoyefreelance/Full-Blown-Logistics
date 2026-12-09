@@ -20,11 +20,7 @@ import NewQuotationForm from './new-quotation-form';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-function nairaFmt(n: number) {
-  return '₦' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 });
-}
 
-const VAT_RATE = 0.075;
 
 function dateAge(date: string) {
   const then = new Date(date).getTime();
