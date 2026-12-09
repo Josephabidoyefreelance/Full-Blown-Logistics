@@ -1,4 +1,5 @@
-import { formatRecordedMoney } from '@/lib/recorded-money';
+import { loadInternalMoney } from '@/lib/internal-workspace-money';
+import { createReportingMoney } from '@/lib/workspace-reporting-money';
 import { createClient } from '@/lib/supabase/server';
 import StatusSwitch from './status-switch';
 import NewBookingForm from './new-booking-form';
@@ -34,6 +35,8 @@ export default async function ShipmentsPage({
 }) {
   const { view = 'bookings', q = '', tracking = '' } = await searchParams;
   const supabase = await createClient();
+  const { currency } = await loadInternalMoney(supabase);
+  const reporting = await createReportingMoney(currency);
 
   const { data: staff } = await supabase.from('profiles').select('id, full_name').order('full_name');
 
@@ -238,7 +241,7 @@ export default async function ShipmentsPage({
                   </div>
                   <div className="text-neutral-700 dark:text-neutral-300">{b.type}</div>
                   <div className="text-neutral-700 dark:text-neutral-300">{b.pickup_date}</div>
-                  <div className="text-neutral-900 dark:text-neutral-100">{formatRecordedMoney(b.declared_value, b.currency)}</div>
+                  <div className="text-neutral-900 dark:text-neutral-100">{reporting.format(b.declared_value, b.currency)}</div>
                   <div>
                     <StatusSwitch id={b.id} status={b.status} />
                   </div>

@@ -1,4 +1,4 @@
-import { formatRecordedMoney } from '@/lib/recorded-money';
+import { createReportingMoney } from '@/lib/workspace-reporting-money';
 import { loadWorkspaceMoney, moneyText } from '@/lib/customer-workspace-money';
 import { createClient } from '@/lib/supabase/server';
 import { getCustomerTenantContext } from '@/lib/customer-tenant';
@@ -39,6 +39,7 @@ export default async function ShipmentsPage({
   const companyId = tenant.companyId;
   const supabase = await createClient();
   const { currency } = await loadWorkspaceMoney(supabase, companyId);
+  const reporting = await createReportingMoney(currency);
   const nairaFmt = (n: number) => moneyText(n, currency);
 
   const { data: staff } = await supabase.from('profiles').select('id, full_name').eq('company_id', companyId).order('full_name');
@@ -250,7 +251,7 @@ export default async function ShipmentsPage({
                   </div>
                   <div className="text-neutral-700 dark:text-neutral-300">{b.type}</div>
                   <div className="text-neutral-700 dark:text-neutral-300">{b.pickup_date}</div>
-                  <div className="text-neutral-900 dark:text-neutral-100">{formatRecordedMoney(b.declared_value, b.currency)}</div>
+                  <div className="text-neutral-900 dark:text-neutral-100">{reporting.format(b.declared_value, b.currency)}</div>
                   <div>
                     <StatusSwitch id={b.id} status={b.status} />
                   </div>

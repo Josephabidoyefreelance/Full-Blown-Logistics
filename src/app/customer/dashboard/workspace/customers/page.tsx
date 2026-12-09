@@ -1,4 +1,4 @@
-import { formatRecordedMoney } from '@/lib/recorded-money';
+import { createReportingMoney } from '@/lib/workspace-reporting-money';
 import { redirectIfNotCustomerModule } from '@/lib/customer-tenant';
 import { loadWorkspaceMoney, moneyText } from '@/lib/customer-workspace-money';
 import { createClient } from '@/lib/supabase/server';
@@ -19,6 +19,7 @@ export default async function CustomersPage() {
   const companyId = tenant.companyId;
 
   const {currency} = await loadWorkspaceMoney(supabase, companyId);
+  const reporting = await createReportingMoney(currency);
   const nairaFmt = (amount: number | null | undefined) => moneyText(amount, currency);
   const [{ data: customers, error }, { data: staff }] = await Promise.all([
     supabase
@@ -72,10 +73,10 @@ export default async function CustomersPage() {
                 <td className="truncate px-4 py-2.5 text-neutral-700 dark:text-neutral-300">{c.type}</td>
                 <td className="truncate px-4 py-2.5 text-neutral-700 dark:text-neutral-300">{c.contact}</td>
                 <td className="truncate px-4 py-2.5 text-neutral-900 dark:text-neutral-100">
-                  {formatRecordedMoney(c.credit_limit, c.currency)}
+                  {reporting.format(c.credit_limit, c.currency)}
                 </td>
                 <td className="truncate px-4 py-2.5 text-neutral-900 dark:text-neutral-100">
-                  {c.balance ? formatRecordedMoney(c.balance, c.currency) : '\u2014'}
+                  {c.balance ? reporting.format(c.balance, c.currency) : '\u2014'}
                 </td>
                 <td className="truncate px-4 py-2.5 text-neutral-700 dark:text-neutral-300">{c.client_since}</td>
                 <td className="px-4 py-2.5">
