@@ -29,15 +29,22 @@ function validQuoteStatus(status: string) {
 }
 
 export async function updateInvoiceStatus(id: string, status: string) {
-  const tenantAccess = await requireCustomerModule('finance');
-  if (!tenantAccess.ok) return { error: 'Customer subscription or module access required.' };
-  const tenantCompanyId = tenantAccess.context.companyId;
-
-  if (!id || !validInvoiceStatus(status)) return { error: 'Invalid invoice status.' };
+  const access = await requireCustomerModule('finance');
+  if (!access.ok) return { error: 'Customer subscription or module access required.' };
+  const companyId = access.context.companyId;
   const supabase = await createClient();
-  const { data, error } = await supabase.from('invoices').update({ status }).eq('id', id).select('id').eq('company_id', tenantCompanyId).maybeSingle();
+  if (!id || !validInvoiceStatus(status)) {
+    return { error: 'Invalid invoice status.' };
+  }
+
+  const { error } = await supabase.rpc('jaad_update_invoice_status', {
+    p_invoice_id: id,
+    p_company_id: companyId,
+    p_status: status
+  });
+
   if (error) return { error: error.message };
-  if (!data) return { error: 'Invoice was not updated. Check the record and database permissions.' };
+
   revalidateFinance();
   return { error: null };
 }
@@ -84,54 +91,38 @@ export async function updateQuotationStatus(id: string, status: string) {
   return { error: null };
 }
 
-async function nextInvoiceNo(supabase: Awaited<ReturnType<typeof createClient>>, companyId: string) {
-  const { data } = await supabase.from('invoices').select('invoice_no').eq('company_id', companyId);
-  let maxNum = 400;
-  for (const row of data ?? []) {
-    const match = String(row.invoice_no ?? '').match(/(\d+)$/);
-    if (match) maxNum = Math.max(maxNum, Number(match[1]));
-  }
-  return `INV-${String(maxNum + 1).padStart(5, '0')}`;
-}
-
 export async function createInvoice(formData: FormData) {
-  const tenantAccess = await requireCustomerModule('finance');
-  if (!tenantAccess.ok) return { error: 'Customer subscription or module access required.' };
-  const tenantCompanyId = tenantAccess.context.companyId;
-
+  const access = await requireCustomerModule('finance');
+  if (!access.ok) return { error: 'Customer subscription or module access required.' };
+  const companyId = access.context.companyId;
   const supabase = await createClient();
-  const customer_name = String(formData.get('customer_name') ?? '').trim();
-  const amountRaw = String(formData.get('amount') ?? '').trim();
-  const amount = amountRaw ? Number(amountRaw) : 0;
-  const invoice_date = String(formData.get('invoice_date') ?? '').trim();
+  const customerName = String(formData.get('customer_name') ?? '').trim();
+  const amount = Number(String(formData.get('amount') ?? '').trim());
+  const invoiceDate = String(formData.get('invoice_date') ?? '').trim();
   const status = String(formData.get('status') ?? 'Pending');
 
-  if (!customer_name || !invoice_date) return { error: 'Customer and date are required.' };
-  if (!Number.isFinite(amount) || amount <= 0) return { error: 'Invoice subtotal must be greater than zero.' };
-  if (!validInvoiceStatus(status)) return { error: 'Invalid invoice status.' };
+  if (!customerName || !invoiceDate) {
+    return { error: 'Customer and date are required.' };
+  }
 
-  // Each tenant defines its own tax rate. The subtotal remains in the
-  // selected workspace currency; changing currency does not convert amounts.
-  const {currency: defaultCurrency, taxRate} = await loadWorkspaceMoney(supabase, tenantCompanyId);
-  const currency = String(defaultCurrency).trim().toUpperCase();
-  if (!/^[A-Z]{3}$/.test(currency)) return { error: "Invalid invoice currency." };
-  const tax_amount = Math.round(amount * (taxRate / 100) * 100) / 100;
-  const total_amount = Math.round((amount + tax_amount) * 100) / 100;
-  const invoice_no = await nextInvoiceNo(supabase, tenantCompanyId);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return { error: 'Invoice subtotal must be greater than zero.' };
+  }
 
-  const { error } = await supabase.from('invoices').insert({ company_id: tenantCompanyId,
-    invoice_no,
-    customer_name,
-    amount,
-    invoice_date,
-    status,
-    currency,
-    tax_rate: Math.round(taxRate * 100) / 100,
-    tax_amount,
-    total_amount,
+  if (!validInvoiceStatus(status)) {
+    return { error: 'Invalid invoice status.' };
+  }
+
+  const { error } = await supabase.rpc('jaad_create_manual_invoice', {
+    p_company_id: companyId,
+    p_customer_name: customerName,
+    p_amount: amount,
+    p_invoice_date: invoiceDate,
+    p_status: status
   });
 
   if (error) return { error: error.message };
+
   revalidateFinance();
   return { error: null };
 }

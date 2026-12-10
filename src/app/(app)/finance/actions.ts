@@ -57,11 +57,22 @@ function validQuoteStatus(status: string) {
 }
 
 export async function updateInvoiceStatus(id: string, status: string) {
-  if (!id || !validInvoiceStatus(status)) return { error: 'Invalid invoice status.' };
   const supabase = await createClient();
-  const { data, error } = await supabase.from('invoices').update({ status }).eq('id', id).select('id').maybeSingle();
+  const money = await loadInternalMoney(supabase);
+  const companyId = money.companyId;
+  if (!companyId) return { error: 'Authorized workspace required.' };
+  if (!id || !validInvoiceStatus(status)) {
+    return { error: 'Invalid invoice status.' };
+  }
+
+  const { error } = await supabase.rpc('jaad_update_invoice_status', {
+    p_invoice_id: id,
+    p_company_id: companyId,
+    p_status: status
+  });
+
   if (error) return { error: error.message };
-  if (!data) return { error: 'Invoice was not updated. Check the record and database permissions.' };
+
   revalidateFinance();
   return { error: null };
 }
@@ -96,78 +107,38 @@ export async function updateQuotationStatus(id: string, status: string) {
   return { error: null };
 }
 
-async function nextInvoiceNo(supabase: Awaited<ReturnType<typeof createClient>>, companyId: string) {
-  const { data } = await supabase.from('invoices').select('invoice_no').eq('company_id', companyId);
-  let maxNum = 400;
-  for (const row of data ?? []) {
-    const match = String(row.invoice_no ?? '').match(/(\d+)$/);
-    if (match) maxNum = Math.max(maxNum, Number(match[1]));
-  }
-  return `INV-${String(maxNum + 1).padStart(5, '0')}`;
-}
-
 export async function createInvoice(formData: FormData) {
   const supabase = await createClient();
-  const customer_name = String(formData.get('customer_name') ?? '').trim();
-  const amountRaw = String(formData.get('amount') ?? '').trim();
-  const amount = amountRaw ? Number(amountRaw) : 0;
-  const invoice_date = String(formData.get('invoice_date') ?? '').trim();
+  const money = await loadInternalMoney(supabase);
+  const companyId = money.companyId;
+  if (!companyId) return { error: 'Authorized workspace required.' };
+  const customerName = String(formData.get('customer_name') ?? '').trim();
+  const amount = Number(String(formData.get('amount') ?? '').trim());
+  const invoiceDate = String(formData.get('invoice_date') ?? '').trim();
   const status = String(formData.get('status') ?? 'Pending');
 
-  if (!customer_name || !invoice_date) return { error: 'Customer and date are required.' };
-  if (!Number.isFinite(amount) || amount <= 0) return { error: 'Invoice subtotal must be greater than zero.' };
-  if (!validInvoiceStatus(status)) return { error: 'Invalid invoice status.' };
-
-  // Tax is calculated using authorized workspace preferences.
-  const { data: verified, error: verificationError } =
-    await supabase.rpc('jaad_admin_session_is_verified');
-
-  if (verificationError || verified !== true) {
-    return { error: 'Verified workspace session required.' };
+  if (!customerName || !invoiceDate) {
+    return { error: 'Customer and date are required.' };
   }
 
-  const { data: preferences, error: preferencesError } =
-    await supabase.rpc('jaad_internal_read_workspace_preferences');
-
-  if (preferencesError ||
-      !Array.isArray(preferences) ||
-      preferences.length !== 1) {
-    return { error: 'Unable to load workspace financial settings.' };
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return { error: 'Invoice subtotal must be greater than zero.' };
   }
 
-  const settings = preferences[0];
-  const taxRate = settings.tax_rate == null ? NaN : Number(settings.tax_rate);
-  const defaultCurrency = String(settings.currency).toUpperCase();
-  const currency = String(defaultCurrency).trim().toUpperCase();
-  if (!/^[A-Z]{3}$/.test(currency)) return { error: "Invalid invoice currency." };
-
-  if (!Number.isFinite(taxRate) ||
-      taxRate < 0 ||
-      taxRate > 100 ||
-      !/^[A-Z]{3}$/.test(currency) ||
-      typeof settings.company_id !== 'string') {
-    return { error: 'Invalid workspace financial settings.' };
+  if (!validInvoiceStatus(status)) {
+    return { error: 'Invalid invoice status.' };
   }
 
-  const tax_amount =
-    Math.round(amount * taxRate) / 100;
-  const total_amount = Math.round((amount + tax_amount) * 100) / 100;
-  const invoice_no = await nextInvoiceNo(supabase, settings.company_id);
-
-  const { error } = await supabase.from('invoices').insert({
-    invoice_no,
-    customer_name,
-    amount,
-    invoice_date,
-    status,
-    tax_rate: taxRate,
-    company_id: settings.company_id,
-    currency: currency,
-    tax_amount,
-    total_amount,
+  const { error } = await supabase.rpc('jaad_create_manual_invoice', {
+    p_company_id: companyId,
+    p_customer_name: customerName,
+    p_amount: amount,
+    p_invoice_date: invoiceDate,
+    p_status: status
   });
 
   if (error) return { error: error.message };
+
   revalidateFinance();
   return { error: null };
 }
