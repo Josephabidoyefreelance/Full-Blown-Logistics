@@ -16,29 +16,80 @@ export default function CustomerSidebarLogo({ companyId, companyName, logoUrl, a
   // The canonical logo is saved in the workspace settings, but the actual
   // image uses a short-lived authenticated URL so PRIVATE buckets still work.
   useEffect(() => {
-    if (!companyId) return;
-    let cancelled = false;
-    async function refresh() {
-      try {
-        const res = await fetch('/api/customer/workspace-logo', { cache: 'no-store' });
-        if (!res.ok) { if (!cancelled) setLiveLogoUrl(null); return; }
-        const data = await res.json();
-        if (!cancelled && data.company_id === companyId) {
-          setLiveLogoUrl(typeof data.url === 'string' ? data.url : null);
-          setImageFailed(false);
-        }
-      } catch { if (!cancelled) setLiveLogoUrl(null); }
+    if (!companyId) {
+      setLiveLogoUrl(null);
+      return;
     }
+
+    let cancelled = false;
+    let sequence = 0;
+    let controller: AbortController | null = null;
+
+    async function refresh() {
+      const request = ++sequence;
+
+      controller?.abort();
+      controller = new AbortController();
+
+      try {
+        const res = await fetch(
+          '/api/customer/workspace-logo',
+          {
+            cache: 'no-store',
+            credentials: 'same-origin',
+            signal: controller.signal
+          }
+        );
+
+        if (!res.ok) throw new Error('Logo unavailable');
+
+        const data = await res.json();
+
+        if (cancelled || request !== sequence) return;
+
+        if (data.company_id !== companyId) {
+          setLiveLogoUrl(null);
+          setImageFailed(false);
+          return;
+        }
+
+        setLiveLogoUrl(
+          typeof data.url === 'string' ? data.url : null
+        );
+        setImageFailed(false);
+
+      } catch {
+        if (!cancelled && request === sequence) {
+          setLiveLogoUrl(null);
+        }
+      }
+    }
+
     void refresh();
+
     const changed = () => { void refresh(); };
-    window.addEventListener('jaad:workspace-preferences-updated', changed);
-    window.addEventListener('jaad:customer-logo-updated', changed);
-    window.addEventListener('focus', changed);
+
+    const events = [
+      'jaad:workspace-preferences-updated',
+      'jaad:customer-logo-updated',
+      'focus',
+      'pageshow'
+    ];
+
+    events.forEach(event =>
+      window.addEventListener(event, changed)
+    );
+
+    const timer = window.setInterval(changed, 600000);
+
     return () => {
       cancelled = true;
-      window.removeEventListener('jaad:workspace-preferences-updated', changed);
-      window.removeEventListener('jaad:customer-logo-updated', changed);
-      window.removeEventListener('focus', changed);
+      controller?.abort();
+      window.clearInterval(timer);
+
+      events.forEach(event =>
+        window.removeEventListener(event, changed)
+      );
     };
   }, [companyId]);
 
@@ -54,7 +105,19 @@ export default function CustomerSidebarLogo({ companyId, companyName, logoUrl, a
     return (firstTwo || companyName.slice(0, 2) || 'CO').toUpperCase();
   }, [companyName]);
 
-  const trustedOrigin = allowedPrefix ? new URL(allowedPrefix).origin : null;
+  let trustedOrigin: string | null = null;
+
+  try {
+    if (allowedPrefix) {
+      const parsed = new URL(allowedPrefix);
+
+      if (parsed.protocol === 'https:') {
+        trustedOrigin = parsed.origin;
+      }
+    }
+  } catch {
+    trustedOrigin = null;
+  }
   const safeSrc = liveLogoUrl && trustedOrigin && liveLogoUrl.startsWith(`${trustedOrigin}/storage/v1/object/sign/logos/${companyId}/`)
     ? liveLogoUrl : null;
   if (safeSrc && !imageFailed) {
