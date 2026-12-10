@@ -17,8 +17,7 @@ export function formatRecordedMoney(
   return new Intl.NumberFormat('en', {
     style: 'currency',
     currency,
-    currencyDisplay: 'narrowSymbol',
-    maximumFractionDigits: 4
+    currencyDisplay: 'narrowSymbol'
   }).format(value);
 }
 export function summarizeRecordedMoney<T extends {

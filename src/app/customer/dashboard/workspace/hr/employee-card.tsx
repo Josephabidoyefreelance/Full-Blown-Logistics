@@ -1,4 +1,6 @@
 "use client";
+import CustomerDocumentBranding from '@/app/customer/dashboard/customer-document-branding';
+
 import {useState,useTransition} from 'react';
 import {createPortal} from 'react-dom';
 import {updateEmployee} from './actions';
@@ -20,7 +22,7 @@ export default function EmployeeCard({employee}:{employee:Employee}){
    </form>}
    {!edit&&<div className="flex flex-wrap justify-end gap-2 border-t px-5 py-3 print:hidden"><button onClick={()=>{setEdit(true);setStep(0)}} className="rounded-lg border px-3 py-2 text-xs font-semibold">Edit details</button><button onClick={()=>window.print()} className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white">Print / Save PDF</button></div>}
    {!edit&&<div className="employee-print-sheet">
-     <div className="employee-print-header"><h1>EMPLOYEE RECORD</h1><p>JAAD Logistics Ltd</p></div>
+     <div className="employee-print-header"><h1>EMPLOYEE RECORD</h1><CustomerDocumentBranding /><CustomerDocumentBranding details /></div>
      <div className="employee-print-identity">{employee.passport_url?<img src={employee.passport_url} alt="Employee passport"/>:<div className="employee-print-photo-placeholder">{initials}</div>}<div><h2>{employee.name}</h2><p>{employee.role_title} · {employee.department}</p><p><strong>Employee ID:</strong> {employee.employee_id||'Not supplied'}</p><p><strong>Status:</strong> {employee.status||'Not supplied'}</p></div></div>
      <h3>Contact and Residence</h3><table><tbody>{[['Email',employee.email],['Phone',employee.phone],['Address',employee.address],['Last residence',employee.last_residence],['Current residence',employee.current_residence],['City',employee.city],['State',employee.state],['LGA',employee.lga]].map(([k,v])=><tr key={k}><th>{k}</th><td>{v||'Not supplied'}</td></tr>)}</tbody></table>
      <h3>Personal Information</h3><table><tbody>{[['Date of birth',employee.date_of_birth],['Gender',employee.gender],['Marital status',employee.marital_status],['Nationality',employee.nationality],['NIN',employee.nin_number],['Passport number',employee.passport_number],['Employment date',employee.employment_date]].map(([k,v])=><tr key={k}><th>{k}</th><td>{v||'Not supplied'}</td></tr>)}</tbody></table>

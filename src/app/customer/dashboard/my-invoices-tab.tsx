@@ -1,4 +1,5 @@
 'use client';
+import CustomerDocumentBranding from './customer-document-branding';
 
 import { formatRecordedMoney } from '@/lib/recorded-money';
 import { useEffect, useState } from 'react';
@@ -121,11 +122,7 @@ function OwnInvoiceDetail({
 
         <div className="mb-8 flex items-start justify-between border-b border-neutral-200 pb-6">
           <div>
-            {invoice.logo_url ? (
-              <img src={invoice.logo_url} alt="Logo" className="mb-2 h-12 object-contain" />
-            ) : (
-              <div className="text-lg font-bold text-neutral-900">{invoice.client_name ? 'Your business' : ''}</div>
-            )}
+            <CustomerDocumentBranding />
           </div>
           <div className="text-right">
             <div className="text-xl font-bold uppercase tracking-wide text-neutral-900">Invoice</div>

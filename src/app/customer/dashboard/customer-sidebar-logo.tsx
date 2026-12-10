@@ -21,13 +21,13 @@ export default function CustomerSidebarLogo({ companyId, companyName, logoUrl, a
     async function refresh() {
       try {
         const res = await fetch('/api/customer/workspace-logo', { cache: 'no-store' });
-        if (!res.ok) return;
+        if (!res.ok) { if (!cancelled) setLiveLogoUrl(null); return; }
         const data = await res.json();
-        if (!cancelled) {
+        if (!cancelled && data.company_id === companyId) {
           setLiveLogoUrl(typeof data.url === 'string' ? data.url : null);
           setImageFailed(false);
         }
-      } catch { /* Keep the initials fallback. */ }
+      } catch { if (!cancelled) setLiveLogoUrl(null); }
     }
     void refresh();
     const changed = () => { void refresh(); };
@@ -61,7 +61,7 @@ export default function CustomerSidebarLogo({ companyId, companyName, logoUrl, a
     return <img
       src={safeSrc}
       alt={`${companyName} company logo`}
-      className="h-8 w-8 shrink-0 rounded-md border border-neutral-200 bg-white object-contain p-0.5"
+      className="h-10 w-10 shrink-0 rounded-md border border-neutral-200 bg-white object-contain p-0.5"
       onError={() => setImageFailed(true)}
     />;
   }
@@ -69,6 +69,6 @@ export default function CustomerSidebarLogo({ companyId, companyName, logoUrl, a
   return <span
     role="img"
     aria-label={`${companyName} logo not uploaded`}
-    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-red-100 bg-red-50 text-[10px] font-bold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
+    className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-red-100 bg-red-50 text-[10px] font-bold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
   >{initials}</span>;
 }

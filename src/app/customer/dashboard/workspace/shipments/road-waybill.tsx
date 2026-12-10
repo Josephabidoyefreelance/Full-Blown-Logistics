@@ -1,3 +1,4 @@
+import CustomerDocumentBranding from '@/app/customer/dashboard/customer-document-branding';
 import Image from 'next/image';
 
 type CargoItem = {
@@ -57,7 +58,7 @@ export default function RoadWaybill({ booking, cargoItems }: { booking: Booking;
       </div>
 
       <div className="mb-4 flex justify-center">
-        <Image src="/logo.png" alt="JAAD Logistics" width={64} height={64} className="rounded" />
+        <CustomerDocumentBranding />
       </div>
       <h2 className="mb-5 text-center text-base font-bold">OFFICIAL WAYBILL</h2>
 

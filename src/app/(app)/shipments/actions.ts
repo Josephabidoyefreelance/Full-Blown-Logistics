@@ -20,6 +20,21 @@ export async function createBooking(formData: FormData) {
   const pickupDate = String(formData.get('pickup_date'));
   const weight = String(formData.get('weight') || '');
   const declaredValue = Number(formData.get('declared_value') || 0);
+  const freightRaw = String(formData.get('freight_charge') ?? '').trim();
+  const freightCharge = freightRaw === '' ? null : Number(freightRaw);
+
+  if (
+    freightCharge !== null &&
+    (
+      !/^\d{1,12}(\.\d{1,2})?$/.test(freightRaw) ||
+      !Number.isFinite(freightCharge) ||
+      freightCharge < 0 ||
+      freightCharge > 999999999999.99
+    )
+  ) {
+    return { error: 'Enter a valid freight charge with up to two decimal places.' };
+  }
+
 
   const senderName = String(formData.get('sender_name') || '');
   const senderAddress = String(formData.get('sender_address') || '');
@@ -66,6 +81,7 @@ export async function createBooking(formData: FormData) {
       currency: money.currency,
       company_id: money.companyId,
       declared_value: declaredValue,
+      freight_charge: freightCharge,
       sender_name: senderName,
       sender_address: senderAddress,
       sender_email: senderEmail,
@@ -131,90 +147,40 @@ export async function updateBookingStatus(id: string, status: string) {
 }
 
 export async function generateInvoiceForBooking(bookingId: string) {
+
   const supabase = await createClient();
-
-  const { data: booking, error: bookingError } = await supabase
-    .from('bookings')
-    .select('customer_name, type, origin, destination, declared_value, currency, company_id')
-    .eq('id', bookingId)
-    .single();
-
-  if (bookingError || !booking) {
-    return { error: bookingError?.message ?? 'Booking not found', invoiceId: null };
-  }
-
   const invoiceMoney = await loadInternalMoney(supabase);
-  if (booking.company_id !== invoiceMoney.companyId || !booking.currency || !/^[A-Z]{3}$/.test(booking.currency)) return { error: 'Shipment currency or workspace is not recorded; reconcile before invoicing.', invoiceId: null };
-  if (booking.currency !== invoiceMoney.currency) {
+  const companyId = invoiceMoney.companyId;
+
+  if (!companyId) {
     return {
-      error: 'Shipment currency differs from the current company currency. Reconcile the shipment value before generating an invoice.',
+      error: 'Active company membership required.',
       invoiceId: null
     };
   }
 
-  const invoiceSubtotal = Number(booking.declared_value);
+  const { data, error } = await supabase.rpc(
+    'jaad_generate_shipment_invoice',
+    {
+      p_booking_id: bookingId,
+      p_company_id: companyId
+    }
+  );
 
-  if (!Number.isFinite(invoiceSubtotal) || invoiceSubtotal <= 0) {
+  if (error || !data) {
     return {
-      error: 'A valid positive shipment value is required.',
+      error: error?.message ?? 'Unable to generate invoice.',
       invoiceId: null
     };
-  }
-
-  const taxRate = invoiceMoney.taxRate;
-  const taxAmount = Math.round(Number(booking.declared_value) * taxRate) / 100;
-  const totalAmount = Math.round((Number(booking.declared_value) + taxAmount) * 100) / 100;
-
-  const { data: latestInvoice } = await supabase
-    .from('invoices')
-    .select('invoice_no')
-    .eq('company_id', invoiceMoney.companyId)
-    .order('invoice_no', { ascending: false })
-    .limit(1);
-
-  let nextNum = 1;
-  const lastNo = latestInvoice?.[0]?.invoice_no;
-  if (lastNo) {
-    const match = String(lastNo).match(/(\d+)$/);
-    if (match) nextNum = parseInt(match[1], 10) + 1;
-  }
-  const invoiceNo = 'INV-' + String(nextNum).padStart(5, '0');
-
-  const { data: invoice, error: invoiceError } = await supabase
-    .from('invoices')
-    .insert({
-      invoice_no: invoiceNo,
-      customer_name: booking.customer_name,
-      amount: invoiceSubtotal,
-      status: 'Pending',
-      invoice_date: new Date().toISOString().slice(0, 10),
-      linked_booking_id: bookingId,
-      currency: invoiceMoney.currency,
-      company_id: invoiceMoney.companyId,
-      tax_rate: taxRate,
-      tax_amount: taxAmount,
-      total_amount: totalAmount,
-    })
-    .select('id')
-    .single();
-
-  if (invoiceError || !invoice) {
-    return { error: invoiceError?.message ?? 'Could not create invoice', invoiceId: null };
-  }
-
-  const { error: itemError } = await supabase.from('invoice_items').insert({
-    invoice_id: invoice.id,
-    description: `${booking.type} logistics service, ${booking.origin} to ${booking.destination}`,
-    amount: invoiceSubtotal,
-  });
-
-  if (itemError) {
-    return { error: itemError.message, invoiceId: invoice.id };
   }
 
   revalidateShipmentViews();
   revalidatePath('/finance');
-  return { error: null, invoiceId: invoice.id as string };
+
+  return {
+    error: null,
+    invoiceId: data as string
+  };
 }
 
 export async function createManifest(formData: FormData) {

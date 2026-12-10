@@ -1,4 +1,6 @@
 'use client';
+import CustomerDocumentBranding from '@/app/customer/dashboard/customer-document-branding';
+
 
 import { useState } from 'react';
 import LetterHeadingEditor from './letter-heading-editor';
@@ -49,14 +51,14 @@ export default function OfferLetterModal({
             <div className="finance-print-area">
               <div className="flex items-center justify-between bg-black px-6 py-5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/logo.png" alt="JAAD Logistics" className="h-10 w-10 rounded" />
+                <CustomerDocumentBranding />
                 <div className="text-xl font-bold tracking-wide text-white">OFFER LETTER</div>
               </div>
 
               <div className="px-6 pb-6 pt-3 text-sm leading-relaxed text-neutral-700">
                 <div className="mb-1 text-neutral-500">
-                  <div>Lagos State, Nigeria</div>
-                  <div>admin@jaadlogistics.com.ng</div>
+                  <CustomerDocumentBranding details />
+
                 </div>
 
                 <div className="mb-6 text-neutral-500">{today}</div>
@@ -71,13 +73,13 @@ export default function OfferLetterModal({
 
                 <p className="mb-4">
                   We are pleased to offer you the position of <strong>{roleTitle}</strong> in the{' '}
-                  <strong>{department}</strong> department at JAAD Logistics Ltd. This letter confirms the terms of
+                  <strong>{department}</strong> department within our company. This letter confirms the terms of
                   your engagement with us.
                 </p>
 
                 <p className="mb-4">
                   Your role will involve responsibilities consistent with the position of {roleTitle}, reporting to
-                  the relevant departmental head. Your employment is subject to JAAD Logistics&apos; internal
+                  the relevant departmental head. Your employment is subject to the company&apos;s internal
                   policies, code of conduct, and applicable Nigerian labour law.
                 </p>
 
@@ -90,8 +92,8 @@ export default function OfferLetterModal({
 
                 <div className="mt-8 w-40">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/signature.jpg" alt="Signature" className="mb-1 h-10 w-24 object-contain" />
-                  <div className="border-t border-neutral-300 pt-1 text-xs text-neutral-500">HR &amp; Careers, JAAD Logistics</div>
+                  <div className="h-10 w-24" aria-label="Signature space" />
+                  <div className="border-t border-neutral-300 pt-1 text-xs text-neutral-500">HR &amp; Careers</div>
                 </div>
               </div>
             </div>

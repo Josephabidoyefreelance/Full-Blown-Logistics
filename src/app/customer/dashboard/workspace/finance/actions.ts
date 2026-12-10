@@ -291,3 +291,172 @@ export async function createQuotation(formData: FormData) {
   revalidateFinance();
   return { error: null };
 }
+
+export async function loadEditableInvoice(invoiceNo: string) {
+  try {
+      const access = await requireCustomerModule('finance');
+  if (!access.ok) throw new Error('Finance permission required.');
+  const companyId = access.context.companyId;
+  const supabase = await createClient();
+
+    const { data: invoice, error } = await supabase
+      .from('invoices')
+      .select('id, invoice_no, company_id, status, posted, currency, tax_rate, amount, tax_amount, total_amount')
+      .eq('company_id', companyId)
+      .eq('invoice_no', invoiceNo)
+      .single();
+
+    if (error || !invoice) {
+      return { error: 'Invoice unavailable.', invoice: null, items: [], version: null };
+    }
+
+    if (invoice.posted || String(invoice.status).toLowerCase() === 'paid') {
+      return { error: 'Paid or posted invoices cannot be edited.', invoice: null, items: [], version: null };
+    }
+
+    const versionArgs = {
+      p_invoice_id: invoice.id,
+      p_company_id: companyId
+    };
+
+    const { data: before, error: beforeError } =
+      await supabase.rpc('jaad_invoice_edit_version', versionArgs);
+
+    if (beforeError || !before) {
+      return { error: 'Unable to verify invoice version.', invoice: null, items: [], version: null };
+    }
+
+    const { data: freshInvoice, error: freshError } = await supabase
+      .from('invoices')
+      .select('id, invoice_no, company_id, status, posted, currency, tax_rate, amount, tax_amount, total_amount')
+      .eq('id', invoice.id)
+      .eq('company_id', companyId)
+      .single();
+
+    if (freshError || !freshInvoice || freshInvoice.posted ||
+        String(freshInvoice.status).toLowerCase() === 'paid') {
+      return { error: 'Invoice is no longer editable.', invoice: null, items: [], version: null };
+    }
+
+    const { data: items, error: itemError } = await supabase
+      .from('invoice_items')
+      .select('id, description, quantity, unit_price, amount, line_position')
+      .eq('invoice_id', invoice.id)
+      .eq('company_id', companyId)
+      .order('line_position', { ascending: true })
+      .order('id', { ascending: true });
+
+    const { data: after, error: afterError } =
+      await supabase.rpc('jaad_invoice_edit_version', versionArgs);
+
+    if (itemError || afterError || before !== after) {
+      return { error: 'Invoice changed. Please reopen it.', invoice: null, items: [], version: null };
+    }
+
+    if (!items?.length) {
+      return { error: 'Invoice items require reconciliation before editing.', invoice: null, items: [], version: null };
+    }
+
+    return {
+      error: null,
+      invoice: freshInvoice,
+      items,
+      version: String(after)
+    };
+
+  } catch {
+    return { error: 'Unable to access invoice.', invoice: null, items: [], version: null };
+  }
+}
+
+export async function saveEditableInvoice(
+  invoiceId: string,
+  expectedVersion: string,
+  items: Array<{
+    description: string;
+    quantity: number;
+    unit_price: number;
+  }>
+) {
+  try {
+      const access = await requireCustomerModule('finance');
+  if (!access.ok) throw new Error('Finance permission required.');
+  const companyId = access.context.companyId;
+  const supabase = await createClient();
+
+    if (
+      !invoiceId ||
+      !expectedVersion ||
+      !Array.isArray(items) ||
+      items.length < 1 ||
+      items.length > 1000
+    ) {
+      return { error: 'Invalid invoice details.', result: null };
+    }
+
+    const { data, error } = await supabase.rpc(
+      'jaad_edit_invoice',
+      {
+        p_invoice_id: invoiceId,
+        p_company_id: companyId,
+        p_items: items,
+        p_expected_version: expectedVersion
+      }
+    );
+
+    if (error || !data) {
+      return {
+        error: error?.message ?? 'Unable to save invoice.',
+        result: null
+      };
+    }
+
+    revalidateFinance();
+
+    return { error: null, result: data };
+
+  } catch {
+    return { error: 'Unable to update invoice.', result: null };
+  }
+}
+
+
+export async function loadInvoiceDocumentLines(invoiceNo: string) {
+  try {
+    const access = await requireCustomerModule('finance');
+    if (!access.ok) return { error: 'Finance access required.', items: [] };
+    const companyId = access.context.companyId;
+    const supabase = await createClient();
+
+    if (!companyId || !invoiceNo) {
+      return { error: 'Invoice access unavailable.', items: [] };
+    }
+
+    const { data: invoice, error: invoiceError } = await supabase
+      .from('invoices')
+      .select('id,currency')
+      .eq('invoice_no', invoiceNo)
+      .eq('company_id', companyId)
+      .maybeSingle();
+
+    if (invoiceError || !invoice) {
+      return { error: 'Invoice unavailable.', items: [] };
+    }
+
+    const { data: items, error } = await supabase
+      .from('invoice_items')
+      .select('description,quantity,unit_price,amount')
+      .eq('invoice_id', invoice.id)
+      .eq('company_id', companyId)
+      .order('line_position', { ascending: true, nullsFirst: false })
+      .order('id');
+
+    if (error) {
+      return { error: 'Invoice items unavailable.', items: [] };
+    }
+
+    return { error: null, items: items ?? [], currency: invoice.currency };
+  } catch {
+    return { error: 'Invoice document unavailable.', items: [] };
+  }
+}

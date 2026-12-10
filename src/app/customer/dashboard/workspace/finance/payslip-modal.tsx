@@ -1,4 +1,5 @@
 'use client';
+import CustomerDocumentBranding from '@/app/customer/dashboard/customer-document-branding';
 import { formatRecordedMoney } from '@/lib/recorded-money';
 import { useCustomerWorkspaceMoney } from '@/components/customer-workspace-preferences';
 
@@ -56,10 +57,10 @@ export default function PayslipModal({
 
             <div id="payslip-print-area" className="finance-print-area p-6">
               <div className="mb-6 flex items-start justify-between">
-                <img src="/logo.png" alt="JAAD Logistics" className="h-9 w-9 rounded" />
+                <CustomerDocumentBranding />
                 <div className="text-right text-xs text-neutral-500">
-                  <div>JAAD Logistics Ltd</div>
-                  <div>info@jaadlogistics.com</div>
+                  <CustomerDocumentBranding details />
+
                 </div>
               </div>
 
@@ -95,7 +96,7 @@ export default function PayslipModal({
               <div className="mt-10 flex items-end justify-between text-xs">
                 <div className="w-32">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/signature.jpg" alt="Signature" className="mb-1 h-10 w-24 object-contain" />
+                  <div className="mb-1 h-10 w-24" />
                   <div className="border-t border-neutral-300 pt-1 text-neutral-500">Approved by, Finance Officer</div>
                 </div>
                 <div className="w-32">

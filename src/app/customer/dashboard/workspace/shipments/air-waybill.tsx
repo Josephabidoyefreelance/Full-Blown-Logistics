@@ -1,4 +1,5 @@
 'use client';
+import CustomerDocumentBranding from '@/app/customer/dashboard/customer-document-branding';
 import { formatRecordedMoney } from '@/lib/recorded-money';
 import { useCustomerWorkspaceMoney } from '@/components/customer-workspace-preferences';
 import Image from 'next/image';
@@ -57,7 +58,7 @@ export default function AirWaybill({ booking, cargoItems }: { booking: Booking; 
       </div>
 
       <div className="mb-4 flex justify-center">
-        <Image src="/logo.png" alt="JAAD Logistics" width={64} height={64} className="rounded" />
+        <CustomerDocumentBranding />
       </div>
 
       <div className="mb-4 grid grid-cols-2 border border-neutral-300 text-sm">
@@ -163,7 +164,7 @@ export default function AirWaybill({ booking, cargoItems }: { booking: Booking; 
       </div>
 
       <div className="text-center text-xs text-neutral-500">
-        Question? Email us at info@jaadlogistics.com or call us at +234-707-568-8573
+
       </div>
       <div className="mt-2 border-t border-red-600 pt-2 text-center text-xs text-neutral-500">
         Your perfect partner to bring creativity to reality

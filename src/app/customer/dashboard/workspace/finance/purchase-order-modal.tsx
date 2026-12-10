@@ -1,4 +1,5 @@
 'use client';
+import CustomerDocumentBranding from '@/app/customer/dashboard/customer-document-branding';
 import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useState } from 'react';
@@ -67,8 +68,8 @@ export default function PurchaseOrderModal({
 
             <div className="finance-print-area p-6">
               <div className="mb-6">
-                <img src="/logo.png" alt="JAAD Logistics" className="h-9 w-9 rounded" />
-                <div className="mt-1 text-xs text-neutral-500">info@jaadlogistics.com</div>
+                <CustomerDocumentBranding />
+
               </div>
 
               <h3 className="mb-4 text-lg font-bold text-neutral-900">Purchase order</h3>
@@ -121,7 +122,7 @@ export default function PurchaseOrderModal({
               <div className="mt-10 flex items-end justify-between text-xs">
                 <div className="w-32">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/signature.jpg" alt="Signature" className="mb-1 h-10 w-24 object-contain" />
+                  <div className="mb-1 h-10 w-24" />
                   <div className="border-t border-neutral-300 pt-1 text-neutral-500">Approved by, Procurement</div>
                 </div>
                 <div className="w-32">

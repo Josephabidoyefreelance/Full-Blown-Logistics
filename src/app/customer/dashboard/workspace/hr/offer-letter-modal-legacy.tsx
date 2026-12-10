@@ -1,4 +1,6 @@
 'use client';
+import CustomerDocumentBranding from '@/app/customer/dashboard/customer-document-branding';
+
 
 import { useState } from 'react';
 import LetterHeadingEditor from './letter-heading-editor';
@@ -57,14 +59,14 @@ export default function OfferLetterModal({
               <article className="jaad-a4-sheet jaad-letter-print">
                 <header className="jaad-a4-header">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/logo.png" alt="JAAD Logistics" style={{ width: '52px', height: '52px', objectFit: 'contain' }} />
+                  <CustomerDocumentBranding />
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ fontSize: '18pt', fontWeight: 800, letterSpacing: '.04em' }}>OFFER LETTER</div>
-                    <div style={{ fontSize: '9pt', color: '#666' }}>JAAD Logistics Ltd.</div>
+
                   </div>
                 </header>
-                <div style={{ color: '#666', marginBottom: '4px' }}>Lagos State, Nigeria</div>
-                <div style={{ color: '#666', marginBottom: '22px' }}>admin@jaadlogistics.com.ng</div>
+                <CustomerDocumentBranding details />
+
                 <div style={{ color: '#666', marginBottom: '26px' }}>{today}</div>
                 <p style={{ marginBottom: '16px' }}>Dear {name},</p>
                 <div style={{ marginBottom: '16px' }}>
@@ -75,18 +77,18 @@ export default function OfferLetterModal({
                   />
                 </div>
                 <p style={{ marginBottom: '16px' }}>
-                  We are pleased to offer you the position of <strong>{roleTitle}</strong> in the <strong>{department}</strong> department at JAAD Logistics Ltd. This letter confirms the terms of your engagement with us.
+                  We are pleased to offer you the position of <strong>{roleTitle}</strong> in the <strong>{department}</strong> department within our company. This letter confirms the terms of your engagement with us.
                 </p>
                 <p style={{ marginBottom: '16px' }}>
-                  Your role will involve responsibilities consistent with the position of {roleTitle}, reporting to the relevant departmental head. Your employment is subject to JAAD Logistics&apos; internal policies, code of conduct, and applicable Nigerian labour law.
+                  Your role will involve responsibilities consistent with the position of {roleTitle}, reporting to the relevant departmental head. Your employment is subject to the company&apos;s internal policies, code of conduct, and applicable Nigerian labour law.
                 </p>
                 <p style={{ marginBottom: '34px' }}>
                   We look forward to your contribution to the team and to a long and mutually beneficial working relationship.
                 </p>
                 <p style={{ marginBottom: '28px' }}>Yours sincerely,</p>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/signature.jpg" alt="Signature" style={{ display: 'block', width: '100px', height: '42px', objectFit: 'contain', objectPosition: 'left bottom' }} />
-                <div style={{ borderTop: '1px solid #999', width: '190px', paddingTop: '6px', fontSize: '9pt', color: '#666' }}>HR &amp; Careers<br />JAAD Logistics Ltd.</div>
+                <div className="h-10 w-24" aria-label="Signature space" />
+                <div style={{ borderTop: '1px solid #999', width: '190px', paddingTop: '6px', fontSize: '9pt', color: '#666' }}>HR &amp; Careers</div>
               </article>
             </div>
             <div className="jaad-letter-controls flex justify-end gap-2 border-t border-neutral-200 bg-white px-5 py-3">

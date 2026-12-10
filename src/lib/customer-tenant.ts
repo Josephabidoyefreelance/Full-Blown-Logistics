@@ -19,6 +19,7 @@ export type CustomerTenantContext = {
   companyId: string;
   companyName: string;
   planCode: JaadPlanCode;
+  isTrial: boolean;
   subscriptionEndsAt: string;
   isCustomerOwner: boolean;
   isBillingOwner: boolean;
@@ -87,10 +88,11 @@ export async function getCustomerTenantContext(): Promise<CustomerTenantContext 
     companyId: String(company.id),
     companyName: String(company.name ?? 'Your company'),
     planCode,
+    isTrial: String(subscription!.status).toLowerCase() === 'trialing',
     subscriptionEndsAt: String(subscription!.current_period_end),
     isCustomerOwner,
     isBillingOwner: company.owner_user_id === user.id,
-    fullCrmAccess: hasFullCrmAccess(planCode),
+    fullCrmAccess: String(subscription!.status).toLowerCase() === 'trialing' || hasFullCrmAccess(planCode),
     permittedModules,
   };
 }
@@ -105,7 +107,7 @@ export async function requireCustomerModule(module: CustomerModule) {
     return { ok: false as const, reason: 'setup' as const };
   const context = await getCustomerTenantContext();
   if (!context) return { ok: false as const, reason: 'subscription' as const };
-  if (!planAllowsModule(context.planCode, module))
+  if (!planAllowsModule(context.isTrial ? 'premium' : context.planCode, module))
     return { ok: false as const, reason: 'plan' as const, context };
   if (!context.isCustomerOwner && ![
     module, ...(ERP_MODULE_ALIASES[module] ?? [])
@@ -121,6 +123,6 @@ export async function redirectIfNotCustomerModule(module: CustomerModule) {
     redirect('/customer/dashboard/select-workspace');
   if (result.reason === 'setup') redirect('/customer/dashboard?setup=tenant-security');
   if (result.reason === 'role') redirect('/customer/dashboard?access=denied');
-  if (result.reason === 'subscription') redirect('/packages?subscription=required');
-  redirect('/packages?upgrade=required');
+  if (result.reason === 'subscription') redirect('/customer/dashboard?subscription=required');
+  redirect('/customer/dashboard?upgrade=required');
 }

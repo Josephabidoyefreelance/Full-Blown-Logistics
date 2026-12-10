@@ -1,4 +1,5 @@
 'use client';
+import CustomerDocumentBranding from '@/app/customer/dashboard/customer-document-branding';
 import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useState } from 'react';
@@ -55,18 +56,18 @@ export default function ExpenseReceiptModal({
             <div className="finance-print-area">
               <div className="flex items-center justify-between bg-black px-6 py-5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/logo.png" alt="JAAD Logistics" className="h-10 w-10 rounded" />
+                <CustomerDocumentBranding />
                 <div className="text-xl font-bold tracking-wide text-white">EXPENSE RECEIPT</div>
               </div>
 
               <div className="p-6">
                 <div className="mb-6 flex items-start justify-between text-sm">
                   <div>
-                    <div className="font-bold text-neutral-900">JAAD LOGISTICS</div>
-                    <div className="text-neutral-500">Lagos State, Nigeria</div>
-                    <div className="text-neutral-500">+234-707-568-8573</div>
-                    <div className="text-neutral-500">admin@jaadlogistics.com.ng</div>
-                    <div className="text-neutral-500">www.jaadlogistics.com.ng</div>
+                    <CustomerDocumentBranding details />
+
+
+
+
                   </div>
                   <div className="text-right">
                     <div><span className="text-neutral-500">Date: </span><span className="font-semibold text-neutral-900">{date}</span></div>

@@ -1,7 +1,12 @@
 'use client';
+import CustomerDocumentBranding from '@/app/customer/dashboard/customer-document-branding';
 import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useState } from 'react';
+import SharedInvoiceLines from '@/components/shared-invoice-lines';
+import { loadInvoiceDocumentLines } from './actions';
+import SharedInvoiceEditor from '@/components/shared-invoice-editor';
+import { loadEditableInvoice, saveEditableInvoice } from './actions';
 
 
 
@@ -73,18 +78,18 @@ export default function InvoiceModal({
             <div className="finance-print-area">
               <div className="flex items-center justify-between bg-black px-6 py-5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/logo.png" alt="JAAD Logistics" className="h-10 w-10 rounded" />
+                <CustomerDocumentBranding />
                 <div className="text-xl font-bold tracking-wide text-white">INVOICE</div>
               </div>
 
               <div className="p-6">
                 <div className="mb-6 flex items-start justify-between text-sm">
                   <div>
-                    <div className="font-bold text-neutral-900">JAAD LOGISTICS</div>
-                    <div className="text-neutral-500">Lagos State, Nigeria</div>
-                    <div className="text-neutral-500">+234-707-568-8573</div>
-                    <div className="text-neutral-500">admin@jaadlogistics.com.ng</div>
-                    <div className="text-neutral-500">www.jaadlogistics.com.ng</div>
+                    <CustomerDocumentBranding details />
+
+
+
+
                   </div>
                   <div className="text-right">
                     <div><span className="text-neutral-500">Invoice No.: </span><span className="font-semibold text-neutral-900">{invoiceNo}</span></div>
@@ -100,16 +105,10 @@ export default function InvoiceModal({
                   <div className="px-4 py-3 text-sm text-neutral-700">{customerName}</div>
                 </div>
 
-                <div className="mb-6 overflow-hidden rounded-lg border border-neutral-200">
-                  <div className="grid grid-cols-[1fr_180px] bg-neutral-900 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white">
-                    <div>Description</div>
-                    <div className="text-right">Amount</div>
-                  </div>
-                  <div className="grid grid-cols-[1fr_180px] border-t border-neutral-100 px-4 py-3 text-sm">
-                    <div className="text-neutral-700">Freight and logistics services rendered</div>
-                    <div className="text-right font-semibold text-neutral-900">{nairaFmt(subtotal)}</div>
-                  </div>
-                </div>
+                <SharedInvoiceLines
+                  invoiceNo={invoiceNo}
+                  loadLines={loadInvoiceDocumentLines}
+                />
 
                 <div className="mb-4 flex justify-center py-2">
                   <div
@@ -140,6 +139,13 @@ export default function InvoiceModal({
             </div>
 
             <div className="flex justify-end gap-2 border-t border-neutral-200 px-5 py-4 dark:border-neutral-800">
+              <SharedInvoiceEditor
+                invoiceNo={invoiceNo}
+                status={status}
+                loadInvoice={loadEditableInvoice}
+                saveInvoice={saveEditableInvoice}
+                onSaved={() => setOpen(false)}
+              />
               <button
                 onClick={() => setOpen(false)}
                 className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"

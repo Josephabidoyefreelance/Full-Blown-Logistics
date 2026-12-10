@@ -1,4 +1,5 @@
 'use client';
+import CustomerDocumentBranding from './customer-document-branding';
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -101,7 +102,7 @@ export default function InvoiceDetailTrigger({
 
             <div className="mb-8 flex items-start justify-between border-b border-neutral-200 pb-6">
               <div className="flex min-w-0 items-center gap-3">
-                {companyLogoUrl ? <img src={companyLogoUrl} alt={`${customerName || 'Company'} logo`} className="h-11 w-11 shrink-0 object-contain" /> : null}
+                <CustomerDocumentBranding />
                 <div className="min-w-0">
                   <div className="text-lg font-bold leading-tight text-neutral-900">{customerName || 'Company'}</div>
                   {companyAddress ? <div className="mt-1 max-w-xs text-[12px] text-neutral-500">{companyAddress}</div> : null}

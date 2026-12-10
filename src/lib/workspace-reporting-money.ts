@@ -28,21 +28,21 @@ export async function createReportingMoney(currency: string) {
   function format(amount: Amount, source: string | null | undefined): string {
     const converted = convert(amount, source);
     if (converted === null) return `${formatRecordedMoney(amount, source)} (not converted)`;
-    return `${formatRecordedMoney(converted, currency)} (${currency})${source !== currency ? ` · FX ${date}` : ''}`;
+    return formatRecordedMoney(converted, currency);
   }
   function summarize<T extends Row>(rows: T[], getAmount: (row: T) => Amount): string {
     if (!rows.length) return 'No recorded amounts';
-    let total = 0, excluded = 0, converted = false;
+    let total = 0, excluded = 0;
     for (const row of rows) {
       const value = convert(getAmount(row), row.currency);
       if (value === null) excluded++;
-      else { total += value; converted ||= row.currency !== currency; }
+      else { total += value; }
     }
     if (excluded) return `Incomplete ${currency} total (${excluded} record(s) unavailable)`;
-    return `${formatRecordedMoney(total, currency)} (${currency})${converted ? ` · FX ${date}` : ''}`;
+    return formatRecordedMoney(total, currency);
   }
   function net(invoices: (Row & {amount?: Amount})[], expenses: (Row & {amount?: Amount})[], payroll: (Row & {gross_pay?: Amount; deductions?: Amount})[]) {
     return summarize([...invoices, ...expenses.map(e => ({currency:e.currency, amount:e.amount == null ? null : -Number(e.amount)})), ...payroll.map(p => ({currency:p.currency, amount:p.gross_pay == null || p.deductions == null ? null : Number(p.deductions)-Number(p.gross_pay)}))], r => r.amount);
   }
-  return { format, summarize, net };
+  return { format, summarize, net, fxDate: date || null };
 }

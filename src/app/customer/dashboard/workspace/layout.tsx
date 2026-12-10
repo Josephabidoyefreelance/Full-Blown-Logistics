@@ -16,7 +16,7 @@ export default async function CustomerWorkspaceLayout({ children }: { children: 
   const tenant = await getCustomerTenantContext();
   if (!tenant) {
     if (!(await requireSelectedCustomerId())) redirect("/customer/dashboard/select-workspace");
-    redirect("/packages?subscription=required");
+    redirect("/customer/dashboard?subscription=required");
   }
 
   // Fail closed until tenant-scoped RLS and module queries are verified.

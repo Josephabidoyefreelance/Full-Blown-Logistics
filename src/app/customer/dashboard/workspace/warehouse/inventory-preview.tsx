@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import logo from './JAAD_LOGISTICS_LOGO.jpeg';
+
 import EditItemForm from './edit-item-form';
 
 type Item = {
@@ -24,6 +24,51 @@ type Item = {
   notes?: string | null;
 };
 
+
+async function loadPrintBranding() {
+    const response = await fetch('/api/customer/workspace-logo', {
+        cache: 'no-store',
+        credentials: 'same-origin'
+    });
+
+    if (!response.ok) {
+        throw new Error('Company branding unavailable.');
+    }
+
+    const data = await response.json();
+
+    if (
+        typeof data.company_id !== 'string' ||
+        typeof data.company_name !== 'string' ||
+        !data.company_name.trim()
+    ) {
+        throw new Error('Invalid company branding.');
+    }
+
+    let url = '';
+
+    if (typeof data.url === 'string' && data.url) {
+        const parsed = new URL(data.url);
+        const origin = new URL(
+            process.env.NEXT_PUBLIC_SUPABASE_URL || ''
+        ).origin;
+
+        const prefix =
+            '/storage/v1/object/sign/logos/' +
+            data.company_id + '/';
+
+        if (
+            parsed.protocol === 'https:' &&
+            parsed.origin === origin &&
+            parsed.pathname.startsWith(prefix)
+        ) {
+            url = parsed.href;
+        }
+    }
+
+    return { name: data.company_name, url };
+}
+
 function esc(value: string) {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
@@ -35,14 +80,22 @@ function value(value: unknown) {
 export default function InventoryPreview({ item, children }: { item: Item; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const low = Number(item.qty ?? 0) < 35;
-  const logoSrc = typeof logo === 'string' ? logo : logo.src;
 
-  function openPrintWindow(title: string, body: string, orientation: 'portrait' | 'landscape') {
+
+  async function openPrintWindow(title: string, body: string, orientation: 'portrait' | 'landscape') {
     const win = window.open('', '_blank', 'width=1100,height=820');
     if (!win) return;
+                let branding;
+                try {
+                    branding = await loadPrintBranding();
+                } catch {
+                    win.close();
+                    window.alert('Unable to load company branding. Please try again.');
+                    return;
+                }
     win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-      @page{size:A4 ${orientation};margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#171717;margin:0}header{display:flex;align-items:center;gap:18px;border-bottom:2px solid #e50914;padding-bottom:12px;margin-bottom:18px}header img{width:145px;height:auto;object-fit:contain}h1{font-size:21px;margin:0 0 4px}.muted{font-size:11px;color:#666}.meta{margin-left:auto;text-align:right;font-size:10px;color:#666}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px}th,td{border:1px solid #d3d3d3;padding:8px;text-align:left;vertical-align:top;word-break:break-word}th{width:30%;background:#f4f4f4;color:#555;text-transform:uppercase;font-size:9px;letter-spacing:.05em}.status-low{color:#d60000;font-weight:700}.status-ok{color:#008a3e;font-weight:700}.description{white-space:pre-wrap;line-height:1.45}.footer{margin-top:18px;border-top:1px solid #ddd;padding-top:9px;color:#777;font-size:9px}.print{margin-top:18px;border:0;background:#e50914;color:#fff;padding:10px 16px;border-radius:5px;font-weight:700;cursor:pointer}@media print{.print{display:none}}
-    </style></head><body><header><img src="${esc(logoSrc)}" alt="JAAD Logistics"><div><h1>${esc(title)}</h1><div class="muted">Official JAAD ERP warehouse inventory document</div></div><div class="meta">JAAD LOGISTICS<br>${new Date().toLocaleString('en-NG')}</div></header>${body}<div class="footer">Generated from JAAD ERP Warehouse. This document reflects the inventory record at the time of printing.</div><button class="print" onclick="window.print()">Print / Save as PDF</button></body></html>`);
+      @page{size:A4 ${orientation};margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#171717;margin:0}header{display:flex;align-items:center;gap:18px;border-bottom:2px solid #e50914;padding-bottom:12px;margin-bottom:18px}header img{width:160px;height:80px;object-fit:contain}h1{font-size:21px;margin:0 0 4px}.muted{font-size:11px;color:#666}.meta{margin-left:auto;text-align:right;font-size:10px;color:#666}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px}th,td{border:1px solid #d3d3d3;padding:8px;text-align:left;vertical-align:top;word-break:break-word}th{width:30%;background:#f4f4f4;color:#555;text-transform:uppercase;font-size:9px;letter-spacing:.05em}.status-low{color:#d60000;font-weight:700}.status-ok{color:#008a3e;font-weight:700}.description{white-space:pre-wrap;line-height:1.45}.footer{margin-top:18px;border-top:1px solid #ddd;padding-top:9px;color:#777;font-size:9px}.print{margin-top:18px;border:0;background:#e50914;color:#fff;padding:10px 16px;border-radius:5px;font-weight:700;cursor:pointer}@media print{.print{display:none}}
+    </style></head><body><header>${branding.url ? `<img src="${esc(branding.url)}" alt="${esc(branding.name)}">` : `<strong>${esc(branding.name)}</strong>`}<div><h1>${esc(title)}</h1><div class="muted">Official warehouse inventory document</div></div><div class="meta">${esc(branding.name)}<br>${new Date().toLocaleString('en-NG')}</div></header>${body}<div class="footer">Generated from the company warehouse workspace. This document reflects the inventory record at the time of printing.</div><button class="print" onclick="window.print()">Print / Save as PDF</button></body></html>`);
     win.document.close();
     win.focus();
   }

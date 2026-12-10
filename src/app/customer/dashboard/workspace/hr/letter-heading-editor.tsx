@@ -1,4 +1,6 @@
 'use client';
+import { safeLetterHtml } from '@/lib/safe-letter-html';
+
 
 import { useRef, useState } from 'react';
 
@@ -46,7 +48,7 @@ export default function LetterHeadingEditor({
     return (
       <div className="mb-4 print:mb-4">
         {html ? (
-          <div className="text-base font-semibold text-neutral-900" dangerouslySetInnerHTML={{ __html: html }} />
+          <div className="text-base font-semibold text-neutral-900" dangerouslySetInnerHTML={{ __html: safeLetterHtml(html)}} />
         ) : (
           <div className="text-sm italic text-neutral-400">{placeholder}</div>
         )}
@@ -106,7 +108,7 @@ export default function LetterHeadingEditor({
         ref={ref}
         contentEditable
         suppressContentEditableWarning
-        dangerouslySetInnerHTML={{ __html: html }}
+        dangerouslySetInnerHTML={{ __html: safeLetterHtml(html)}}
         className="min-h-[2.5rem] rounded border border-dashed border-neutral-300 p-2 text-base font-semibold text-neutral-900 outline-none dark:border-neutral-700"
         data-placeholder={placeholder}
       />

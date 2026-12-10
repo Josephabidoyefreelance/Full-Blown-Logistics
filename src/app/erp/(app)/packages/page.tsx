@@ -88,7 +88,7 @@ export default async function PackagesPage({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 items-stretch auto-rows-fr">
         {(Object.values(JAAD_PLANS) as Array<(typeof JAAD_PLANS)[JaadPlanCode]>).map((plan) => (
           <article key={plan.code} className={`relative flex min-w-0 flex-col rounded-xl border bg-white p-5 shadow-sm dark:bg-neutral-900 ${plan.accent}`}>
             {plan.badge && (
