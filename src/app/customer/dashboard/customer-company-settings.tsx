@@ -1,4 +1,5 @@
 'use client';
+import PrivateLogoImage from './private-logo-image';
 import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
@@ -36,7 +37,7 @@ export default function CustomerCompanySettings() {
    <div className="w-full max-w-lg rounded-xl border border-neutral-700 bg-neutral-900 p-6 text-white shadow-2xl">
     <div className="flex items-center justify-between"><h2 className="text-lg font-bold">Company profile & logo</h2><button type="button" onClick={()=>setOpen(false)} aria-label="Close">✕</button></div>
     <p className="mt-2 text-sm text-neutral-400">{name||'Company workspace'}</p>
-    {logo&&<img src={logo} alt="Company logo" className="mt-4 h-20 w-20 rounded-lg bg-white object-contain p-1"/>}
+    {logo&&<PrivateLogoImage src={logo} alt="Company logo" className="mt-4 h-20 w-20 rounded-lg bg-white object-contain p-1"/>}
     {!ownerId&&<p className="mt-3 text-sm text-amber-300">Only the company owner can upload the company logo.</p>}
     <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" disabled={!ownerId||busy} onChange={e=>void upload(e.target.files?.[0])} className="mt-5 block w-full text-sm" />
     <p className="mt-2 text-xs text-neutral-400">PNG, JPEG or WebP. Maximum 2 MB.</p>

@@ -124,7 +124,7 @@ export default function CustomerSidebarLogo({ companyId, companyName, logoUrl, a
     return <img
       src={safeSrc}
       alt={`${companyName} company logo`}
-      className="h-10 w-10 shrink-0 rounded-md border border-neutral-200 bg-white object-contain p-0.5"
+      className="h-12 w-12 shrink-0 rounded-md border border-neutral-200 bg-white object-contain p-0.5"
       onError={() => setImageFailed(true)}
     />;
   }
@@ -132,6 +132,6 @@ export default function CustomerSidebarLogo({ companyId, companyName, logoUrl, a
   return <span
     role="img"
     aria-label={`${companyName} logo not uploaded`}
-    className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-red-100 bg-red-50 text-[10px] font-bold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
+    className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-red-100 bg-red-50 text-[10px] font-bold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
   >{initials}</span>;
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { useWorkspaceBranding } from './workspace-branding-provider';
 
 type Branding = {
   company_id: string;
@@ -16,11 +17,14 @@ export default function CustomerDocumentBranding({
   details?: boolean;
 }) {
   const pathname = usePathname();
+  const shared = useWorkspaceBranding();
+  const managed = pathname.startsWith('/customer/dashboard/workspace');
 
-  const [branding, setBranding] = useState<Branding | null>(null);
+  const [localBranding, setBranding] = useState<Branding | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    if (managed) return;
     let active = true;
     let sequence = 0;
     let controller: AbortController | null = null;
@@ -112,7 +116,9 @@ export default function CustomerDocumentBranding({
         window.removeEventListener(event, refresh)
       );
     };
-  }, [pathname]);
+  }, [pathname, managed]);
+
+  const branding = managed ? shared.branding : localBranding;
 
   const initials = branding?.company_name
     .trim()
@@ -120,6 +126,8 @@ export default function CustomerDocumentBranding({
     .slice(0, 2)
     .map(word => word.charAt(0).toUpperCase())
     .join('') || '';
+
+  useEffect(() => { setFailed(false); }, [branding?.url]);
 
   if (details) {
     return (
@@ -144,7 +152,7 @@ export default function CustomerDocumentBranding({
           src={branding.url}
           alt={`${branding.company_name} logo`}
           className="h-full w-full object-contain"
-          onError={() => setFailed(true)}
+          key={branding.url} onError={() => setFailed(true)}
         />
       ) : (
         <span className="text-2xl font-bold">

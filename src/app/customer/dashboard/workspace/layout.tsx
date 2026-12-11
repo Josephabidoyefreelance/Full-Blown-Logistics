@@ -1,3 +1,4 @@
+import { WorkspaceBrandingProvider } from '../workspace-branding-provider';
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -39,5 +40,5 @@ export default async function CustomerWorkspaceLayout({ children }: { children: 
     );
   }
 
-  return <>{children}</>;
+  return <WorkspaceBrandingProvider companyId={tenant.companyId}>{children}</WorkspaceBrandingProvider>;
 }

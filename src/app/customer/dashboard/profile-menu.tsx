@@ -1,4 +1,5 @@
 'use client';
+import PrivateLogoImage from './private-logo-image';
 
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -188,7 +189,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl }: Pr
     <>
       <button type="button" aria-label="Profile and workspace settings" title="Profile and workspace settings"
         onClick={() => setOpen(true)} className="flex h-9 w-9 items-center justify-center rounded-full bg-red-600 text-sm font-bold text-white shadow-sm hover:bg-red-500 focus:outline-none focus:ring-2 focus:ring-red-400">
-        {settings.logo_url ? <img src={settings.logo_url} alt="Workspace logo" className="h-9 w-9 rounded-full object-cover" /> : avatarUrl ? <img src={avatarUrl} alt="Profile photo" className="h-9 w-9 rounded-full object-cover" /> : (initials || '?')}
+        {settings.logo_url ? <PrivateLogoImage src={settings.logo_url} alt="Workspace logo" className="h-9 w-9 rounded-full object-cover" /> : avatarUrl ? <img src={avatarUrl} alt="Profile photo" className="h-9 w-9 rounded-full object-cover" /> : (initials || '?')}
       </button>
       {open && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-3 sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
         <section role="dialog" aria-modal="true" aria-labelledby="workspace-settings-title" className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-neutral-700 bg-white p-5 text-neutral-900 shadow-2xl dark:bg-neutral-900 dark:text-neutral-100 sm:p-7">
@@ -197,7 +198,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl }: Pr
             <button type="button" onClick={() => setOpen(false)} aria-label="Close settings" className="rounded-lg px-3 py-2 text-xl hover:bg-neutral-100 dark:hover:bg-neutral-800">×</button>
           </div>
           <div className="mb-5 flex items-center gap-3 rounded-xl border border-neutral-200 p-3 dark:border-neutral-700">
-            <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-red-50 text-sm font-bold text-red-700 dark:bg-red-950 dark:text-red-200">{settings.logo_url ? <img src={settings.logo_url} alt="Company logo" className="h-full w-full object-contain" /> : initials || '?'}</div>
+            <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-red-50 text-sm font-bold text-red-700 dark:bg-red-950 dark:text-red-200">{settings.logo_url ? <PrivateLogoImage src={settings.logo_url} alt="Company logo" className="h-full w-full object-contain" /> : initials || '?'}</div>
             <div className="min-w-0 flex-1"><div className="font-semibold">{settings.company_name || 'Your company / workspace'}</div><div className="truncate text-xs text-neutral-500">{email} · {role}</div></div>
             <label className="cursor-pointer rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800">Upload logo<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={uploadLogo} disabled={busy || !isOwner} /></label>
           </div>

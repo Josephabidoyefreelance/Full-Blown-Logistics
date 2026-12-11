@@ -1,4 +1,5 @@
 'use client';
+import PrivateLogoImage from './private-logo-image';
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -689,7 +690,7 @@ export default function CustomerDashboard() {
       <aside className="sticky top-0 hidden h-screen w-[220px] shrink-0 flex-col overflow-y-auto border-r border-[#1f1f22] bg-[#0b0b0d] md:flex">
         <div className="flex items-center gap-2 border-b border-[#1f1f22] px-5 py-5">
           {customer?.logo_url ? (
-            <img src={customer.logo_url} alt="Company logo" width={32} height={32} className="h-8 w-8 rounded object-cover" />
+            <PrivateLogoImage src={customer.logo_url} alt="Company logo" width={48} height={48} className="h-12 w-12 rounded object-contain" />
           ) : (
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#1a1a1d] text-[10px] font-bold text-[#6c6c72]">
               {initials}
@@ -1130,7 +1131,7 @@ export default function CustomerDashboard() {
                 <div className="mb-5 flex items-center gap-4 border-t border-[var(--border)] pt-5">
                   <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[var(--input-border)] bg-[var(--input-bg)]">
                     {customer?.logo_url ? (
-                      <img src={customer.logo_url} alt="Company logo" className="h-full w-full object-contain" />
+                      <PrivateLogoImage src={customer.logo_url} alt="Company logo" className="h-full w-full object-contain" />
                     ) : (
                       <span className="text-[10px] text-[var(--subtext)]">No logo</span>
                     )}

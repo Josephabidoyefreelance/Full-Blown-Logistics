@@ -35,8 +35,8 @@ export default async function EmployeeOfTheYearPublicProfile({
       <section className="w-full max-w-xl overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-lg">
         <div className="bg-neutral-950 px-8 py-7 text-white">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="JAAD Logistics" className="mb-5 h-12 w-12 rounded bg-white object-contain p-1" />
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">JAAD Logistics · Recognition</p>
+
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">Company · Recognition</p>
           <h1 className="mt-2 text-2xl font-bold">Employee of the Year</h1>
           <p className="mt-1 text-sm text-neutral-300">Public employee profile and recognition vote</p>
         </div>
@@ -57,7 +57,7 @@ export default async function EmployeeOfTheYearPublicProfile({
             </div>
           </div>
           <VoteForm employeeId={employee.id} />
-          <p className="mt-3 text-center text-xs text-neutral-500">Please vote fairly and respectfully. Votes are recorded by JAAD Logistics.</p>
+          <p className="mt-3 text-center text-xs text-neutral-500">Please vote fairly and respectfully. Votes are recorded by Company.</p>
         </div>
       </section>
     </main>

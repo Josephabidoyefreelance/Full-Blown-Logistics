@@ -188,7 +188,7 @@ export default function InvoiceDetailTrigger({
             </div>
 
             <div className="border-t border-neutral-200 pt-4 text-center text-[11px] text-neutral-400">
-              Thank you for shipping with JAAD Logistics.
+              Thank you for your business.
             </div>
           </div>
         </div>

@@ -135,7 +135,7 @@ export default function TeamChatPanel({
 
   function downloadChat() {
     const lines = [
-      'JAAD LOGISTICS — TEAM CHAT EXPORT',
+      'COMPANY — TEAM CHAT EXPORT',
       `Conversation: ${activeThread?.name ?? 'General'}`,
       `Exported: ${fullStamp(new Date().toISOString())}`,
       '------------------------------------------------------------',
