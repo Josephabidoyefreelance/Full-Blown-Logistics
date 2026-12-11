@@ -1,7 +1,10 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { generateInvoiceForBooking, updateShipmentFreight } from './actions';
+import {
+  generateInvoiceForBooking,
+  updateShipmentFreight,
+} from './actions';
 
 export default function GenerateInvoiceButton({
   bookingId,
@@ -14,112 +17,192 @@ export default function GenerateInvoiceButton({
   currency?: string | null;
   freightCharge?: number | string | null;
 }) {
+  const [open, setOpen] = useState(false);
+  const [freight, setFreight] = useState(
+    freightCharge == null ? '' : String(freightCharge)
+  );
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
 
-  const [freight, setFreight] = useState(
-    freightCharge == null ? '' : String(freightCharge)
-  );
-  const [saved, setSaved] = useState(false);
-
-  function saveFreight() {
+  function createInvoice() {
     setError(null);
-    setSaved(false);
+
+    if (currency && (
+      !/^\d{1,12}(\.\d{1,2})?$/.test(freight.trim()) ||
+      Number(freight) <= 0
+    )) {
+      setError('Enter a valid freight charge.');
+      return;
+    }
+
     startTransition(async () => {
-      const result = await updateShipmentFreight(bookingId, freight);
-      if (result.error) setError(result.error);
-      else setSaved(true);
-    });
-  }
-
-  function handleClick() {
-    setError(null);
-    startTransition(async () => {
-      let res = await generateInvoiceForBooking(bookingId);
-
-      if ('fxRequired' in res && res.fxRequired) {
-        const rate = window.prompt(
-          `Enter the exchange rate: 1 ${res.sourceCurrency} equals how many ${res.targetCurrency}? Use your approved exchange rate.`
-        );
-
-        if (rate === null) return;
-
+      try {
         if (
-          !/^\d{1,10}(\.\d{1,12})?$/.test(rate.trim()) ||
-          Number(rate) <= 0 ||
-          Number(rate) > 1000000000
+          currency &&
+          Number(freight) !== Number(freightCharge)
         ) {
-          setError('Enter a valid positive exchange rate.');
+          const saved = await updateShipmentFreight(
+            bookingId,
+            freight.trim()
+          );
+
+          if (saved.error) {
+            setError(saved.error);
+            return;
+          }
+        }
+
+        let result = await generateInvoiceForBooking(bookingId);
+
+        if ('fxRequired' in result && result.fxRequired) {
+          const rate = window.prompt(
+            `Enter the approved exchange rate: 1 ${result.sourceCurrency} = ? ${result.targetCurrency}`
+          );
+
+          if (rate === null) return;
+
+          if (
+            !/^\d{1,10}(\.\d{1,12})?$/.test(rate.trim()) ||
+            Number(rate) <= 0 ||
+            Number(rate) > 1000000000
+          ) {
+            setError('Enter a valid exchange rate.');
+            return;
+          }
+
+          result = await generateInvoiceForBooking(
+            bookingId,
+            rate.trim(),
+            result.targetCurrency
+          );
+        }
+
+        if (result.error) {
+          setError(result.error);
           return;
         }
 
-        res = await generateInvoiceForBooking(
-          bookingId,
-          rate.trim(),
-          res.targetCurrency
+        if (!result.invoiceId) {
+          setError('Invoice could not be generated.');
+          return;
+        }
+
+        setInvoiceId(result.invoiceId);
+        setOpen(false);
+
+        window.location.assign(
+          `/erp/finance?view=invoices&open=${result.invoiceId}`
         );
+      } catch {
+        setError('Unable to prepare invoice. Please try again.');
       }
-      if (res.error) setError(res.error);
-      else setInvoiceId(res.invoiceId);
     });
   }
 
-  const sizeClass = compact ? 'py-1.5 text-xs' : 'py-2 text-sm';
+  const sizeClass = compact
+    ? 'py-1.5 text-xs'
+    : 'py-2 text-sm';
 
   if (invoiceId) {
     return (
       <a
         href={`/erp/finance?view=invoices&open=${invoiceId}`}
-        className={`block w-full rounded-lg bg-green-600 text-center font-semibold text-white hover:bg-green-700 ${sizeClass}`}
+        className={`block w-full rounded-lg bg-green-600 text-center font-semibold text-white ${sizeClass}`}
       >
-        {compact ? 'View invoice' : 'Invoice created \u2192 view it'}
+        View invoice
       </a>
     );
   }
 
   return (
-    <div>
-      {currency && (
-        <>
-      <label className="mb-1 block text-xs font-medium">
-        Freight charge ({currency ?? 'Unknown currency'})
-      </label>
-      <input
-        type="number"
-        min="0"
-        step="0.01"
-        value={freight}
-        disabled={isPending}
-        onChange={(event) => {
-          setFreight(event.target.value);
-          setSaved(false);
-        }}
-        className="mb-2 w-full rounded-lg border border-neutral-300 bg-white px-2 py-2 text-sm text-black dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
-      />
+    <>
       <button
         type="button"
-        onClick={saveFreight}
-        disabled={isPending || !freight || !currency}
-        className="mb-2 w-full rounded-lg border border-neutral-400 px-2 py-2 text-xs font-semibold disabled:opacity-50"
+        onClick={() => {
+          setError(null);
+          setOpen(true);
+        }}
+        className={`w-full rounded-lg bg-red-600 font-semibold text-white hover:bg-red-700 ${sizeClass}`}
       >
-        Save freight charge
+        Generate invoice
       </button>
-      {saved && (
-        <p className="mb-2 text-xs text-green-600">
-          Freight charge saved.
-        </p>
+
+      {open && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Prepare shipment invoice"
+            className="w-full max-w-lg rounded-xl bg-white p-6 text-left text-neutral-900 shadow-xl dark:bg-neutral-900 dark:text-white"
+          >
+            <h2 className="text-lg font-bold">
+              Prepare shipment invoice
+            </h2>
+
+            <p className="mt-2 text-sm text-neutral-500">
+              Prepare the shipment service charge before
+              creating the invoice.
+            </p>
+
+            {currency && (
+              <div className="mt-5">
+                <label className="mb-2 block text-sm font-medium">
+                  Freight charge ({currency})
+                </label>
+
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={freight}
+                  disabled={isPending}
+                  onChange={(event) => setFreight(event.target.value)}
+                  className="w-full rounded-lg border border-neutral-300 bg-transparent px-3 py-2"
+                />
+
+                <p className="mt-2 text-xs text-neutral-500">
+                  Enter the transportation service charge,
+                  not the declared cargo value.
+                </p>
+              </div>
+            )}
+
+            <p className="mt-4 text-xs text-neutral-500">
+              The invoice will use the workspace billing
+              currency and configured VAT rate.
+            </p>
+
+            {error && (
+              <p className="mt-3 text-sm text-red-600">
+                {error}
+              </p>
+            )}
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setOpen(false)}
+                className="rounded-lg border px-4 py-2 text-sm"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={createInvoice}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {isPending ? 'Creating...' : 'Create invoice'}
+              </button>
+            </div>
+          </section>
+        </div>
       )}
-        </>
-      )}
-      <button
-        onClick={handleClick}
-        disabled={isPending}
-        className={`w-full rounded-lg bg-red-600 font-semibold text-white hover:bg-red-700 disabled:opacity-60 ${sizeClass}`}
-      >
-        {isPending ? 'Generating...' : 'Generate invoice'}
-      </button>
-      {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
-    </div>
+    </>
   );
 }
