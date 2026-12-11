@@ -98,7 +98,7 @@ export default async function PackagesPage({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 items-stretch auto-rows-fr">
         {(Object.values(JAAD_PLANS) as Array<(typeof JAAD_PLANS)[JaadPlanCode]>).map((plan) => (
           <article key={plan.code} className={`relative flex min-w-0 flex-col rounded-xl border bg-white p-5 shadow-sm dark:bg-neutral-900 ${plan.accent}`}>
             {plan.badge && (
@@ -128,7 +128,7 @@ export default async function PackagesPage({
                 label={currentPlanCode === plan.code ? `Renew ${plan.name} by bank transfer` : `Choose ${plan.name}`}
               />
             ) : (
-              <p className="mt-5 rounded-lg bg-neutral-50 px-3 py-2.5 text-xs leading-5 text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
+              <p className="mt-auto rounded-lg bg-neutral-50 px-3 py-2.5 text-xs leading-5 text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
                 {profile?.company_id ? 'Only the company billing owner can change or renew the package.' : 'Company billing setup is required before checkout.'}
               </p>
             )}

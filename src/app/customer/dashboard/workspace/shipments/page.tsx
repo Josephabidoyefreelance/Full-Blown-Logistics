@@ -47,7 +47,7 @@ export default async function ShipmentsPage({
   const { data: bookings, error } = await supabase
     .from('bookings')
     .select(
-      'id, tracking_no, customer_name, origin, destination, type, status, pickup_date, declared_value, currency, weight, sender_name, sender_address, sender_email, sender_phone, receiver_name, receiver_address, receiver_phone, vehicle_number, driver_name, driver_phone, checked_by, dispatched_by, declared_value_customs, insurance_amount, freight_terms'
+      'id, tracking_no, customer_name, origin, destination, type, status, pickup_date, declared_value, freight_charge, currency, weight, sender_name, sender_address, sender_email, sender_phone, receiver_name, receiver_address, receiver_phone, vehicle_number, driver_name, driver_phone, checked_by, dispatched_by, declared_value_customs, insurance_amount, freight_terms'
     )
     .eq('company_id', companyId)
     .order('pickup_date', { ascending: false });
@@ -255,7 +255,7 @@ export default async function ShipmentsPage({
                   <div>
                     <StatusSwitch id={b.id} status={b.status} />
                   </div>
-                  <GenerateInvoiceButton bookingId={b.id} compact />
+                  <GenerateInvoiceButton bookingId={b.id} currency={b.currency} freightCharge={b.freight_charge} compact />
                 </div>
               ))}
 

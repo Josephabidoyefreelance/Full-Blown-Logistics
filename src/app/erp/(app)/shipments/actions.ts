@@ -146,7 +146,7 @@ export async function updateBookingStatus(id: string, status: string) {
   return { error: null };
 }
 
-export async function generateInvoiceForBooking(bookingId: string) {
+export async function generateInvoiceForBooking(bookingId: string, exchangeRate?: string, targetCurrency?: string) {
 
   const supabase = await createClient();
   const invoiceMoney = await loadInternalMoney(supabase);
@@ -159,11 +159,122 @@ export async function generateInvoiceForBooking(bookingId: string) {
     };
   }
 
+
+  const { data: booking, error: bookingError } = await supabase
+    .from('bookings')
+    .select('currency, freight_charge')
+    .eq('id', bookingId)
+    .eq('company_id', companyId)
+    .single();
+
+  if (bookingError || !booking) {
+    return {
+      error: 'Shipment is unavailable.',
+      invoiceId: null
+    };
+  }
+
+  const { data: existing, error: existingError } = await supabase
+    .from('invoices')
+    .select('id')
+    .eq('linked_booking_id', bookingId)
+    .eq('company_id', companyId)
+    .limit(1);
+
+  if (existingError) {
+    return {
+      error: 'Unable to check existing invoices.',
+      invoiceId: null
+    };
+  }
+
+  const { data: settings, error: settingsError } = await supabase
+    .from('company_workspace_settings')
+    .select('currency')
+    .eq('company_id', companyId)
+    .single();
+
+  if (settingsError || !settings) {
+    return {
+      error: 'Workspace currency is unavailable.',
+      invoiceId: null
+    };
+  }
+
+  const sourceCurrency = String(booking.currency ?? '').trim().toUpperCase();
+  const workspaceCurrency = String(settings.currency ?? '').trim().toUpperCase();
+
+  if (
+    !/^[A-Z]{3}$/.test(sourceCurrency) ||
+    !/^[A-Z]{3}$/.test(workspaceCurrency)
+  ) {
+    return {
+      error: 'Invalid shipment or workspace currency.',
+      invoiceId: null
+    };
+  }
+
+  const alreadyInvoiced = Boolean(existing?.length);
+
+  if (
+    !alreadyInvoiced &&
+    (!Number.isFinite(Number(booking.freight_charge)) ||
+      Number(booking.freight_charge) <= 0)
+  ) {
+    return {
+      error: 'Enter and save a valid freight charge first.',
+      invoiceId: null
+    };
+  }
+
+  if (
+    !alreadyInvoiced &&
+    sourceCurrency !== workspaceCurrency &&
+    exchangeRate === undefined
+  ) {
+    return {
+      error: null,
+      invoiceId: null,
+      fxRequired: true as const,
+      sourceCurrency,
+      targetCurrency: workspaceCurrency
+    };
+  }
+
+  if (
+    !alreadyInvoiced &&
+    targetCurrency !== undefined &&
+    targetCurrency !== workspaceCurrency
+  ) {
+    return {
+      error: 'Workspace currency changed. Refresh and retry.',
+      invoiceId: null
+    };
+  }
+
+  const rate = sourceCurrency === workspaceCurrency || alreadyInvoiced
+    ? '1'
+    : String(exchangeRate ?? '').trim();
+
+  if (
+    !/^\d{1,10}(\.\d{1,12})?$/.test(rate) ||
+    !Number.isFinite(Number(rate)) ||
+    Number(rate) <= 0 ||
+    Number(rate) > 1000000000
+  ) {
+    return {
+      error: 'Enter a valid positive exchange rate.',
+      invoiceId: null
+    };
+  }
+
   const { data, error } = await supabase.rpc(
-    'jaad_generate_shipment_invoice',
+    'jaad_generate_shipment_invoice_fx',
     {
       p_booking_id: bookingId,
-      p_company_id: companyId
+      p_company_id: companyId,
+      p_exchange_rate: rate,
+      p_target_currency: workspaceCurrency
     }
   );
 
@@ -328,6 +439,37 @@ export async function updateReturnStatus(id: string, status: string) {
   const supabase = await createClient();
   const { error } = await supabase.from('returns').update({ status }).eq('id', id);
   if (error) return { error: error.message };
+  revalidateShipmentViews();
+  return { error: null };
+}
+
+export async function updateShipmentFreight(
+  bookingId: string,
+  freight: string
+) {
+  if (!/^\d{1,12}(\.\d{1,2})?$/.test(freight)
+      || Number(freight) <= 0) {
+    return { error: 'Enter a valid positive freight charge.' };
+  }
+
+  const supabase = await createClient();
+  const { companyId } = await loadInternalMoney(supabase);
+
+  if (!companyId) {
+    return { error: 'Active company membership required.' };
+  }
+
+  const { error } = await supabase.rpc(
+    'jaad_update_shipment_freight',
+    {
+      p_booking_id: bookingId,
+      p_company_id: companyId,
+      p_freight_charge: Number(freight)
+    }
+  );
+
+  if (error) return { error: error.message };
+
   revalidateShipmentViews();
   return { error: null };
 }

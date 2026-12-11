@@ -68,3 +68,9 @@ body::-webkit-scrollbar-thumb:hover,
 .dark a[href^="/support?view="][class*="border-red"],
 .dark a[href^="/hr?view="][class*="border-red"],
 .dark a[href^="/crm?view="][class*="border-red"] { color: #fff; }
+
+/* Native dropdown palettes follow the selected application theme. */
+select { color-scheme: light; }
+select option, select optgroup { background-color: #fff; color: #171717; }
+.dark select { color-scheme: dark; }
+.dark select option, .dark select optgroup { background-color: #171717; color: #f5f5f5; }

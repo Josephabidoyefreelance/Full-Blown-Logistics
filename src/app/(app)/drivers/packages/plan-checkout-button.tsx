@@ -3,6 +3,13 @@
 import { useState } from 'react';
 import type { JaadPlanCode } from '@/lib/billing/plans';
 
+const PLAN_BUTTON_STYLES: Record<JaadPlanCode, string> = {
+  basic: 'bg-neutral-950 text-white hover:bg-neutral-800 dark:border dark:border-neutral-600',
+  standard: 'bg-red-600 text-white hover:bg-red-700',
+  business: 'bg-yellow-400 text-neutral-950 hover:bg-yellow-500',
+  premium: 'bg-violet-700 text-white hover:bg-violet-800',
+};
+
 export default function PlanCheckoutButton({ planCode, label }: { planCode: JaadPlanCode; label: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -29,12 +36,12 @@ export default function PlanCheckoutButton({ planCode, label }: { planCode: Jaad
   }
 
   return (
-    <div className="mt-5">
+    <div className="mt-auto pt-5">
       <button
         type="button"
         onClick={startCheckout}
         disabled={loading}
-        className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-wait disabled:opacity-60"
+        className={`inline-flex min-h-12 w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-wait disabled:opacity-60 ${PLAN_BUTTON_STYLES[planCode]}`}
       >
         {loading ? 'Connecting to Flutterwave…' : label}
       </button>

@@ -82,7 +82,8 @@ export default async function FinancePage({
   const tenant = await redirectIfNotCustomerModule('finance');
   const supabase = await createClient();
   const { currency, taxRate } = await loadWorkspaceMoney(supabase, tenant.companyId);
-  const reporting = await createReportingMoney(currency);
+  const workspaceCurrency = currency;
+  const reporting = await createReportingMoney(workspaceCurrency);
   const VAT_RATE = taxRate / 100;
   const nairaFmt = (amount: number | null | undefined) => moneyText(amount, currency);
 
@@ -157,7 +158,7 @@ export default async function FinancePage({
               <span className="h-2 w-2 rounded-full bg-green-500" />
               <span className="text-[10px] font-semibold uppercase tracking-wide text-green-600">Live finance data</span>
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-white">Finance</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-white">Finance <span className="ml-2 text-sm font-medium text-neutral-500">({workspaceCurrency})</span></h1>
             <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Invoices, expenses, payroll, procurement and customer quotations.</p>
           </div>
           <div className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-[11px] text-neutral-500 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">

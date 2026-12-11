@@ -69,13 +69,13 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
     setCustomerId('');
     setSignedLogoUrl('');
     (async () => {
-      if (open) { setError(''); setMessage(''); }
+      setError(''); setMessage('');
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('first_name,last_name,full_name,email,phone')
         .eq('id', userId).maybeSingle();
       if (cancelled) return;
-      if (profileError) setError('Profile settings could not be loaded. Run the included SQL migration first.');
+      if (profileError) setError('Personal profile could not be loaded. Please refresh or sign in again.');
 
        // Always load personal details, even when the customer ERP is locked.
        // Display name comes from the same server-rendered workspace header.
@@ -125,7 +125,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
        }
     })();
     return () => { cancelled = true; };
-  }, [open, userId, email, name, supabase, workspaceDisplayName, settingsEndpoint, logoEndpoint]);
+  }, [userId, email, name, supabase, workspaceDisplayName, settingsEndpoint, logoEndpoint]);
 
   function update<K extends keyof Settings>(key: K, value: Settings[K]) {
     setSettings((current) => ({ ...current, [key]: value }));
@@ -291,7 +291,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
   return (
     <>
       <button type="button" aria-label="Profile and workspace settings" title="Profile and workspace settings"
-        onClick={() => setOpen(true)} className="flex h-9 w-9 items-center justify-center rounded-full bg-red-600 text-sm font-bold text-white shadow-sm hover:bg-red-500 focus:outline-none focus:ring-2 focus:ring-red-400">
+        aria-busy={!profileReady || !workspaceReady} onClick={() => { if (profileReady && workspaceReady) setOpen(true); }} className="flex h-9 w-9 items-center justify-center rounded-full bg-red-600 text-sm font-bold text-white shadow-sm hover:bg-red-500 focus:outline-none focus:ring-2 focus:ring-red-400">
         <SafeAvatar key={signedLogoUrl || avatarUrl || "initials"} src={signedLogoUrl || avatarUrl} initials={initials} />
       </button>
       {open && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-3 sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
