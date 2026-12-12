@@ -295,7 +295,13 @@ export default function CustomerSignupPage() {
     setPassword('');
     setConfirmPassword('');
     setLoading(false);
-    router.push('/customer/dashboard'); // Existing customer-ERP lock and plan enforcement remain unchanged.
+    const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+    if (signOutError) {
+      setError('Your workspace was created. Please sign out and sign in securely before continuing.');
+      return;
+    }
+
+    router.replace('/customer/login');
   }
 
   return (
