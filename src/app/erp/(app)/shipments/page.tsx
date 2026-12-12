@@ -5,7 +5,7 @@ import StatusSwitch from './status-switch';
 import NewBookingForm from './new-booking-form';
 import ExportBookingsButton from './export-bookings-button';
 import TrackingDetailTrigger from './tracking-detail-modal';
-import GenerateInvoiceButton from './generate-invoice-button';
+
 import CreateManifestForm from './create-manifest-form';
 import ManifestDetailTrigger from './manifest-detail-modal';
 import RecordPodForm from './record-pod-form';
@@ -219,7 +219,7 @@ export default async function ShipmentsPage({
                 <div>Pickup</div>
                 <div>Value</div>
                 <div>Status</div>
-                <div>Invoice</div>
+                <div>Waybill</div>
               </div>
 
               {filteredBookings.map((b) => (
@@ -242,7 +242,12 @@ export default async function ShipmentsPage({
                   <div>
                     <StatusSwitch id={b.id} status={b.status} />
                   </div>
-                  <GenerateInvoiceButton bookingId={b.id} currency={b.currency} freightCharge={b.freight_charge} compact />
+                  <TrackingDetailTrigger
+                    booking={b}
+                    cargoItems={cargoItemsByBookingId.get(b.id) ?? []}
+                    invoice={null}
+                    waybillButton
+                  />
                 </div>
               ))}
 

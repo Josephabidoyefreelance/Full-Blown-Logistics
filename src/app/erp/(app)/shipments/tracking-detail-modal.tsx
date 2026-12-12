@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import StatusSwitch from './status-switch';
-import GenerateInvoiceButton from './generate-invoice-button';
+
 import RoadWaybill from './road-waybill';
 import AirWaybill from './air-waybill';
 
@@ -55,22 +55,130 @@ const PAYMENT_STYLE: Record<string, string> = {
 export default function TrackingDetailTrigger({
   booking,
   cargoItems,
-  invoice,
+  waybillButton = false,
 }: {
   booking: Booking;
   cargoItems: CargoItem[];
   invoice: Invoice | null;
+  waybillButton?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const printRef = useRef<HTMLDivElement>(null);
+
+  async function printWaybill() {
+    const source = printRef.current;
+    if (!source) return;
+
+    const frame = document.createElement('iframe');
+    frame.style.position = 'fixed';
+    frame.style.width = '1px';
+    frame.style.height = '1px';
+    frame.style.border = '0';
+    frame.style.opacity = '0';
+    frame.setAttribute('aria-hidden', 'true');
+
+    document.body.appendChild(frame);
+
+    const target = frame.contentDocument;
+    const win = frame.contentWindow;
+
+    if (!target || !win) {
+      frame.remove();
+      return;
+    }
+
+    target.open();
+    target.write('<!doctype html><html><head><title>Official Waybill</title></head><body></body></html>');
+    target.close();
+
+    const base = target.createElement('base');
+    base.href = document.baseURI;
+    target.head.appendChild(base);
+
+    const styles = Array.from(
+      document.querySelectorAll('style, link[rel="stylesheet"]')
+    );
+
+    const ready = styles.map((style) => {
+      const copy = style.cloneNode(true) as HTMLElement;
+
+      if (copy.tagName === 'LINK') {
+        return new Promise<void>((resolve) => {
+          copy.addEventListener('load', () => resolve(), { once: true });
+          copy.addEventListener('error', () => resolve(), { once: true });
+          target.head.appendChild(copy);
+          setTimeout(resolve, 5000);
+        });
+      }
+
+      target.head.appendChild(copy);
+      return Promise.resolve();
+    });
+
+    const printStyle = target.createElement('style');
+
+    printStyle.textContent = `
+      @page { size: A4 portrait; margin: 12mm; }
+      html, body {
+        background: white !important;
+        color: black !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+      button, input, select, textarea,
+      [data-no-print] {
+        display: none !important;
+      }
+      table { width: 100%; border-collapse: collapse; }
+      tr { break-inside: avoid; }
+      img { max-width: 100%; }
+    `;
+
+    target.head.appendChild(printStyle);
+
+    const copy = source.cloneNode(true) as HTMLElement;
+
+    copy.style.maxHeight = 'none';
+    copy.style.overflow = 'visible';
+    copy.style.boxShadow = 'none';
+    copy.style.padding = '0';
+
+    target.body.appendChild(copy);
+
+    await Promise.all(ready);
+
+    await Promise.all(
+      Array.from(target.images).map((img) => {
+        img.loading = 'eager';
+        return img.decode().catch(() => undefined);
+      })
+    );
+
+    await target.fonts.ready;
+
+    win.addEventListener('afterprint', () => frame.remove(), {
+      once: true,
+    });
+
+    win.focus();
+    win.print();
+  }
   const isAir = booking.type === 'Air';
 
   return (
     <>
       <button
         onClick={() => setOpen(true)}
-        className="truncate text-left font-mono text-red-600 hover:underline"
+        className={waybillButton
+          ? 'w-full rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700'
+          : 'truncate text-left font-mono text-red-600 hover:underline'}
       >
-        {booking.tracking_no}
+        {waybillButton ? "Generate waybill" : booking.tracking_no}
       </button>
 
       {open && (
@@ -85,28 +193,20 @@ export default function TrackingDetailTrigger({
                 <StatusSwitch id={booking.id} status={booking.status} />
               </div>
               <div className="flex items-center gap-3">
-                {invoice ? (
-                  <a
-                    href={`/finance/invoices/${invoice.id}`}
-                    className="flex items-center gap-2 text-xs font-semibold text-neutral-200 hover:text-white"
-                  >
-                    <span className="font-mono">{invoice.invoice_no}</span>
-                    <span className={`rounded-full px-2 py-0.5 ${PAYMENT_STYLE[invoice.status] ?? PAYMENT_STYLE.Pending}`}>
-                      {invoice.status}
-                    </span>
-                  </a>
-                ) : (
-                  <div className="w-36">
-                    <GenerateInvoiceButton bookingId={booking.id} compact />
-                  </div>
-                )}
+                <button
+                  type="button"
+                  onClick={printWaybill}
+                  className="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700"
+                >
+                  Generate waybill
+                </button>
                 <button onClick={() => setOpen(false)} className="text-sm text-neutral-400 hover:text-white">
                   Close
                 </button>
               </div>
             </div>
 
-            <div className="max-h-[75vh] overflow-y-auto rounded-xl bg-white p-8 shadow-2xl">
+            <div ref={printRef} className="max-h-[75vh] overflow-y-auto rounded-xl bg-white p-8 shadow-2xl">
               {isAir ? (
                 <AirWaybill booking={booking} cargoItems={cargoItems} />
               ) : (
