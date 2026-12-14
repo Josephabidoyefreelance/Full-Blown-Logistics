@@ -129,7 +129,7 @@ export default function NewBookingForm() {
           max="999999999999.99"
           step="0.01"
           placeholder="Enter shipment service charge"
-          className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+          className="w-full rounded-md border  px-3 py-2 bg-white text-zinc-900 border-zinc-300 placeholder:text-zinc-400 dark:bg-zinc-900 dark:text-white dark:border-zinc-700"
         />
         <p className="text-xs text-muted-foreground">
           Amount charged for transportation in the shipment currency.

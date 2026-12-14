@@ -178,7 +178,7 @@ export default function TrackingDetailTrigger({
           ? 'w-full rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700'
           : 'truncate text-left font-mono text-red-600 hover:underline'}
       >
-        {waybillButton ? "Generate waybill" : booking.tracking_no}
+        {waybillButton ? "Generate Waybill" : booking.tracking_no}
       </button>
 
       {open && (
@@ -198,7 +198,7 @@ export default function TrackingDetailTrigger({
                   onClick={printWaybill}
                   className="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700"
                 >
-                  Generate waybill
+                  Generate Waybill
                 </button>
                 <button onClick={() => setOpen(false)} className="text-sm text-neutral-400 hover:text-white">
                   Close

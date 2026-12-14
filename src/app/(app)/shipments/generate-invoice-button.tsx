@@ -160,7 +160,7 @@ export default function GenerateInvoiceButton({
                   value={freight}
                   disabled={isPending}
                   onChange={(event) => setFreight(event.target.value)}
-                  className="w-full rounded-lg border border-neutral-300 bg-transparent px-3 py-2"
+                  className="w-full rounded-lg border   px-3 py-2 bg-white text-zinc-900 border-zinc-300 placeholder:text-zinc-400 dark:bg-zinc-900 dark:text-white dark:border-zinc-700"
                 />
 
                 <p className="mt-2 text-xs text-neutral-500">
