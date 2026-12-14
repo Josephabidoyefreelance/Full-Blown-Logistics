@@ -209,6 +209,11 @@ export async function verifiedLogin(
         });
 
       if (error || !data.user || !data.session) {
+        console.error('[JAAD_AUTH_PASSWORD]', {
+          portal,
+          code: error?.code ?? 'missing_session',
+          status: error?.status ?? null
+        });
         return response({ error: 'Authentication failed' }, 401);
       }
 
@@ -298,6 +303,11 @@ export async function verifiedLogin(
         });
 
       if (error || !data.user || !data.session) {
+        console.error('[JAAD_AUTH_OTP]', {
+          portal,
+          code: error?.code ?? 'missing_session',
+          status: error?.status ?? null
+        });
         return response({ error: 'Verification failed' }, 401);
       }
 
