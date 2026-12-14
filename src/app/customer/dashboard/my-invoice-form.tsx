@@ -1,4 +1,6 @@
 'use client';
+import { uploadCustomerImage } from '@/lib/security/customer-image-client';
+import { validateImageUpload, IMAGE_ACCEPT } from '@/lib/security/image-upload';
 
 import { useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -52,6 +54,15 @@ export default function MyInvoiceForm({ onCreated, currency, taxRate, companyLog
   function handleLogoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    const validation = validateImageUpload(file);
+    if (!validation.ok) {
+      setError(validation.error);
+      setLogoFile(null);
+      setLogoPreview(null);
+      e.target.value = '';
+      return;
+    }
+    setError(null);
     setLogoFile(file);
     setLogoPreview(URL.createObjectURL(file));
   }
@@ -124,11 +135,21 @@ export default function MyInvoiceForm({ onCreated, currency, taxRate, companyLog
 
     let logoUrl: string | null = companyLogoUrl;
     if (logoFile) {
-      const ext = logoFile.name.split('.').pop();
-      const path = `${user.id}/${Date.now()}.${ext}`;
-      const { error: uploadError } = await supabase.storage.from('invoice-logos').upload(path, logoFile);
-      if (uploadError) {
-        setError(uploadError.message);
+      const validation = validateImageUpload(logoFile);
+      if (!validation.ok) {
+        setError(validation.error);
+        setSaving(false);
+        return;
+      }
+      let path: string;
+      try {
+        const activeResponse = await fetch('/api/customer/active-tenant', { cache: 'no-store' });
+        if (!activeResponse.ok) throw new Error('Workspace unavailable.');
+        const active = await activeResponse.json();
+        if (!active.customerId) throw new Error('Select a workspace.');
+        path = await uploadCustomerImage('invoice-logo', logoFile, user.id, active.customerId);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Logo upload failed.');
         setSaving(false);
         return;
       }
@@ -220,9 +241,9 @@ export default function MyInvoiceForm({ onCreated, currency, taxRate, companyLog
             >
               Upload your logo
             </button>
-            <p className="text-[11px] text-[var(--subtext)]">Shown on your invoice. Optional.</p>
+            <p className="text-[11px] text-[var(--subtext)]">Optional. PNG, JPEG or WebP, maximum 3 MB.</p>
           </div>
-          <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleLogoChange} />
+          <input ref={fileInputRef} type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={handleLogoChange} />
         </div>
 
         <div className="mb-3 grid grid-cols-2 gap-2">

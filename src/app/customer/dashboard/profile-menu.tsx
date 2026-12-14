@@ -1,4 +1,6 @@
 'use client';
+import { uploadCustomerImage } from '@/lib/security/customer-image-client';
+import { validateImageUpload, IMAGE_ACCEPT } from '@/lib/security/image-upload';
 import PrivateLogoImage from './private-logo-image';
 
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
@@ -100,16 +102,13 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl }: Pr
     if (!file) return;
     setError(''); setMessage('');
     if (!customerId || !isOwner) { setError('Only the company workspace owner can change its logo.'); return; }
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) { setError('Choose PNG, JPG or WebP.'); return; }
-    if (file.size > 3 * 1024 * 1024) { setError('Logo must be 3 MB or smaller.'); return; }
+    const validation = validateImageUpload(file); if (!validation.ok) { setError(validation.error); return; }
+
     setBusy(true);
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError || !authData.user || authData.user.id !== userId) throw new Error('Session expired. Sign in again.');
-      const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
-      const path = `${customerId}/${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await supabase.storage.from('logos').upload(path, file, { upsert: false, contentType: file.type });
-      if (uploadError) throw uploadError;
+      const path = await uploadCustomerImage('customer-logo', file, customerId, customerId);
       const { data } = supabase.storage.from('logos').getPublicUrl(path);
       const { data: updated, error: saveError } = await supabase.from('customers')
         .update({ logo_url: data.publicUrl }).eq('id', customerId).eq('user_id', userId)
@@ -200,7 +199,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl }: Pr
           <div className="mb-5 flex items-center gap-3 rounded-xl border border-neutral-200 p-3 dark:border-neutral-700">
             <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-red-50 text-sm font-bold text-red-700 dark:bg-red-950 dark:text-red-200">{settings.logo_url ? <PrivateLogoImage src={settings.logo_url} alt="Company logo" className="h-full w-full object-contain" /> : initials || '?'}</div>
             <div className="min-w-0 flex-1"><div className="font-semibold">{settings.company_name || 'Your company / workspace'}</div><div className="truncate text-xs text-neutral-500">{email} · {role}</div></div>
-            <label className="cursor-pointer rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800">Upload logo<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={uploadLogo} disabled={busy || !isOwner} /></label>
+            <label className="cursor-pointer rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800">Upload logo<input type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={uploadLogo} disabled={busy || !isOwner} /></label>
           </div>
           <form onSubmit={save} className="space-y-5">
             <div><h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-neutral-500">Personal details</h3><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

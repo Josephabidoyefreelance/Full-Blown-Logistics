@@ -34,6 +34,25 @@ export async function POST(request: NextRequest) {
     const { data: authData, error: authError } = await authClient.auth.getUser(accessToken);
     if (authError || !authData.user) return reply('Your session is invalid or expired. Please sign in again.', 401);
 
+    const verifiedClient = createClient(url, publicKey, {
+      global: {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    });
+
+    const verified = await verifiedClient.rpc(
+      'jaad_admin_session_is_verified'
+    );
+
+    if (verified.error || verified.data !== true) {
+      return reply('Verified administrator session required.', 403);
+    }
+
     // Server-only elevated client: the browser never receives the service key.
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },

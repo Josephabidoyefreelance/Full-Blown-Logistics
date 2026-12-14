@@ -1,4 +1,5 @@
 'use client';
+import { validateImageUpload, IMAGE_ACCEPT } from '@/lib/security/image-upload';
 
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -162,16 +163,51 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
     setError(''); setMessage('');
     const companyId = await resolveCompanyId();
     if (!companyId) return;
-    if (!file.type.startsWith('image/')) { setError('Choose an image file such as PNG, JPG, or WebP.'); return; }
-    if (file.size > 3 * 1024 * 1024) { setError('The logo must be 3 MB or smaller.'); return; }
+    const validation = validateImageUpload(file); if (!validation.ok) { setError(validation.error); return; }
+
     setBusy(true);
-    const extension = ({'image/png':'png','image/jpeg':'jpg','image/webp':'webp'} as Record<string,string>)[file.type];
-    if (!extension) { setError('Choose PNG, JPG, or WebP.'); setBusy(false); return; }
-    const path = `${companyId}/${crypto.randomUUID()}.${extension}`;
-    const { error: uploadError } = await supabase.storage.from('logos').upload(path, file, { upsert: false, contentType: file.type });
-    if (uploadError) {
-      setError(`Logo upload failed: ${uploadError.message}. Check the logos bucket and its tenant-safe policies.`);
-      setBusy(false); return;
+    let path: string;
+    try {
+      const endpoint =
+        settingsEndpoint === '/api/customer/workspace-settings'
+          ? '/api/customer/image-upload'
+          : settingsEndpoint === '/api/internal/workspace-settings'
+            ? '/api/internal/image-upload'
+            : null;
+
+      if (!endpoint) {
+        throw new Error('Invalid workspace context.');
+      }
+
+      const form = new FormData();
+      form.append('file', file);
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        body: form,
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok || result.ok !== true) {
+        throw new Error(result.error || 'Logo upload failed.');
+      }
+
+      if (
+        result.bucket !== 'logos' ||
+        typeof result.path !== 'string' ||
+        !result.path.startsWith(`${companyId}/`)
+      ) {
+        throw new Error('Workspace upload verification failed.');
+      }
+
+      path = result.path;
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Logo upload failed.');
+      setBusy(false);
+      return;
     }
     // Persist by *storage object key*; the server constructs the canonical URL
     // from the authenticated workspace and verifies ownership and existence.
@@ -303,7 +339,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
           <div className="mb-5 flex items-center gap-3 rounded-xl border border-neutral-200 p-3 dark:border-neutral-700">
             <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-red-50 text-sm font-bold text-red-700 dark:bg-red-950 dark:text-red-200"><SafeAvatar key={signedLogoUrl || "initials"} src={signedLogoUrl} initials={initials} contain /></div>
             <div className="min-w-0 flex-1"><div className="font-semibold">{settings.company_name || 'Your company / workspace'}</div><div className="truncate text-xs text-neutral-500">{email} · {role}</div></div>
-            <label className="cursor-pointer rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800">Upload logo<input type="file" disabled={busy || !canEditWorkspace} accept="image/png,image/jpeg,image/webp" className="hidden" onChange={uploadLogo} /></label>
+            <label className="cursor-pointer rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800">Upload logo<input type="file" disabled={busy || !canEditWorkspace} accept={IMAGE_ACCEPT} className="hidden" onChange={uploadLogo} /></label>
           </div>
           <form onSubmit={save} className="space-y-5">
             <div><h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-neutral-500">Personal details</h3><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

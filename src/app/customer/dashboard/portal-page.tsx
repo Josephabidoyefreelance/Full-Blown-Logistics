@@ -1,4 +1,6 @@
 'use client';
+import { uploadCustomerImage } from '@/lib/security/customer-image-client';
+import { validateImageUpload, IMAGE_ACCEPT } from '@/lib/security/image-upload';
 import PrivateLogoImage from './private-logo-image';
 
 import { useEffect, useRef, useState } from 'react';
@@ -407,44 +409,34 @@ export default function CustomerDashboard() {
   async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) {
-      console.log('[avatar] no file selected');
       return;
     }
 
-    console.log('[avatar] starting upload', file.name, file.size, file.type);
     setAvatarUploading(true);
     setAvatarError(null);
 
     try {
       const { data: { user }, error: userError } = await supabase.auth.getUser();
-      console.log('[avatar] user check', { user: user?.id, userError });
       if (userError) throw userError;
       if (!user) throw new Error('Not signed in.');
 
-      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('Use a PNG, JPG, or WebP image.');
-      if (file.size > 3 * 1024 * 1024) throw new Error('Image must be 3 MB or smaller.');
-      const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
-      const path = `${user.id}/${Date.now()}.${ext}`;
-      console.log('[avatar] uploading to path', path);
-
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(path, file, { upsert: true });
-
-      console.log('[avatar] upload result', { uploadData, uploadError });
-      if (uploadError) throw uploadError;
+      const validation = validateImageUpload(file);
+      if (!validation.ok) throw new Error(validation.error);
+      if (!customerId || staffRole || user.id !== effectiveUserId) {
+        throw new Error('Only the selected account owner may change its avatar.');
+      }
+      const path = await uploadCustomerImage('avatar', file, user.id, customerId);
 
       const { data: publicUrlData } = supabase.storage.from('avatars').getPublicUrl(path);
       const avatarUrl = publicUrlData.publicUrl;
-      console.log('[avatar] public url', avatarUrl);
 
       const { data: updateData, error: updateError } = await supabase
         .from('customers')
         .update({ avatar_url: avatarUrl })
+        .eq('id', customerId)
         .eq('user_id', user.id)
         .select('id');
 
-      console.log('[avatar] update result', { updateData, updateError });
       if (updateError) throw updateError;
       if (!updateData || updateData.length === 0) {
         throw new Error('Update matched zero rows. Your customers table row may not have a user_id matching this login.');
@@ -453,10 +445,10 @@ export default function CustomerDashboard() {
       const { data: freshRow, error: refetchError } = await supabase
         .from('customers')
         .select('name, email, phone, balance, avatar_url, logo_url, currency, timezone, tax_rate, support_phone')
+        .eq('id', customerId)
         .eq('user_id', user.id)
         .maybeSingle();
 
-      console.log('[avatar] refetch result', { freshRow, refetchError });
       if (refetchError) throw refetchError;
 
       if (freshRow) {
@@ -465,7 +457,6 @@ export default function CustomerDashboard() {
         setCustomer((prev) => (prev ? { ...prev, avatar_url: avatarUrl } : prev));
       }
     } catch (err: any) {
-      console.error('[avatar] FAILED', err);
       setAvatarError(err?.message || JSON.stringify(err) || 'Upload failed for an unknown reason.');
     } finally {
       setAvatarUploading(false);
@@ -554,21 +545,13 @@ export default function CustomerDashboard() {
     try {
       if (!effectiveUserId) throw new Error('Not signed in.');
 
-      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('Use a PNG, JPG, or WebP image.');
-      if (file.size > 3 * 1024 * 1024) throw new Error('Image must be 3 MB or smaller.');
-      const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
-      // Logo objects belong in the customer record's UUID folder, not the auth-user folder.
-      // This matches the tenant-owner storage policies and avoids overwriting other files.
-      const { data: tenantRow, error: tenantError } = await supabase
-        .from('customers').select('id').eq('user_id', effectiveUserId).maybeSingle();
-      if (tenantError) throw tenantError;
-      if (!tenantRow) throw new Error('No company record is linked to this login.');
-      const path = `${tenantRow.id}/${crypto.randomUUID()}.${ext}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('logos')
-        .upload(path, file, { upsert: false, contentType: file.type });
-      if (uploadError) throw uploadError;
+      const validation = validateImageUpload(file);
+      if (!validation.ok) throw new Error(validation.error);
+      if (!customerId || staffRole || userId !== effectiveUserId) {
+        throw new Error('Only the selected workspace owner may change its logo.');
+      }
+      const tenantRow = { id: customerId };
+      const path = await uploadCustomerImage('customer-logo', file, customerId, customerId);
 
       const { data: publicUrlData } = supabase.storage.from('logos').getPublicUrl(path);
       const logoUrl = publicUrlData.publicUrl;
@@ -594,10 +577,10 @@ export default function CustomerDashboard() {
   }
 
   async function handleRemoveLogo() {
-    if (!effectiveUserId) return;
+    if (!effectiveUserId || !customerId || staffRole || userId !== effectiveUserId) return;
     setLogoUploading(true);
     setLogoError(null);
-    const { error } = await supabase.from('customers').update({ logo_url: null }).eq('user_id', effectiveUserId);
+    const { error } = await supabase.from('customers').update({ logo_url: null }).eq('id', customerId).eq('user_id', effectiveUserId);
     setLogoUploading(false);
     if (error) {
       setLogoError(error.message);
@@ -824,7 +807,7 @@ export default function CustomerDashboard() {
               className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-[#e5231b] text-[11px] font-bold text-white"
             >
               {customer?.avatar_url ? (
-                <img src={customer.avatar_url} alt="Profile" className="h-full w-full object-cover" onError={(e) => console.error('[avatar] image failed to load:', customer.avatar_url, e)} />
+                <PrivateLogoImage src={customer.avatar_url} alt="Profile" className="h-full w-full object-cover" />
               ) : (
                 initials
               )}
@@ -837,7 +820,7 @@ export default function CustomerDashboard() {
                   <div className="flex items-center gap-3">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#e5231b] text-[13px] font-bold text-white">
                       {customer?.avatar_url ? (
-                        <img src={customer.avatar_url} alt="Profile" className="h-full w-full object-cover" onError={(e) => console.error('[avatar] image failed to load:', customer.avatar_url, e)} />
+                        <PrivateLogoImage src={customer.avatar_url} alt="Profile" className="h-full w-full object-cover" />
                       ) : (
                         initials
                       )}
@@ -888,7 +871,7 @@ export default function CustomerDashboard() {
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept={IMAGE_ACCEPT}
           className="hidden"
           onChange={handleAvatarChange}
         />
@@ -1110,7 +1093,7 @@ export default function CustomerDashboard() {
               <div className="mb-5 flex items-center gap-4">
                 <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#e5231b] text-lg font-bold text-white">
                   {customer?.avatar_url ? (
-                    <img src={customer.avatar_url} alt="Profile" className="h-full w-full object-cover" onError={(e) => console.error('[avatar] image failed to load:', customer.avatar_url, e)} />
+                    <PrivateLogoImage src={customer.avatar_url} alt="Profile" className="h-full w-full object-cover" />
                   ) : (
                     initials
                   )}
@@ -1157,7 +1140,7 @@ export default function CustomerDashboard() {
                       )}
                     </div>
                     {logoError && <p className="mt-1 text-[11px] text-[var(--error-text)]">{logoError}</p>}
-                    <input ref={logoInputRef} type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
+                    <input ref={logoInputRef} type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={handleLogoUpload} />
                   </div>
                 </div>
               )}

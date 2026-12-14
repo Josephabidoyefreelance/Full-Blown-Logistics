@@ -99,7 +99,11 @@ export default function AdminLoginPage() {
         );
 
         setPassword('');
-        setOtpPending(true);
+        sessionStorage.setItem(
+          'jaad-admin-pending-email',
+          email.trim().toLowerCase()
+        );
+        router.push('/admin/verify');
         return;
       }
 
