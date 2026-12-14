@@ -12,7 +12,7 @@ declare global {
   }
 }
 
-type TurnstileAction = 'customer_login' | 'customer_signup';
+type TurnstileAction = 'customer_login' | 'customer_signup' | 'admin_verify' | 'customer_verify';
 
 export default function TurnstileBox({
   onToken,

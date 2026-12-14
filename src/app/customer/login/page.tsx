@@ -31,6 +31,9 @@ export default function CustomerLoginPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [code, setCode] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [verifyCaptchaToken, setVerifyCaptchaToken] = useState('');
+  const [verifyCaptchaReset, setVerifyCaptchaReset] = useState(0);
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -71,6 +74,8 @@ export default function CustomerLoginPage() {
       );
 
       setPassword('');
+      setConfirmed(false);
+      setVerifyCaptchaToken('');
       setStep('code');
       setCooldown(30);
 
@@ -183,6 +188,11 @@ export default function CustomerLoginPage() {
   async function verifyCode() {
     if (loading) return;
 
+    if (!confirmed || !verifyCaptchaToken) {
+      setError('Complete the confirmation and Cloudflare security check.');
+      return;
+    }
+
     if (!/^\d{6,8}$/.test(code.trim())) {
       setError('Enter your latest email verification code.');
       return;
@@ -198,7 +208,9 @@ export default function CustomerLoginPage() {
         supabase,
         'customer',
         email,
-        code
+        code,
+        verifyCaptchaToken,
+        confirmed
       );
 
       const identity = await supabase.auth.getUser();
@@ -211,6 +223,8 @@ export default function CustomerLoginPage() {
 
     } catch (err) {
       setLoading(false);
+      setVerifyCaptchaToken('');
+      setVerifyCaptchaReset(value => value + 1);
       setError(readErrorMessage(err, 'Verification failed.'));
       return;
     }
@@ -518,9 +532,29 @@ export default function CustomerLoginPage() {
 
                 {error && <p role="alert" className="jaad-auth-error">{error}</p>}
 
+                {step === 'code' && (
+                  <>
+                    <label className="jaad-remember">
+                      <input
+                        type="checkbox"
+                        checked={confirmed}
+                        onChange={event => setConfirmed(event.target.checked)}
+                      />
+                      I confirm that I am authorized to access this account.
+                    </label>
+                    <div className="jaad-turnstile">
+                      <TurnstileBox
+                        action="customer_verify"
+                        resetKey={verifyCaptchaReset}
+                        onToken={setVerifyCaptchaToken}
+                      />
+                    </div>
+                  </>
+                )}
+
                 <button
                   onClick={step === 'code' ? verifyCode : verifyRecoveryCode}
-                  disabled={loading}
+                  disabled={loading || (step === 'code' && (!confirmed || !verifyCaptchaToken))}
                   className="mt-6 flex w-full items-center justify-center gap-2.5 rounded-[9px] bg-[#e5231b] py-3.5 text-[13px] font-extrabold text-white transition hover:bg-[#c91c16] disabled:opacity-60"
                 >
                   {loading ? 'Verifying...' : step === 'code' ? 'Sign In' : 'Save Password'}
@@ -536,7 +570,16 @@ export default function CustomerLoginPage() {
                   </div>
                 )}
                 <button
-                  onClick={step === 'code' ? sendCode : sendRecoveryCode}
+                  onClick={() => {
+                    if (step === 'code') {
+                      setStep('email');
+                      setCode('');
+                      setConfirmed(false);
+                      setError(null);
+                    } else {
+                      void sendRecoveryCode();
+                    }
+                  }}
                   disabled={loading || cooldown > 0}
                   className="jaad-secondary"
                 >

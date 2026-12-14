@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
+import TurnstileBox from '@/components/turnstile-box';
 import { createClient } from '@/lib/supabase/client';
 import { finishVerifiedLogin } from '@/lib/security/verified-login-client';
 
@@ -11,6 +12,9 @@ export default function AdminVerifyPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -34,6 +38,11 @@ export default function AdminVerifyPage() {
 
     if (loading || !ready) return;
 
+    if (!confirmed || !captchaToken) {
+      setError('Complete the confirmation and Cloudflare security check.');
+      return;
+    }
+
     setError('');
 
     if (!/^\d{6,10}$/.test(otp.trim())) {
@@ -50,7 +59,9 @@ export default function AdminVerifyPage() {
         supabase,
         'admin',
         email,
-        otp
+        otp,
+        captchaToken,
+        confirmed
       );
 
       const { data, error: sessionError } =
@@ -95,14 +106,16 @@ export default function AdminVerifyPage() {
           : 'Verification failed.'
       );
     } finally {
+      setCaptchaToken('');
+      setCaptchaReset(value => value + 1);
       setLoading(false);
     }
   }
 
   return (
     <main className="min-h-screen bg-[#09090b] flex items-center justify-center px-4 py-12">
-      <section className="w-full max-w-md rounded-2xl border border-red-600/60 bg-white p-8 text-zinc-900 shadow-2xl">
-        <div className="mb-6 rounded-xl bg-black p-4 flex justify-center">
+      <section className="w-full max-w-md overflow-hidden rounded-2xl border border-red-600/60 bg-white text-zinc-900 shadow-2xl">
+        <div className="flex h-28 w-full shrink-0 items-center justify-center bg-black">
           <Image
             src="/logo.png"
             alt="JAAD Logistics"
@@ -113,6 +126,7 @@ export default function AdminVerifyPage() {
           />
         </div>
 
+        <div className="p-6">
         <p className="text-xs font-bold uppercase tracking-widest text-red-600">
           Administrator portal
         </p>
@@ -152,6 +166,23 @@ export default function AdminVerifyPage() {
             className="w-full rounded-xl border border-zinc-300 bg-zinc-50 p-4 text-center text-xl tracking-widest"
           />
 
+          <label className="flex items-start gap-2 text-sm text-zinc-700">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={event => setConfirmed(event.target.checked)}
+              required
+              className="mt-1 accent-red-600"
+            />
+            I confirm that I am authorized to access this account.
+          </label>
+
+          <TurnstileBox
+            action="admin_verify"
+            resetKey={captchaReset}
+            onToken={setCaptchaToken}
+          />
+
           {error && (
             <p role="alert" className="text-sm text-red-700">
               {error}
@@ -159,7 +190,7 @@ export default function AdminVerifyPage() {
           )}
 
           <button
-            disabled={!ready || loading}
+            disabled={!ready || loading || !confirmed || !captchaToken}
             className="w-full rounded-xl bg-red-600 py-3 text-sm font-bold text-white disabled:opacity-50"
           >
             {loading ? 'Verifying...' : 'Verify and sign in'}
@@ -177,6 +208,7 @@ export default function AdminVerifyPage() {
         >
           Restart sign-in
         </Link>
+        </div>
       </section>
     </main>
   );

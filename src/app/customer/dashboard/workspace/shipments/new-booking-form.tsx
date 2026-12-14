@@ -52,7 +52,7 @@ export default function NewBookingForm() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-8">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-black/50 p-4">
       <form
         ref={formRef}
         action={(fd) => {
@@ -69,9 +69,10 @@ export default function NewBookingForm() {
             }
           });
         }}
-        className="w-full max-w-2xl rounded-xl bg-white p-6 dark:bg-neutral-900"
+        className="flex w-full max-w-2xl max-h-[78dvh] flex-col overflow-hidden rounded-xl bg-white shadow-2xl dark:bg-neutral-900"
       >
-        <h3 className="mb-4 text-base font-semibold text-neutral-900 dark:text-neutral-100">New booking</h3>
+        <h3 className="shrink-0 border-b border-neutral-200 px-6 py-4 text-base font-semibold text-neutral-900 dark:border-neutral-700 dark:text-neutral-100">New booking</h3>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
 
         <div className={sectionLabel}>Shipment</div>
         <label className={labelClass}>Customer name</label>
@@ -284,7 +285,8 @@ export default function NewBookingForm() {
 
         {error && <p className="mb-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
 
-        <div className="flex justify-end gap-2">
+        </div>
+        <div className="shrink-0 flex justify-end gap-2 border-t border-neutral-200 bg-white px-6 py-4 dark:border-neutral-700 dark:bg-neutral-900">
           <button
             type="button"
             onClick={() => setOpen(false)}

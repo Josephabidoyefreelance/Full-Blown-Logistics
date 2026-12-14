@@ -7,7 +7,6 @@ import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
 import {
   beginVerifiedLogin,
-  finishVerifiedLogin,
 } from '@/lib/security/verified-login-client';
 
 declare global {
@@ -107,41 +106,8 @@ export default function AdminLoginPage() {
         return;
       }
 
-      if (!/^\d{6,8}$/.test(otp.trim())) {
-        throw new Error('Enter the verification code sent to your email.');
-      }
-
-      await finishVerifiedLogin(
-        supabase,
-        'admin',
-        email,
-        otp
-      );
-
-      const { data, error: sessionError } =
-        await supabase.auth.getSession();
-
-      if (sessionError || !data.session) {
-        throw new Error('Verified session unavailable.');
-      }
-
-      const check = await fetch('/api/admin/session-check', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          accessToken: data.session.access_token,
-        }),
-        cache: 'no-store',
-      });
-
-      if (!check.ok) {
-        await supabase.auth.signOut({ scope: 'local' });
-        throw new Error('Administrator authorization failed.');
-      }
-
-      setOtp('');
-      router.replace('/dashboard');
-      router.refresh();
+      router.replace('/admin/verify');
+      return;
 
     } catch (err) {
       setError(

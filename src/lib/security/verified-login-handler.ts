@@ -60,7 +60,8 @@ function response(body: object, status = 200) {
 async function verifyCaptcha(
   token: string,
   hostname: string,
-  portal: AuthPortal
+  portal: AuthPortal,
+  phase: 'login' | 'verify' = 'login'
 ): Promise<boolean> {
   const secret = (process.env.TURNSTILE_SECRET_KEY || process.env.TURNSTILE_SECRET || "").trim();
 
@@ -87,7 +88,7 @@ async function verifyCaptcha(
 
   return data.success === true &&
     data.hostname === hostname &&
-    data.action === `${portal}_login`;
+    data.action === `${portal}_${phase}`;
 }
 
 export async function verifiedLogin(
@@ -256,6 +257,27 @@ export async function verifiedLogin(
     }
 
     if (body.action === 'complete') {
+      if (
+        body.confirmed !== 'true' ||
+        typeof body.captchaToken !== 'string'
+      ) {
+        return response({
+          error: 'Complete the security confirmation.'
+        }, 403);
+      }
+
+      const captchaPassed = await verifyCaptcha(
+        body.captchaToken,
+        new URL(expectedOrigin).hostname,
+        portal,
+        'verify'
+      );
+
+      if (!captchaPassed) {
+        return response({
+          error: 'Security verification failed. Please try again.'
+        }, 403);
+      }
       const token = body.token;
       const challenge = request.cookies.get(cookieName)?.value;
 

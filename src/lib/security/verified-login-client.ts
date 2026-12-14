@@ -57,12 +57,16 @@ export async function finishVerifiedLogin(
   supabase: SupabaseClient,
   portal: Portal,
   email: string,
-  token: string
+  token: string,
+  captchaToken: string,
+  confirmed: boolean
 ): Promise<void> {
   const result = await submit(portal, {
     action: 'complete',
     email: email.trim().toLowerCase(),
     token: token.trim(),
+    captchaToken,
+    confirmed: confirmed ? 'true' : 'false',
   });
 
   const session = result.session;
