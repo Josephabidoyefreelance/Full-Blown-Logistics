@@ -8,10 +8,12 @@ export default function SubscriptionActivation({
   companyId,
   companyName,
   currentPlan,
+  suspended,
 }: {
   companyId: string;
   companyName: string;
   currentPlan: string;
+  suspended: boolean;
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -81,7 +83,7 @@ export default function SubscriptionActivation({
           dialog.current?.showModal();
         }}
       >
-        Manually activate
+        {suspended ? 'Reactivate subscription' : 'Manually activate'}
       </button>
 
       <dialog
@@ -180,7 +182,7 @@ export default function SubscriptionActivation({
                 restart immediately. The selected package applies immediately.
               </p>
               <p className="mt-2">
-                This operation does not record a payment.
+                This operation does not record a payment. Manual activation also removes administrative suspension.
               </p>
             </div>
 

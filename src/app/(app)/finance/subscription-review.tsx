@@ -1,4 +1,5 @@
 import SubscriptionActivation from './subscription-activation';
+import SubscriptionDeactivation from './subscription-deactivation';
 import SubscriptionModal from './subscription-modal';
 import { requireAdminContext } from '@/lib/admin-security';
 
@@ -61,7 +62,7 @@ export default async function SubscriptionReview({
   let request = admin
     .from('company_subscriptions')
     .select(
-      'company_id,plan_code,status,amount_kobo,current_period_start,current_period_end,last_payment_reference,companies!inner(id,name,owner_user_id,company_kind,created_at)',
+      'company_id,plan_code,status,admin_suspended,amount_kobo,current_period_start,current_period_end,last_payment_reference,companies!inner(id,name,owner_user_id,company_kind,created_at)',
       { count: 'exact' }
     )
     .eq('companies.company_kind', 'customer');
@@ -140,19 +141,22 @@ export default async function SubscriptionReview({
           Customer packages, subscription validity and confirmed payments.
         </p>
 
-        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
           {[
             ['Matching companies', count ?? 0],
             ['Active on this page', subscriptions.filter(
-              s => s.status === 'active' &&
+              s => !s.admin_suspended && s.status === 'active' &&
               new Date(s.current_period_end).getTime() > now
             ).length],
             ['Trials on this page', subscriptions.filter(
-              s => s.status === 'trialing' &&
+              s => !s.admin_suspended && s.status === 'trialing' &&
               new Date(s.current_period_end).getTime() > now
             ).length],
+            ['Deactivated on this page', subscriptions.filter(
+              s => s.admin_suspended === true
+            ).length],
             ['Expired on this page', subscriptions.filter(
-              s => new Date(s.current_period_end).getTime() <= now
+              s => !s.admin_suspended && new Date(s.current_period_end).getTime() <= now
             ).length],
           ].map(([label, value]) => (
             <div key={label} className="rounded-lg border p-3">
@@ -183,7 +187,7 @@ export default async function SubscriptionReview({
       </div>
 
       <div className="h-[min(620px,65dvh)] overflow-auto overscroll-contain rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-        <table className="w-full min-w-[1440px] table-fixed border-separate border-spacing-0 text-left text-xs">
+        <table className="w-full min-w-[1560px] table-fixed border-separate border-spacing-0 text-left text-xs">
 
 <colgroup>
     <col style={{ width: '17%' }} />
@@ -205,7 +209,7 @@ export default async function SubscriptionReview({
               <th className="p-3">Amount</th>
               <th className="p-3">Payment reference</th>
               <th className="p-3">Subscription start</th>
-              <th className="p-3 text-right">Expires</th><th className="p-3 text-center">Activation</th>
+              <th className="p-3 text-right">Expires</th><th className="p-3 text-center">Subscription controls</th>
             </tr>
           </thead>
 
@@ -219,6 +223,7 @@ export default async function SubscriptionReview({
                 new Date(s.current_period_end).getTime() <= now;
 
               const status =
+                s.admin_suspended ? 'deactivated' :
                 expired && ['active', 'trialing'].includes(s.status)
                   ? 'expired'
                   : s.status;
@@ -282,7 +287,7 @@ export default async function SubscriptionReview({
                       'rounded-full px-2 py-1 font-medium capitalize ' +
                       (status === 'active'
                         ? 'bg-green-100 text-green-800'
-                        : status === 'expired'
+                        : ['expired', 'deactivated'].includes(status)
                         ? 'bg-red-100 text-red-800'
                         : 'bg-neutral-100 text-neutral-700')
                     }>
@@ -310,6 +315,12 @@ export default async function SubscriptionReview({
     companyId={String(s.company_id)}
     companyName={company?.name || 'Customer company'}
     currentPlan={String(s.plan_code)}
+    suspended={s.admin_suspended === true}
+  />
+  <SubscriptionDeactivation
+    companyId={String(s.company_id)}
+    companyName={company?.name || 'Customer company'}
+    suspended={s.admin_suspended === true}
   />
 </td>
 

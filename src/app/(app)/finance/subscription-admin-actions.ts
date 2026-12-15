@@ -69,3 +69,54 @@ export async function activateSubscription(input: {
     message: 'Complimentary subscription activated successfully.',
   };
 }
+
+
+export async function deactivateSubscription(input: {
+  companyId: string;
+  reason: string;
+}) {
+  const authorization = await requireAdminContext(['Super Admin']);
+
+  if (!authorization.ok) {
+    return {
+      ok: false,
+      message: 'Verified Super Admin access required.',
+    };
+  }
+
+  if (
+    !input ||
+    typeof input.companyId !== 'string' ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.companyId) ||
+    typeof input.reason !== 'string' ||
+    input.reason.trim().length < 3 ||
+    input.reason.trim().length > 1000
+  ) {
+    return { ok: false, message: 'Invalid deactivation details.' };
+  }
+
+  const db = await createClient();
+
+  const { data, error } = await db.rpc(
+    'jaad_admin_deactivate_subscription',
+    {
+      p_company_id: input.companyId,
+      p_reason: input.reason.trim(),
+    }
+  );
+
+  if (error || !data || data.success !== true) {
+    console.error('[JAAD_MANUAL_DEACTIVATION]', error?.code);
+    return {
+      ok: false,
+      message: 'Deactivation could not be confirmed.',
+    };
+  }
+
+  revalidatePath('/finance');
+
+  return {
+    ok: true,
+    message: 'Subscription deactivated successfully.',
+  };
+}

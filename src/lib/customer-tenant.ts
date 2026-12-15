@@ -71,9 +71,10 @@ export async function getCustomerTenantContext(): Promise<CustomerTenantContext 
   if (companyError || !company) return null;
 
   const { data: subscription, error: subscriptionError } = await supabase
-    .from('company_subscriptions').select('plan_code, status, current_period_end')
+    .from('company_subscriptions').select('plan_code, status, current_period_end, admin_suspended')
     .eq('company_id', company.id).maybeSingle();
   const valid = !subscriptionError && !!subscription &&
+    subscription.admin_suspended === false &&
     ['active', 'trialing'].includes(String(subscription.status).toLowerCase()) &&
     !!subscription.current_period_end &&
     new Date(subscription.current_period_end).getTime() > Date.now() &&
