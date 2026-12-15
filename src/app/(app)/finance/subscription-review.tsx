@@ -1,32 +1,301 @@
 import { requireAdminContext } from '@/lib/admin-security';
 
-/** Read-only billing review. Never permits customer workspace access. */
-export default async function SubscriptionReview() {
+import { redirect } from 'next/navigation';
+
+const money = (value: number) =>
+  new Intl.NumberFormat('en-NG', {
+    style: 'currency',
+    currency: 'NGN',
+    maximumFractionDigits: 2,
+  }).format(value / 100);
+
+const date = (value: string | null | undefined) =>
+  value
+    ? new Date(value).toLocaleString('en-GB', {
+        timeZone: 'Africa/Lagos',
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      })
+    : 'Not recorded';
+
+async function searchSubscriptions(form: FormData) {
+  'use server';
+
+  const auth = await requireAdminContext(['Super Admin']);
+  if (!auth.ok) throw new Error('Access denied.');
+
+  const q = String(form.get('q') || '').trim().slice(0, 100);
+  const page = Math.max(1, Number(form.get('page')) || 1);
+
+  const params = new URLSearchParams({
+    view: 'subscriptions',
+    subscriptionSearch: q,
+    subscriptionPage: String(page),
+  });
+
+  redirect('/finance?' + params.toString());
+}
+
+export default async function SubscriptionReview({
+  query = '',
+  page = 1,
+}: {
+  query?: string;
+  page?: number;
+}) {
   const result = await requireAdminContext(['Super Admin']);
+
   if (!result.ok) {
-    return <div className="rounded-xl border border-neutral-200 bg-white p-4 text-sm text-red-700 dark:border-neutral-800 dark:bg-neutral-900">Access denied. Subscription administration requires a verified JAAD Super Admin account.</div>;
+    return <p className="p-4 text-red-700">Access denied.</p>;
   }
+
   const { admin } = result.context;
-  const [subscriptions, companies, payments] = await Promise.all([
-    admin.from('company_subscriptions').select('company_id,plan_code,status,current_period_end').limit(200),
-    admin.from('companies').select('id,name').limit(200),
-    admin.from('billing_payment_attempts').select('id,company_id,plan_code,amount_kobo,reference,status').order('id',{ascending:false}).limit(100),
-  ]);
-  const problem = subscriptions.error || companies.error || payments.error;
-  if (problem) return <div className="rounded-xl border border-neutral-200 bg-white p-4 text-sm text-red-700 dark:border-neutral-800 dark:bg-neutral-900">Billing records cannot be loaded: {problem.message}. Verify the live database schema before enabling activation.</div>;
-  const names = new Map((companies.data || []).map(c => [c.id, c.name]));
-  return <section className="space-y-3">
-    <div className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-      <h2 className="text-sm font-semibold text-neutral-900 dark:text-white">Customer subscriptions</h2>
-      <p className="mt-1 text-xs text-neutral-500">Read-only review. Manual activation is intentionally disabled until payment verification, database constraints and audit logging are confirmed.</p>
-    </div>
-    <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-      <table className="min-w-[760px] w-full text-left text-xs"><thead><tr className="text-neutral-500"><th className="p-3">Company</th><th className="p-3">Plan</th><th className="p-3">Status</th><th className="p-3">Expires</th></tr></thead><tbody>
-        {(subscriptions.data || []).map(s => <tr key={s.company_id} className="border-t border-neutral-100 dark:border-neutral-800"><td className="p-3">{names.get(s.company_id) || s.company_id}</td><td className="p-3">{s.plan_code}</td><td className="p-3">{s.status}</td><td className="p-3">{s.current_period_end ? new Date(s.current_period_end).toLocaleDateString('en-GB') : '—'}</td></tr>)}
-      </tbody></table>{!subscriptions.data?.length && <p className="p-4 text-xs text-neutral-500">No subscription records found.</p>}
-    </div>
-    <div className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-      <h3 className="text-sm font-semibold">Recent payment attempts</h3><div className="mt-3 overflow-x-auto"><table className="min-w-[760px] w-full text-left text-xs"><thead><tr className="text-neutral-500"><th className="p-2">Company</th><th className="p-2">Package</th><th className="p-2">Amount</th><th className="p-2">Reference</th><th className="p-2">Status</th></tr></thead><tbody>{(payments.data || []).map(p => <tr key={p.id} className="border-t border-neutral-100 dark:border-neutral-800"><td className="p-2">{names.get(p.company_id) || p.company_id}</td><td className="p-2">{p.plan_code}</td><td className="p-2">₦{(Number(p.amount_kobo)/100).toLocaleString('en-NG')}</td><td className="p-2">{p.reference}</td><td className="p-2">{p.status}</td></tr>)}</tbody></table></div>
-    </div>
-  </section>;
+  const size = 25;
+  const current = Math.min(
+    100000,
+    Math.max(1, Math.floor(Number(page) || 1))
+  );
+
+  let request = admin
+    .from('company_subscriptions')
+    .select(
+      'company_id,plan_code,status,amount_kobo,current_period_start,current_period_end,last_payment_reference,companies!inner(id,name,owner_user_id,company_kind,created_at)',
+      { count: 'exact' }
+    )
+    .eq('companies.company_kind', 'customer');
+
+  if (query.trim()) {
+    request = request.ilike(
+      'companies.name',
+      '%' + query.trim().slice(0, 100) + '%'
+    );
+  }
+
+  const { data, error, count } = await request
+    .order('current_period_end', { ascending: false })
+    .order('company_id')
+    .range((current - 1) * size, current * size - 1);
+
+  if (error) {
+    return <p className="p-4 text-red-700">
+      Subscription records unavailable.
+    </p>;
+  }
+
+  const subscriptions = data || [];
+  const now = Date.now();
+
+  const ids = subscriptions.map(s => s.company_id);
+
+  const payments = ids.length
+    ? await admin
+        .from('billing_payment_attempts')
+        .select('company_id,reference,amount_kobo,paid_at,payment_provider')
+        .in('company_id', ids)
+        .eq('status', 'paid')
+        .order('paid_at', { ascending: false })
+        .limit(250)
+    : { data: [], error: null };
+
+  const box =
+    'rounded-xl border border-neutral-200 bg-white p-4 dark:bg-neutral-900 dark:border-neutral-800';
+
+  const input =
+    'rounded-lg border border-neutral-300 bg-transparent px-3 py-2 text-sm';
+
+  const button =
+    'rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700';
+
+  return (
+    <section className="w-full min-w-0 space-y-4">
+      <div className={box}>
+        <h2 className="text-lg font-semibold">
+          Customer subscriptions
+        </h2>
+
+        <p className="mt-1 text-sm text-neutral-500">
+          Customer packages, subscription validity and confirmed payments.
+        </p>
+
+        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            ['Matching companies', count ?? 0],
+            ['Active on this page', subscriptions.filter(
+              s => s.status === 'active' &&
+              new Date(s.current_period_end).getTime() > now
+            ).length],
+            ['Trials on this page', subscriptions.filter(
+              s => s.status === 'trialing' &&
+              new Date(s.current_period_end).getTime() > now
+            ).length],
+            ['Expired on this page', subscriptions.filter(
+              s => new Date(s.current_period_end).getTime() <= now
+            ).length],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-lg border p-3">
+              <p className="text-xs text-neutral-500">{label}</p>
+              <p className="mt-2 text-2xl font-bold">{value}</p>
+            </div>
+          ))}
+        </div>
+
+        <form action={searchSubscriptions}
+          className="mt-4 flex flex-wrap gap-2">
+          <input
+            name="q"
+            defaultValue={query}
+            placeholder="Search company name"
+            className={input + ' min-w-0 flex-1'}
+          />
+          <input type="hidden" name="page" value="1" />
+          <button className={button}>Search</button>
+        </form>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border bg-white dark:bg-neutral-900">
+        <table className="w-full min-w-[1100px] text-left text-xs">
+          <thead className="bg-neutral-50 dark:bg-neutral-800">
+            <tr>
+              <th className="p-3">Company</th>
+              <th className="p-3">Package</th>
+              <th className="p-3">Status</th>
+              <th className="p-3">Amount</th>
+              <th className="p-3">Payment reference</th>
+              <th className="p-3">Subscription start</th>
+              <th className="p-3 text-right">Expires</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {subscriptions.map(s => {
+              const company = Array.isArray(s.companies)
+                ? s.companies[0]
+                : s.companies;
+
+              const expired =
+                new Date(s.current_period_end).getTime() <= now;
+
+              const status =
+                expired && ['active', 'trialing'].includes(s.status)
+                  ? 'expired'
+                  : s.status;
+
+              const history = (payments.data || []).filter(
+                p => p.company_id === s.company_id
+              );
+
+              return (
+                <tr key={s.company_id}
+                  className="border-t align-top">
+                  <td className="p-3">
+                    <details>
+                      <summary className="cursor-pointer font-semibold text-red-600">
+                        {company?.name || 'Customer company'}
+                      </summary>
+
+                      <div className="mt-3 min-w-[240px] space-y-2 rounded-lg border p-3">
+                        <p><strong>Company ID:</strong> {s.company_id}</p>
+                        <p><strong>Registered:</strong> {date(company?.created_at)}</p>
+                        <p><strong>Package:</strong> {s.plan_code}</p>
+                        <p><strong>Status:</strong> {status}</p>
+                        <p><strong>Starts:</strong> {date(s.current_period_start)}</p>
+                        <p><strong>Expires:</strong> {date(s.current_period_end)}</p>
+
+                        <p className="border-t pt-2 font-semibold">
+                          Confirmed payment history
+                        </p>
+
+                        {payments.error ? (
+                          <p>Payment history unavailable.</p>
+                        ) : history.length ? (
+                          history.map(p => (
+                            <div key={p.reference}
+                              className="rounded border p-2">
+                              <p>{money(Number(p.amount_kobo))}</p>
+                              <p>{date(p.paid_at)}</p>
+                              <p>{p.payment_provider}</p>
+                              <p className="break-all">{p.reference}</p>
+                            </div>
+                          ))
+                        ) : (
+                          <p>No confirmed payment in loaded records.</p>
+                        )}
+                      </div>
+                    </details>
+                  </td>
+
+                  <td className="p-3 capitalize">{s.plan_code}</td>
+
+                  <td className="p-3">
+                    <span className={
+                      'rounded-full px-2 py-1 font-medium capitalize ' +
+                      (status === 'active'
+                        ? 'bg-green-100 text-green-800'
+                        : status === 'expired'
+                        ? 'bg-red-100 text-red-800'
+                        : 'bg-neutral-100 text-neutral-700')
+                    }>
+                      {status}
+                    </span>
+                  </td>
+
+                  <td className="p-3">
+                    {money(Number(s.amount_kobo))}
+                  </td>
+
+                  <td className="max-w-[230px] break-all p-3">
+                    {s.last_payment_reference || 'No reference'}
+                  </td>
+
+                  <td className="p-3">
+                    {date(s.current_period_start)}
+                  </td>
+
+                  <td className="p-3 text-right">
+                    {date(s.current_period_end)}
+                  </td>
+                </tr>
+              );
+            })}
+
+            {!subscriptions.length && (
+              <tr>
+                <td colSpan={7} className="p-8 text-center">
+                  No matching customer subscriptions.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-neutral-500">
+          Page {current} of {Math.max(1, Math.ceil((count || 0) / size))}
+        </p>
+
+        <form action={searchSubscriptions} className="flex gap-2">
+          <input type="hidden" name="q" value={query} />
+
+          <button
+            name="page"
+            value={current - 1}
+            disabled={current <= 1}
+            className={input + ' disabled:opacity-40'}
+          >
+            Previous
+          </button>
+
+          <button
+            name="page"
+            value={current + 1}
+            disabled={current * size >= (count || 0)}
+            className={input + ' disabled:opacity-40'}
+          >
+            Next
+          </button>
+        </form>
+      </div>
+    </section>
+  );
 }
