@@ -53,7 +53,7 @@ export default async function SubscriptionReview({
   }
 
   const { admin } = result.context;
-  const size = 25;
+  const size = 100;
   const current = Math.min(
     100000,
     Math.max(1, Math.floor(Number(page) || 1))
@@ -341,7 +341,7 @@ export default async function SubscriptionReview({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-neutral-500">
-          Page {current} of {Math.max(1, Math.ceil((count || 0) / size))}
+          Showing {subscriptions.length ? (current - 1) * size + 1 : 0}-{subscriptions.length ? (current - 1) * size + subscriptions.length : 0} of {count || 0} companies | Page {current} of {Math.max(1, Math.ceil((count || 0) / size))}
         </p>
 
         <form action={searchSubscriptions} className="flex gap-2">
