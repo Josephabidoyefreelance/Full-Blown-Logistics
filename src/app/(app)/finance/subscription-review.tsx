@@ -84,6 +84,27 @@ export default async function SubscriptionReview({
   }
 
   const subscriptions = data || [];
+
+    const ownerIds = [...new Set(
+      subscriptions.map(s => {
+        const company = Array.isArray(s.companies)
+          ? s.companies[0] : s.companies;
+        return String(company?.owner_user_id || '');
+      }).filter(Boolean)
+    )];
+
+    const owners = ownerIds.length
+      ? await admin.from('profiles')
+          .select('id,email')
+          .in('id', ownerIds)
+      : { data: [], error: null };
+
+    const ownerEmails = new Map(
+      (owners.data || []).map(p => [
+        String(p.id),
+        String(p.email || '')
+      ])
+    );
   const now = Date.now();
 
   const ids = subscriptions.map(s => s.company_id);
@@ -155,16 +176,28 @@ export default async function SubscriptionReview({
   download
   className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800"
 >
-  Download subscriptions
+  Download for Excel (CSV)
 </a>
         </form>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border bg-white dark:bg-neutral-900">
-        <table className="w-full min-w-[1100px] text-left text-xs">
-          <thead className="bg-neutral-50 dark:bg-neutral-800">
+      <div className="h-[min(620px,65dvh)] overflow-auto overscroll-contain rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+        <table className="w-full min-w-[1280px] table-fixed border-separate border-spacing-0 text-left text-xs">
+
+<colgroup>
+  <col style={{ width: '20%' }} />
+  <col style={{ width: '16%' }} />
+  <col style={{ width: '8%' }} />
+  <col style={{ width: '8%' }} />
+  <col style={{ width: '9%' }} />
+  <col style={{ width: '13%' }} />
+  <col style={{ width: '13%' }} />
+  <col style={{ width: '13%' }} />
+</colgroup>
+<thead className="sticky top-0 z-10 bg-neutral-50 shadow-sm dark:bg-neutral-800">
             <tr>
               <th className="p-3">Company</th>
+   <th className="p-3">Email</th>
               <th className="p-3">Package</th>
               <th className="p-3">Status</th>
               <th className="p-3">Amount</th>
@@ -194,7 +227,7 @@ export default async function SubscriptionReview({
 
               return (
                 <tr key={s.company_id}
-                  className="border-t border-neutral-200 align-middle dark:border-neutral-800">
+                  className="align-middle hover:bg-neutral-50 dark:hover:bg-neutral-800/40 [&>td]:border-b [&>td]:border-neutral-200 dark:[&>td]:border-neutral-800 [&>td]:break-words">
                   <td className="p-3">
                     <SubscriptionModal name={company?.name || 'Customer company'}>
 
@@ -228,6 +261,17 @@ export default async function SubscriptionReview({
                       </div>
                     </SubscriptionModal>
                   </td>
+<td className="p-3">
+  <span
+    className="block truncate"
+    title={ownerEmails.get(String(company?.owner_user_id)) || ''}
+  >
+    {owners.error
+      ? 'Unavailable'
+      : ownerEmails.get(String(company?.owner_user_id)) || 'Not recorded'}
+  </span>
+</td>
+
 
                   <td className="p-3 capitalize">{s.plan_code}</td>
 
@@ -265,7 +309,7 @@ export default async function SubscriptionReview({
 
             {!subscriptions.length && (
               <tr>
-                <td colSpan={7} className="p-8 text-center">
+                <td colSpan={8} className="p-8 text-center">
                   No matching customer subscriptions.
                 </td>
               </tr>
