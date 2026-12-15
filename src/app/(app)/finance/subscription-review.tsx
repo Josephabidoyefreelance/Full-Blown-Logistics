@@ -1,3 +1,4 @@
+import SubscriptionModal from './subscription-modal';
 import { requireAdminContext } from '@/lib/admin-security';
 
 import { redirect } from 'next/navigation';
@@ -149,6 +150,13 @@ export default async function SubscriptionReview({
           />
           <input type="hidden" name="page" value="1" />
           <button className={button}>Search</button>
+<a
+  href="/api/admin/subscriptions/export"
+  download
+  className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800"
+>
+  Download subscriptions
+</a>
         </form>
       </div>
 
@@ -186,14 +194,11 @@ export default async function SubscriptionReview({
 
               return (
                 <tr key={s.company_id}
-                  className="border-t align-top">
+                  className="border-t border-neutral-200 align-middle dark:border-neutral-800">
                   <td className="p-3">
-                    <details>
-                      <summary className="cursor-pointer font-semibold text-red-600">
-                        {company?.name || 'Customer company'}
-                      </summary>
+                    <SubscriptionModal name={company?.name || 'Customer company'}>
 
-                      <div className="mt-3 min-w-[240px] space-y-2 rounded-lg border p-3">
+                      <div className="space-y-3">
                         <p><strong>Company ID:</strong> {s.company_id}</p>
                         <p><strong>Registered:</strong> {date(company?.created_at)}</p>
                         <p><strong>Package:</strong> {s.plan_code}</p>
@@ -221,7 +226,7 @@ export default async function SubscriptionReview({
                           <p>No confirmed payment in loaded records.</p>
                         )}
                       </div>
-                    </details>
+                    </SubscriptionModal>
                   </td>
 
                   <td className="p-3 capitalize">{s.plan_code}</td>
