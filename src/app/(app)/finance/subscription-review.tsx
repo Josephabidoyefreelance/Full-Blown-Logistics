@@ -1,3 +1,4 @@
+import SubscriptionActivation from './subscription-activation';
 import SubscriptionModal from './subscription-modal';
 import { requireAdminContext } from '@/lib/admin-security';
 
@@ -182,18 +183,19 @@ export default async function SubscriptionReview({
       </div>
 
       <div className="h-[min(620px,65dvh)] overflow-auto overscroll-contain rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-        <table className="w-full min-w-[1280px] table-fixed border-separate border-spacing-0 text-left text-xs">
+        <table className="w-full min-w-[1440px] table-fixed border-separate border-spacing-0 text-left text-xs">
 
 <colgroup>
-  <col style={{ width: '20%' }} />
-  <col style={{ width: '16%' }} />
-  <col style={{ width: '8%' }} />
-  <col style={{ width: '8%' }} />
-  <col style={{ width: '9%' }} />
-  <col style={{ width: '13%' }} />
-  <col style={{ width: '13%' }} />
-  <col style={{ width: '13%' }} />
-</colgroup>
+    <col style={{ width: '17%' }} />
+    <col style={{ width: '16%' }} />
+    <col style={{ width: '8%' }} />
+    <col style={{ width: '8%' }} />
+    <col style={{ width: '8%' }} />
+    <col style={{ width: '10%' }} />
+    <col style={{ width: '11%' }} />
+    <col style={{ width: '11%' }} />
+    <col style={{ width: '11%' }} />
+  </colgroup>
 <thead className="sticky top-0 z-10 bg-neutral-50 shadow-sm dark:bg-neutral-800">
             <tr>
               <th className="p-3">Company</th>
@@ -203,7 +205,7 @@ export default async function SubscriptionReview({
               <th className="p-3">Amount</th>
               <th className="p-3">Payment reference</th>
               <th className="p-3">Subscription start</th>
-              <th className="p-3 text-right">Expires</th>
+              <th className="p-3 text-right">Expires</th><th className="p-3 text-center">Activation</th>
             </tr>
           </thead>
 
@@ -303,13 +305,21 @@ export default async function SubscriptionReview({
                   <td className="p-3 text-right">
                     {date(s.current_period_end)}
                   </td>
+<td className="p-3 text-center">
+  <SubscriptionActivation
+    companyId={String(s.company_id)}
+    companyName={company?.name || 'Customer company'}
+    currentPlan={String(s.plan_code)}
+  />
+</td>
+
                 </tr>
               );
             })}
 
             {!subscriptions.length && (
               <tr>
-                <td colSpan={8} className="p-8 text-center">
+                <td colSpan={9} className="p-8 text-center">
                   No matching customer subscriptions.
                 </td>
               </tr>
