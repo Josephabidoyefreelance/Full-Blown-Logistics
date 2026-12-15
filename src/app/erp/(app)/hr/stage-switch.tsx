@@ -3,7 +3,7 @@
 import { useTransition } from 'react';
 import { updateApplicantStage } from './actions';
 
-const STAGE_OPTIONS = ['Screening', 'Interview', 'Offer'];
+const STAGE_OPTIONS = ['Screening', 'Interview', 'Offer', 'Hired'];
 const STAGE_COLORS: Record<string, string> = {
   Screening: '#2563c7',
   Interview: '#ca8a04',
