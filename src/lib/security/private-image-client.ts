@@ -1,14 +1,17 @@
 type PrivateBucket =
   | 'logos'
   | 'avatars'
+  | 'invoice-logos'
   | 'jaad-invoice-logos';
 
 export async function resolvePrivateImage(
   bucket: PrivateBucket,
-  path: string
+  path: string,
+  invoiceId?: string
 ): Promise<string | null> {
   try {
     const params = new URLSearchParams({ bucket, path });
+    if (invoiceId) params.set('invoiceId', invoiceId);
 
     const response = await fetch(
       `/api/customer/private-image?${params}`,
@@ -32,7 +35,8 @@ export async function resolvePrivateImage(
 }
 
 export async function resolvePrivateImageLocator(
-  source: string
+  source: string,
+  invoiceId?: string
 ): Promise<string | null> {
   const origin = (
     process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''
@@ -43,6 +47,7 @@ export async function resolvePrivateImageLocator(
   const buckets: PrivateBucket[] = [
     'logos',
     'avatars',
+    'invoice-logos',
     'jaad-invoice-logos',
   ];
 
@@ -53,7 +58,8 @@ export async function resolvePrivateImageLocator(
     if (source.startsWith(prefix)) {
       return resolvePrivateImage(
         bucket,
-        source.slice(prefix.length)
+        source.slice(prefix.length),
+        invoiceId
       );
     }
   }
