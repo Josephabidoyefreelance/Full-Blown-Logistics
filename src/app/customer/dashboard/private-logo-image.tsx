@@ -13,15 +13,18 @@ import {
 type Props =
   Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & {
     src: string;
+    invoiceId?: string;
   };
 
 export default function PrivateLogoImage({
   src,
+  invoiceId,
   alt,
   ...props
 }: Props) {
   const [image, setImage] = useState<{
     source: string;
+    invoiceId?: string;
     url: string;
   } | null>(null);
 
@@ -29,10 +32,10 @@ export default function PrivateLogoImage({
     let active = true;
 
     async function refresh() {
-      const url = await resolvePrivateImageLocator(src);
+      const url = await resolvePrivateImageLocator(src, invoiceId);
 
       if (active) {
-        setImage(url ? { source: src, url } : null);
+        setImage(url ? { source: src, invoiceId, url } : null);
       }
     }
 
@@ -47,9 +50,9 @@ export default function PrivateLogoImage({
       active = false;
       window.clearInterval(timer);
     };
-  }, [src]);
+  }, [src, invoiceId]);
 
-  if (!image || image.source !== src) {
+  if (!image || image.source !== src || image.invoiceId !== invoiceId) {
     return (
       <span
         role="img"

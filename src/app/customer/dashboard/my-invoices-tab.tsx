@@ -1,5 +1,6 @@
 'use client';
 import CustomerDocumentBranding from './customer-document-branding';
+import PrivateLogoImage from './private-logo-image';
 
 import { formatRecordedMoney } from '@/lib/recorded-money';
 import { useEffect, useState } from 'react';
@@ -30,6 +31,7 @@ type OwnInvoice = {
   total: number;
   status: string;
   currency: string | null;
+  created_at: string | null;
 };
 
 const STATUS_OPTIONS = ['Unpaid', 'Pending', 'Paid'];
@@ -70,12 +72,12 @@ function OwnInvoiceDetail({
 
   async function handleStatusChange(next: string) {
     setSavingStatus(true);
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('customer_own_invoices')
       .update({ status: next })
-      .eq('id', invoice.id);
+      .eq('id', invoice.id).select('id').maybeSingle();
     setSavingStatus(false);
-    if (!error) {
+    if (!error && data?.id === invoice.id) {
       setStatus(next);
       onStatusChange(invoice.id, next);
     }
@@ -85,7 +87,8 @@ function OwnInvoiceDetail({
     window.print();
   }
 
-  const issueDate = new Date().toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
+  const issued = invoice.created_at ? new Date(invoice.created_at) : null;
+  const issueDate = issued && Number.isFinite(issued.getTime()) ? issued.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Not recorded';
   const sym = symbolFor(invoice.currency);
 
   return (
@@ -122,7 +125,9 @@ function OwnInvoiceDetail({
 
         <div className="mb-8 flex items-start justify-between border-b border-neutral-200 pb-6">
           <div>
-            <CustomerDocumentBranding />
+            {invoice.logo_url?.startsWith(`${(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/$/, '')}/storage/v1/object/public/invoice-logos/`) ? (
+              <PrivateLogoImage src={invoice.logo_url} invoiceId={invoice.id} alt="Invoice logo" className="h-[80px] w-[160px] object-contain" />
+            ) : <CustomerDocumentBranding />}
           </div>
           <div className="text-right">
             <div className="text-xl font-bold uppercase tracking-wide text-neutral-900">Invoice</div>
@@ -251,7 +256,7 @@ export default function MyInvoicesTab({
     setLoading(true);
     const { data } = await supabase
       .from('customer_own_invoices')
-      .select('id, invoice_no, client_name, logo_url, subtotal, tax, total, status, currency')
+      .select('id, invoice_no, client_name, logo_url, subtotal, tax, total, status, currency, created_at')
       .order('created_at', { ascending: false });
     setInvoices(data ?? []);
     setLoading(false);

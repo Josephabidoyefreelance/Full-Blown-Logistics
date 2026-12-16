@@ -49,7 +49,7 @@ export async function GET() {
       try {
         let request = admin
           .from('company_subscriptions')
-          .select('company_id,plan_code,status,amount_kobo,last_payment_reference,current_period_start,current_period_end,companies!inner(name,company_kind,created_at)')
+          .select('company_id,plan_code,status,admin_suspended,amount_kobo,last_payment_reference,current_period_start,current_period_end,companies!inner(name,company_kind,created_at)')
           .eq('companies.company_kind', 'customer')
           .order('company_id')
           .limit(size);
@@ -75,6 +75,7 @@ export async function GET() {
             new Date(row.current_period_end).getTime() <= now;
 
           const status =
+            row.admin_suspended === true ? 'deactivated' :
             expired && ['active', 'trialing'].includes(row.status)
               ? 'expired'
               : row.status;

@@ -51,6 +51,11 @@ export async function getActorContext(): Promise<ContextResult> {
     };
   }
 
+  const verified = await sessionClient.rpc('jaad_admin_session_is_verified');
+  if (verified.error || verified.data !== true || authData.user.is_anonymous) {
+    return { ok: false, code: 'FORBIDDEN', error: 'Verified administrator session required.' };
+  }
+
   let admin: SupabaseClient;
   try {
     admin = createServiceRoleClient();

@@ -11,7 +11,9 @@ import type { CustomerModule } from '@/lib/billing/plans';
 export async function mayUseSharedApiModule(module: CustomerModule): Promise<boolean> {
   const db = await createClient();
   const { data: { user }, error: authError } = await db.auth.getUser();
-  if (authError || !user) return false;
+  if (authError || !user || user.is_anonymous) return false;
+  const verified = await db.rpc('jaad_admin_session_is_verified');
+  if (verified.error || verified.data !== true) return false;
 
   const { data: adminCompanyId, error: companyError } = await db.rpc('jaad_current_company_id');
   const { data: superAdmin, error: superAdminError } = await db.rpc('jaad_current_user_is_super_admin');
