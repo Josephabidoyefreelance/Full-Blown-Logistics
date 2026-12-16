@@ -35,7 +35,8 @@ export async function verifyAndActivateBankTransfer(
   const { data: attempt, error } = await admin.from('billing_payment_attempts')
     .select('id, company_id, plan_code, amount_kobo, currency, reference, status, payment_provider')
     .eq('reference', reference).maybeSingle();
-  if (error || !attempt) return { ok: false, message: 'Payment reference was not found.' };
+  if (error) return { ok: false, pending: true, message: 'Billing lookup temporarily unavailable.' };
+  if (!attempt) return { ok: false, message: 'Payment reference was not found.' };
   if (attempt.payment_provider !== 'flutterwave') return { ok: false, message: 'Payment provider mismatch.' };
   if (expectedCompanyId && expectedCompanyId !== attempt.company_id) return { ok: false, message: 'Company mismatch.' };
   if (attempt.status === 'paid') return { ok: true, alreadyPaid: true, companyId: attempt.company_id, planCode: attempt.plan_code };
@@ -46,14 +47,14 @@ export async function verifyAndActivateBankTransfer(
     const endpoint = transactionId != null && /^\d+$/.test(String(transactionId))
       ? `https://api.flutterwave.com/v3/transactions/${encodeURIComponent(String(transactionId))}/verify`
       : `https://api.flutterwave.com/v3/transactions/verify_by_reference?tx_ref=${encodeURIComponent(reference)}`;
-    const response = await fetch(endpoint, { headers: { Authorization: `Bearer ${secret}` }, cache: 'no-store' });
+    const response = await fetch(endpoint, { headers: { Authorization: `Bearer ${secret}` }, cache: 'no-store', signal: AbortSignal.timeout(15000) });
     const payload = await response.json().catch(() => null) as { status?: string; data?: VerifiedTransaction } | null;
     if (!response.ok || payload?.status !== 'success' || !payload.data)
       return { ok: false, pending: true, message: 'Flutterwave verification is not available yet.' };
     const tx = payload.data;
     if (tx.status !== 'successful') return { ok: false, pending: true, message: 'Payment is not confirmed.' };
     if (tx.tx_ref !== attempt.reference || tx.currency !== 'NGN' || attempt.currency !== 'NGN' ||
-        Number(tx.amount) * 100 !== Number(attempt.amount_kobo))
+        (!Number.isFinite(Number(tx.amount)) || Math.round(Number(tx.amount) * 100) !== Number(attempt.amount_kobo)))
       return { ok: false, message: 'Payment reference, currency or amount mismatch.' };
     if (tx.payment_type !== 'bank_transfer') return { ok: false, message: 'Only verified bank transfers are accepted.' };
     const { error: activationError } = await admin.rpc('jaad_activate_subscription_from_payment', {

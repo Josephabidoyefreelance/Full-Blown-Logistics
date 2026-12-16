@@ -80,7 +80,8 @@ export async function updateInvoiceStatus(id: string, status: string) {
 export async function updateExpenseStatus(id: string, status: string) {
   if (!id || !validExpenseStatus(status)) return { error: 'Invalid expense status.' };
   const supabase = await createClient();
-  const { data, error } = await supabase.from('expenses').update({ status }).eq('id', id).select('id').maybeSingle();
+  const { companyId } = await loadInternalMoney(supabase);
+  const { data, error } = await supabase.from('expenses').update({ status }).eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
   if (!data) return { error: 'Expense was not updated. Check the record and database permissions.' };
   revalidateFinance();
@@ -90,7 +91,8 @@ export async function updateExpenseStatus(id: string, status: string) {
 export async function updatePurchaseOrderStatus(id: string, status: string) {
   if (!id || !validPOStatus(status)) return { error: 'Invalid purchase order status.' };
   const supabase = await createClient();
-  const { data, error } = await supabase.from('purchase_orders').update({ status }).eq('id', id).select('id').maybeSingle();
+  const { companyId } = await loadInternalMoney(supabase);
+  const { data, error } = await supabase.from('purchase_orders').update({ status }).eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
   if (!data) return { error: 'Purchase order was not updated. Check the record and database permissions.' };
   revalidateFinance();
@@ -100,7 +102,8 @@ export async function updatePurchaseOrderStatus(id: string, status: string) {
 export async function updateQuotationStatus(id: string, status: string) {
   if (!id || !validQuoteStatus(status)) return { error: 'Invalid quotation status.' };
   const supabase = await createClient();
-  const { data, error } = await supabase.from('quotations').update({ status }).eq('id', id).select('id').maybeSingle();
+  const { companyId } = await loadInternalMoney(supabase);
+  const { data, error } = await supabase.from('quotations').update({ status }).eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
   if (!data) return { error: 'Quotation was not updated. Check the record and database permissions.' };
   revalidateFinance();

@@ -16,6 +16,9 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Please sign in to manage your company package.' }, { status: 401 });
 
+  const { data: verified, error: verificationError } = await supabase.rpc('jaad_customer_session_is_verified');
+  if (verificationError || verified !== true) return NextResponse.json({ error: 'Verified customer session required.' }, { status: 403 });
+
   const body = await request.json().catch(() => ({})) as { planCode?: unknown };
   if (!isPlanCode(body.planCode)) {
     return NextResponse.json({ error: 'Choose a valid JAAD package.' }, { status: 400 });
@@ -26,7 +29,7 @@ export async function POST(request: Request) {
   if (!workspace) return NextResponse.json({
     error: 'Select an authorized customer workspace before starting checkout.',
   }, { status: 409 });
-  if (!workspace.isBillingOwner) return NextResponse.json({
+  if (workspace.user.id !== user.id || !workspace.isBillingOwner) return NextResponse.json({
     error: 'Only the owner of this customer workspace can subscribe or renew.',
   }, { status: 403 });
   const email = user.email;
@@ -91,6 +94,7 @@ export async function POST(request: Request) {
         customizations: { title: 'JAAD Logistics ERP', description: `${plan.name} subscription` },
       }),
       cache: 'no-store',
+      signal: AbortSignal.timeout(15000),
     });
     const result = await flutterwaveResponse.json().catch(() => null) as
       | { status?: string; message?: string; data?: { link?: string } } | null;
@@ -102,7 +106,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Flutterwave could not start bank-transfer checkout. Check your Flutterwave account payment-method settings.' }, { status: 502 });
     }
 
-    await admin.from('billing_payment_attempts').update({ checkout_url: checkoutUrl }).eq('id', attempt.id);
+    const url = new URL(checkoutUrl);
+    if (url.protocol !== 'https:' || url.hostname !== 'checkout.flutterwave.com' || url.username || url.password) throw new Error('Unexpected checkout destination');
+    const { error: saveError } = await admin.from('billing_payment_attempts').update({ checkout_url: checkoutUrl }).eq('id', attempt.id);
+    if (saveError) return NextResponse.json({ error: 'Could not save checkout. Contact support before retrying.' }, { status: 503 });
     return NextResponse.json({ authorizationUrl: checkoutUrl });
   } catch (error) {
     await admin.from('billing_payment_attempts')
