@@ -24,7 +24,9 @@ export async function setLeaveStatus(id:string,status:string){
   const s=await createClient();
   const {data:leave,error:readError}=await s.from('leave_requests').select('employee_id,from_date,to_date').eq('id',id).eq('company_id', tenantCompanyId).maybeSingle();
   if(readError)return{error:readError.message};
-  const {error}=await s.from('leave_requests').update({status}).eq('id',id).eq('company_id', tenantCompanyId);
+  if(!leave)return{error:'Leave request not found.'};
+  const {data:updated,error}=await s.from('leave_requests').update({status}).eq('id',id).eq('company_id', tenantCompanyId).select('id').maybeSingle();
+  if(!error&&!updated)return{error:'Leave request not found.'};
   if(error)return{error:error.message.includes('check constraint')||error.message.includes('violates check constraint')?'The database does not yet allow this leave status. Run the included SQL migration, then try again.':error.message};
   if(leave?.employee_id){
     if(status==='Approved'){
@@ -78,7 +80,7 @@ export async function createLeaveRequest(fd:FormData){
   const tenantAccess = await requireCustomerModule('hr');
   if (!tenantAccess.ok) return { error: 'Customer subscription or module access required.' };
   const tenantCompanyId = tenantAccess.context.companyId;
-const s=await createClient();const employee_name=String(fd.get('employee_name')||'').trim();const employee_id=String(fd.get('employee_id')||'').trim()||null;const leave_type=String(fd.get('leave_type')||'').trim();const from_date=String(fd.get('from_date')||'').trim();const to_date=String(fd.get('to_date')||'').trim();const reason=String(fd.get('reason')||'').trim()||null;if(!employee_name||!leave_type||!from_date||!to_date)return{error:'Employee, type and dates are required.'};const{error}=await s.from('leave_requests').insert({ company_id: tenantCompanyId,employee_id,employee_name,leave_type,from_date,to_date,status:'Pending',reason});if(error)return{error:error.message};revalidatePath('/customer/dashboard/workspace/hr');return{error:null};}
+const s=await createClient();const employee_name=String(fd.get('employee_name')||'').trim();const employee_id=String(fd.get('employee_id')||'').trim()||null;const leave_type=String(fd.get('leave_type')||'').trim();const from_date=String(fd.get('from_date')||'').trim();const to_date=String(fd.get('to_date')||'').trim();const reason=String(fd.get('reason')||'').trim()||null;if(!employee_name||!leave_type||!from_date||!to_date)return{error:'Employee, type and dates are required.'};if(from_date>to_date)return{error:'Leave end date must not precede start date.'};const{error}=await s.from('leave_requests').insert({ company_id: tenantCompanyId,employee_id,employee_name,leave_type,from_date,to_date,status:'Pending',reason});if(error)return{error:error.message};revalidatePath('/customer/dashboard/workspace/hr');return{error:null};}
 export async function createCareerPosting(fd:FormData){
   const tenantAccess = await requireCustomerModule('hr');
   if (!tenantAccess.ok) return { error: 'Customer subscription or module access required.' };

@@ -280,8 +280,9 @@ export async function updateInsuranceExpiry(id: string, insurance_expiry: string
   const s = await createClient();
   const { data: { user } } = await s.auth.getUser();
   if (!user) return { error: 'Authentication required.' };
-  const { error } = await s.from('fleet_vehicles').update({ insurance_expiry: insurance_expiry || null }).eq('id', id).eq('company_id', tenantCompanyId);
-  if (!error) revalidatePath('/fleet');
+  const { data: updated, error } = await s.from('fleet_vehicles').update({ insurance_expiry: insurance_expiry || null }).eq('id', id).eq('company_id', tenantCompanyId).select('id').maybeSingle();
+  if (!error && !updated) return { error: 'Vehicle not found in your workspace.' };
+  if (!error) revalidatePath('/customer/dashboard/workspace/fleet');
   return { error: error?.message ?? null };
 }
 export async function updateInsurer(id: string, insurer: string) {
@@ -293,7 +294,8 @@ export async function updateInsurer(id: string, insurer: string) {
   const s = await createClient();
   const { data: { user } } = await s.auth.getUser();
   if (!user) return { error: 'Authentication required.' };
-  const { error } = await s.from('fleet_vehicles').update({ insurer: insurer.trim() || null }).eq('id', id).eq('company_id', tenantCompanyId);
-  if (!error) revalidatePath('/fleet');
+  const { data: updated, error } = await s.from('fleet_vehicles').update({ insurer: insurer.trim() || null }).eq('id', id).eq('company_id', tenantCompanyId).select('id').maybeSingle();
+  if (!error && !updated) return { error: 'Vehicle not found in your workspace.' };
+  if (!error) revalidatePath('/customer/dashboard/workspace/fleet');
   return { error: error?.message ?? null };
 }

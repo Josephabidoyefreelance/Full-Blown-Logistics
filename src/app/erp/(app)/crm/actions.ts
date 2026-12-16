@@ -9,6 +9,7 @@ const VALID_LEAD_STATUSES = ['New', 'Contacted', 'Qualified', 'Proposal Sent', '
 export async function createLead(formData: FormData) {
   const supabase = await createClient();
   const value = Number(formData.get('value') || 0);
+  if (!Number.isFinite(value) || value < 0) return { error: 'Invalid lead value.' };
 
   const money = await loadInternalMoney(supabase);
   const { error } = await supabase.from('leads').insert({
@@ -36,8 +37,10 @@ export async function createLead(formData: FormData) {
 export async function updateLeadStatus(id: string, status: string) {
   if (!id || !VALID_LEAD_STATUSES.includes(status)) return { error: 'Invalid lead status.' };
   const supabase = await createClient();
-  const { error } = await supabase.from('leads').update({ status }).eq('id', id);
+  const { companyId } = await loadInternalMoney(supabase);
+  const { data: updated, error } = await supabase.from('leads').update({ status }).eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
+  if (!updated) return { error: 'Lead not found in your workspace.' };
   revalidatePath('/crm');
   revalidatePath('/dashboard');
   return { error: null };
@@ -45,25 +48,31 @@ export async function updateLeadStatus(id: string, status: string) {
 
 export async function updateLeadPriority(id: string, priority: string) {
   const supabase = await createClient();
-  const { error } = await supabase.from('leads').update({ priority }).eq('id', id);
+  const { companyId } = await loadInternalMoney(supabase);
+  const { data: updated, error } = await supabase.from('leads').update({ priority }).eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
+  if (!updated) return { error: 'Lead not found in your workspace.' };
   revalidatePath('/crm');
   return { error: null };
 }
 
 export async function updateLeadAssignedTo(id: string, assignedTo: string | null) {
   const supabase = await createClient();
-  const { error } = await supabase.from('leads').update({ assigned_to: assignedTo }).eq('id', id);
+  const { companyId } = await loadInternalMoney(supabase);
+  const { data: updated, error } = await supabase.from('leads').update({ assigned_to: assignedTo }).eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
+  if (!updated) return { error: 'Lead not found in your workspace.' };
   revalidatePath('/crm');
   return { error: null };
 }
 
 export async function updateLeadDetails(id: string, formData: FormData) {
   const supabase = await createClient();
+  const { companyId } = await loadInternalMoney(supabase);
   const value = Number(formData.get('value') || 0);
+  if (!Number.isFinite(value) || value < 0) return { error: 'Invalid lead value.' };
 
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('leads')
     .update({
       company: String(formData.get('company')),
@@ -76,9 +85,10 @@ export async function updateLeadDetails(id: string, formData: FormData) {
       destination: String(formData.get('destination') || ''),
       value,
     })
-    .eq('id', id);
+    .eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
 
   if (error) return { error: error.message };
+  if (!updated) return { error: 'Lead not found in your workspace.' };
   revalidatePath('/crm');
   return { error: null };
 }

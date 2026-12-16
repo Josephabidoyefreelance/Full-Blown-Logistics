@@ -18,6 +18,7 @@ export async function createLead(formData: FormData) {
   if (!tenant) return { error: 'CRM access denied.' };
   const supabase = await createClient();
   const value = Number(formData.get('value') || 0);
+  if (!Number.isFinite(value) || value < 0) return { error: 'Invalid lead value.' };
 
   const money = await loadWorkspaceMoney(supabase, tenant.companyId);
   const { error } = await supabase.from('leads').insert({
@@ -47,8 +48,9 @@ export async function updateLeadStatus(id: string, status: string) {
   if (!tenant) return { error: 'CRM access denied.' };
   if (!id || !VALID_LEAD_STATUSES.includes(status)) return { error: 'Invalid lead status.' };
   const supabase = await createClient();
-  const { error } = await supabase.from('leads').update({ status }).eq('id', id).eq('company_id', tenant.companyId);
+  const { data: updated, error } = await supabase.from('leads').update({ status }).eq('id', id).eq('company_id', tenant.companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
+  if (!updated) return { error: 'Lead not found in your workspace.' };
   revalidatePath('/customer/dashboard/workspace/crm');
   revalidatePath('/customer/dashboard/workspace');
   return { error: null };
@@ -58,8 +60,9 @@ export async function updateLeadPriority(id: string, priority: string) {
   const tenant = await crmTenant();
   if (!tenant) return { error: 'CRM access denied.' };
   const supabase = await createClient();
-  const { error } = await supabase.from('leads').update({ priority }).eq('id', id).eq('company_id', tenant.companyId);
+  const { data: updated, error } = await supabase.from('leads').update({ priority }).eq('id', id).eq('company_id', tenant.companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
+  if (!updated) return { error: 'Lead not found in your workspace.' };
   revalidatePath('/customer/dashboard/workspace/crm');
   return { error: null };
 }
@@ -79,8 +82,9 @@ export async function updateLeadAssignedTo(id: string, assignedTo: string | null
       .maybeSingle();
     if (staffError || !staff) return { error: 'Assignee is not an active member of this company.' };
   }
-  const { error } = await supabase.from('leads').update({ assigned_to: assignedTo }).eq('id', id).eq('company_id', tenant.companyId);
+  const { data: updated, error } = await supabase.from('leads').update({ assigned_to: assignedTo }).eq('id', id).eq('company_id', tenant.companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
+  if (!updated) return { error: 'Lead not found in your workspace.' };
   revalidatePath('/customer/dashboard/workspace/crm');
   return { error: null };
 }
@@ -90,8 +94,9 @@ export async function updateLeadDetails(id: string, formData: FormData) {
   if (!tenant) return { error: 'CRM access denied.' };
   const supabase = await createClient();
   const value = Number(formData.get('value') || 0);
+  if (!Number.isFinite(value) || value < 0) return { error: 'Invalid lead value.' };
 
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('leads')
     .update({
       company: String(formData.get('company')),
@@ -104,9 +109,10 @@ export async function updateLeadDetails(id: string, formData: FormData) {
       destination: String(formData.get('destination') || ''),
       value,
     })
-    .eq('id', id).eq('company_id', tenant.companyId);
+    .eq('id', id).eq('company_id', tenant.companyId).select('id').maybeSingle();
 
   if (error) return { error: error.message };
+  if (!updated) return { error: 'Lead not found in your workspace.' };
   revalidatePath('/customer/dashboard/workspace/crm');
   return { error: null };
 }

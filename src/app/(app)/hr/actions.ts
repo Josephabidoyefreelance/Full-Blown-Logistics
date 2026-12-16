@@ -8,7 +8,9 @@ export async function setLeaveStatus(id:string,status:string){
   const s=await createClient();
   const {data:leave,error:readError}=await s.from('leave_requests').select('employee_id,from_date,to_date').eq('id',id).maybeSingle();
   if(readError)return{error:readError.message};
-  const {error}=await s.from('leave_requests').update({status}).eq('id',id);
+  if(!leave)return{error:'Leave request not found.'};
+  const {data:updated,error}=await s.from('leave_requests').update({status}).eq('id',id).select('id').maybeSingle();
+  if(!error&&!updated)return{error:'Leave request not found.'};
   if(error)return{error:error.message.includes('check constraint')||error.message.includes('violates check constraint')?'The database does not yet allow this leave status. Run the included SQL migration, then try again.':error.message};
   if(leave?.employee_id){
     if(status==='Approved'){
@@ -44,7 +46,7 @@ export async function updateEmployee(id:string,fd:FormData){
   }catch(e:any){return{error:e?.message||'Unable to update employee.'}}
 }
 
-export async function createLeaveRequest(fd:FormData){const s=await createClient();const employee_name=String(fd.get('employee_name')||'').trim();const employee_id=String(fd.get('employee_id')||'').trim()||null;const leave_type=String(fd.get('leave_type')||'').trim();const from_date=String(fd.get('from_date')||'').trim();const to_date=String(fd.get('to_date')||'').trim();const reason=String(fd.get('reason')||'').trim()||null;if(!employee_name||!leave_type||!from_date||!to_date)return{error:'Employee, type and dates are required.'};const{error}=await s.from('leave_requests').insert({employee_id,employee_name,leave_type,from_date,to_date,status:'Pending',reason});if(error)return{error:error.message};revalidatePath('/hr');return{error:null};}
+export async function createLeaveRequest(fd:FormData){const s=await createClient();const employee_name=String(fd.get('employee_name')||'').trim();const employee_id=String(fd.get('employee_id')||'').trim()||null;const leave_type=String(fd.get('leave_type')||'').trim();const from_date=String(fd.get('from_date')||'').trim();const to_date=String(fd.get('to_date')||'').trim();const reason=String(fd.get('reason')||'').trim()||null;if(!employee_name||!leave_type||!from_date||!to_date)return{error:'Employee, type and dates are required.'};if(from_date>to_date)return{error:'Leave end date must not precede start date.'};const{error}=await s.from('leave_requests').insert({employee_id,employee_name,leave_type,from_date,to_date,status:'Pending',reason});if(error)return{error:error.message};revalidatePath('/hr');return{error:null};}
 export async function createCareerPosting(fd:FormData){const s=await createClient();const title=String(fd.get('title')||'').trim();const location=String(fd.get('location')||'Lagos, Nigeria').trim();const employment_type=String(fd.get('employment_type')||'Full-time').trim();const description=String(fd.get('description')||'').trim();if(!title||!description)return{error:'Title and description are required.'};const{error}=await s.from('career_postings').insert({title,location,employment_type,description});if(error)return{error:error.message};revalidatePath('/hr');return{error:null};}
 export async function removeCareerPosting(id:string){const s=await createClient();const{error}=await s.from('career_postings').delete().eq('id',id);if(error)return{error:error.message};revalidatePath('/hr');return{error:null};}
 export async function castEmployeeRating(id: string, ratings: { appearance: number; behavior: number; communication: number; teamwork: number; reliability: number; leadership: number }) {
