@@ -83,6 +83,29 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user) {
+    // JAAD_CUSTOMER_API_AUTH_RESPONSE
+    if (
+      pathname === '/api/customer' ||
+      pathname.startsWith('/api/customer/')
+    ) {
+      const denied = NextResponse.json(
+        { error: 'Authentication required' },
+        {
+          status: 401,
+          headers: {
+            'Cache-Control': 'private, no-store',
+            'X-Content-Type-Options': 'nosniff'
+          }
+        }
+      );
+
+      for (const cookie of response.cookies.getAll()) {
+        denied.cookies.set(cookie);
+      }
+
+      return denied;
+    }
+
     // Do not redirect public login or signup pages.
     // Keep admin and customer authentication separate.
     const url = request.nextUrl.clone();
