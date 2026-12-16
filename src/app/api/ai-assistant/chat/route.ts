@@ -1,3 +1,6 @@
+import { mayUseSharedApiModule } from '@/lib/security/shared-api-access';
+import { requireCustomerModule } from '@/lib/customer-tenant';
+import { listAiModels } from '@/lib/security/ai-model-catalog';
 import { createClient } from '@/lib/supabase/server';
 import { NextRequest, NextResponse } from "next/server";
 
@@ -56,6 +59,8 @@ export async function POST(request: NextRequest) {
   const { data: { user }, error: sessionError } = await supabase.auth.getUser();
   if (sessionError || !user) return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
 
+  const adminAllowed = await mayUseSharedApiModule('ai-chat');
+  if (!adminAllowed && !(await requireCustomerModule('ai-chat')).ok) return fail('AI access denied', 403);
   let provider: Provider;
   let messages: ChatMessage[];
   let userText = "";
@@ -90,9 +95,7 @@ export async function POST(request: NextRequest) {
   if (!["openai", "claude", "gemini"].includes(provider)) return fail("Choose a supported AI provider.");
   if (!model.trim()) return fail("Choose an AI model first.");
   // Validate the selected model against the provider's current model list before sending a request.
-  const modelListUrl = new URL("/api/ai-assistant/models", request.url);
-  modelListUrl.searchParams.set("provider", provider);
-  const modelListResponse = await fetch(modelListUrl, { cache: "no-store" });
+  const modelListResponse = await listAiModels(provider);
   const modelListData = await modelListResponse.json().catch(() => ({}));
   if (!modelListResponse.ok) return fail(modelListData?.error || "Could not validate the selected model.", modelListResponse.status);
   if (!(modelListData?.models || []).some((item: { id?: string }) => item.id === model)) {
@@ -110,6 +113,7 @@ export async function POST(request: NextRequest) {
       )
     : [];
 
+  if (messages.length > 100 || messages.reduce((n, m) => n + m.content.length, 0) + userText.length > 200000) return fail("Conversation is too long. Start a new chat.", 413);
   if (!messages.length && userText.trim()) messages.push({ role: "user", content: userText.trim() });
   if (!messages.length && !files.length) return fail("Enter a message or attach a file.");
 
