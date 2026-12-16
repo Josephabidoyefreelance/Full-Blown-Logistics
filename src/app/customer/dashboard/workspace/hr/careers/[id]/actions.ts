@@ -8,6 +8,8 @@ export async function submitCareerApplication(fd:FormData){
  const email=String(fd.get('email')||'').trim();
  const phone=String(fd.get('phone')||'').trim();
  if(!postingId||!name||!email||!phone)return {error:'Name, email, phone and job are required.'};
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(postingId))return {error:'Invalid job reference.'};
+ if(name.length>200||email.length>254||phone.length>50||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return {error:'Invalid applicant details.'};
  const file=fd.get('cv');
  let cvPath:string|null=null;
  if(file instanceof File && file.size>0){
@@ -15,6 +17,9 @@ export async function submitCareerApplication(fd:FormData){
   const ext=file.name.split('.').pop()?.toLowerCase();
   const mime:Record<string,string>={pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
   if(!ext||!mime[ext])return {error:'CV must be PDF, DOC or DOCX.'};
+  const bytes=new Uint8Array(await file.slice(0,8).arrayBuffer());
+  const signature=ext==='pdf' ? [37,80,68,70,45] : ext==='doc' ? [208,207,17,224,161,177,26,225] : [80,75,3,4];
+  if(!signature.every((byte,index)=>bytes[index]===byte))return {error:'CV content does not match its file type.'};
   cvPath=`incoming/${postingId}/${crypto.randomUUID()}.${ext}`;
   const {error}=await db.storage.from('applicant-cvs').upload(cvPath,file,{upsert:false,contentType:mime[ext]});
   if(error)return {error:'CV upload failed: '+error.message};

@@ -44,8 +44,9 @@ export async function updateDriverStatus(id: string, status: string) {
 
   if (!id || !STATUS_OPTIONS.includes(status)) return { error: 'Invalid driver status.' };
   const supabase = await createClient();
-  const { error } = await supabase.from('drivers').update({ status }).eq('id', id).eq('company_id', tenantCompanyId);
+  const { data, error } = await supabase.from('drivers').update({ status }).eq('id', id).eq('company_id', tenantCompanyId).select('id').maybeSingle();
   if (error) return { error: error.message };
+  if (!data) return { error: 'Driver not found or access denied.' };
   revalidatePath('/customer/dashboard/workspace/drivers');
   revalidatePath('/customer/dashboard/workspace');
   return { error: null };
@@ -59,8 +60,9 @@ export async function updateDriverCategoryRating(id: string, column: RatingColum
   if (!RATING_COLUMNS.includes(column)) return { error: 'Invalid rating category.' };
   if (!Number.isFinite(rating) || rating < 1 || rating > 5) return { error: 'Rating must be between 1 and 5.' };
   const supabase = await createClient();
-  const { error } = await supabase.from('drivers').update({ [column]: rating }).eq('id', id).eq('company_id', tenantCompanyId);
+  const { data, error } = await supabase.from('drivers').update({ [column]: rating }).eq('id', id).eq('company_id', tenantCompanyId).select('id').maybeSingle();
   if (error) return { error: error.message };
+  if (!data) return { error: 'Driver not found or access denied.' };
   revalidatePath('/customer/dashboard/workspace/drivers');
   revalidatePath('/customer/dashboard/workspace');
   return { error: null };

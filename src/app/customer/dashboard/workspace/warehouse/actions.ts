@@ -54,6 +54,11 @@ export async function createInventoryItem(formData: FormData) {
   const access = await requireCustomerModule('warehouse');
   if (!access.ok) return { error: 'Workspace access denied.' };
   const supabase = await createClient();
+  for (const key of ['qty', 'reorder_level']) {
+    const raw = String(formData.get(key) ?? '').trim();
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value < 0) return { error: 'Stock quantities must be finite and non-negative.' };
+  }
   const payload = buildPayload(formData);
 
   if (!payload.name) return { error: 'Item name is required.' };
@@ -71,13 +76,19 @@ export async function updateInventoryItem(formData: FormData) {
   if (!access.ok) return { error: 'Workspace access denied.' };
   const supabase = await createClient();
   const id = String(formData.get('id') ?? '').trim();
+  for (const key of ['qty', 'reorder_level']) {
+    const raw = String(formData.get(key) ?? '').trim();
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value < 0) return { error: 'Stock quantities must be finite and non-negative.' };
+  }
   const payload = buildPayload(formData);
 
   if (!id) return { error: 'Missing item id.' };
   if (!payload.sku || !payload.name) return { error: 'SKU and item name are required.' };
 
-  const { error } = await supabase.from('inventory_items').update(payload).eq('id', id).eq('company_id', access.context.companyId);
+  const { data, error } = await supabase.from('inventory_items').update(payload).eq('id', id).eq('company_id', access.context.companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
+  if (!data) return { error: 'Inventory item not found or access denied.' };
 
   revalidatePath('/customer/dashboard/workspace/warehouse');
   revalidatePath('/customer/dashboard/workspace');
@@ -89,8 +100,9 @@ export async function deleteInventoryItem(id: string) {
   if (!access.ok) return { error: 'Workspace access denied.' };
   if (!id) return { error: 'Missing item id.' };
   const supabase = await createClient();
-  const { error } = await supabase.from('inventory_items').delete().eq('id', id).eq('company_id', access.context.companyId);
+  const { data, error } = await supabase.from('inventory_items').delete().eq('id', id).eq('company_id', access.context.companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
+  if (!data) return { error: 'Inventory item not found or access denied.' };
 
   revalidatePath('/customer/dashboard/workspace/warehouse');
   revalidatePath('/customer/dashboard/workspace');
