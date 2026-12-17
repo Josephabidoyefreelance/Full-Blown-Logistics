@@ -219,6 +219,11 @@ export default function CustomerLoginPage() {
         throw new Error('Verified identity unavailable.');
       }
 
+      const { data: verified, error: verificationError } = await supabase.rpc('jaad_customer_session_is_verified');
+      if (verificationError || verified !== true) {
+        await supabase.auth.signOut();
+        throw new Error('Customer session verification failed. Please sign in again.');
+      }
       data = { user: identity.data.user };
 
     } catch (err) {

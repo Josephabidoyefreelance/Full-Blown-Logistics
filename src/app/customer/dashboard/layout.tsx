@@ -90,6 +90,8 @@ export default async function CustomerErpLayout({ children }: { children: React.
  const supabase = await createClient();
  const { data: { user }, error: authError } = await supabase.auth.getUser();
  if (authError || !user) redirect('/customer/login');
+ const { data: verified, error: verificationError } = await supabase.rpc('jaad_customer_session_is_verified');
+ if (verificationError || verified !== true) redirect('/customer/login');
  const { data: profile } = await supabase.from('profiles').select('full_name,email,avatar_url,roles(name)').eq('id',user.id).maybeSingle();
  const roleJoin = profile?.roles; const role = Array.isArray(roleJoin) ? roleJoin[0] : roleJoin;
  const displayFromAuth = [user.user_metadata?.first_name, user.user_metadata?.last_name].filter(Boolean).join(' ').trim();
