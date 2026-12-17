@@ -40,7 +40,10 @@ export async function proxy(request: NextRequest) {
     "/customer/erp-signup",
   ];
 
-  const isPublicPage = publicRoutes.includes(pathname);
+  const isPublicPage =
+    publicRoutes.includes(pathname) ||
+    pathname === '/careers' ||
+    /^\/careers\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(pathname);
 
   const isPublicAsset =
     pathname.startsWith("/documents/") ||
