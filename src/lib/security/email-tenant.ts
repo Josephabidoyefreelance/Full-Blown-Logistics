@@ -19,6 +19,9 @@ export async function resolveEmailTenant(
 
   if (authError || !user || user.is_anonymous) return null;
 
+  const { data: verified, error: verifyError } = await supabase.rpc(scope === 'customer' ? 'jaad_customer_session_is_verified' : 'jaad_admin_session_is_verified');
+  if (verifyError || verified !== true) return null;
+
   if (scope === 'customer') {
     const access = await requireCustomerModule('support');
 

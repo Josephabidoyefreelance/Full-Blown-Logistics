@@ -10,7 +10,7 @@ export async function handleEmailAttachment(
 ) {
   const denied = () => NextResponse.json(
     { error: 'Attachment not found.' },
-    { status: 404 }
+    { status: 404, headers: { 'Cache-Control': 'private, no-store' } }
   );
 
   const tenant = await resolveEmailTenant(scope);
@@ -74,7 +74,7 @@ export async function handleEmailAttachment(
   if (!url || !key) {
     return NextResponse.json(
       { error: 'Storage unavailable.' },
-      { status: 503 }
+      { status: 503, headers: { 'Cache-Control': 'private, no-store' } }
     );
   }
 

@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Invalid Calendar portal.' }, { status: 400 });
   }
   try {
-    const { user } = await getSignedInUserAndSupabase();
+    const { user } = await getSignedInUserAndSupabase(portal);
     if (!user || user.is_anonymous) return NextResponse.redirect(new URL(portal === 'customer' ? '/customer/login' : '/admin/login', process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'));
     const state = randomBytes(32).toString('hex');
     const oauth = createGoogleOAuthClient();

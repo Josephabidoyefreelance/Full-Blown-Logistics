@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
     if (searchParams.get('error')) { const response = NextResponse.redirect(new URL(returnPath + '?calendar_error=access_denied', baseUrl)); response.cookies.delete('jaad_google_calendar_state'); return response; }
     if (!code) { const response = NextResponse.redirect(new URL(returnPath + '?calendar_error=missing_code', baseUrl)); response.cookies.delete('jaad_google_calendar_state'); return response; }
 
-    const { user } = await getSignedInUserAndSupabase();
+    const { user } = await getSignedInUserAndSupabase(binding.portal);
     if (!user || user.is_anonymous || binding.userId !== user.id) {
       const response = NextResponse.redirect(
         new URL(returnPath + '?calendar_error=identity_mismatch', baseUrl)
@@ -46,8 +46,6 @@ export async function GET(request: NextRequest) {
       response.cookies.delete('jaad_google_calendar_state');
       return response;
     }
-    const oauth = createGoogleOAuthClient();
-    const { tokens } = await oauth.getToken(code);
     const storage = await getAuthorizedCalendarStorage();
 
     if (storage.userId !== user.id) {
@@ -56,6 +54,8 @@ export async function GET(request: NextRequest) {
 
 
 
+    const oauth = createGoogleOAuthClient();
+    const { tokens } = await oauth.getToken(code);
     const row = {
       user_id: user.id,
       access_token: tokens.access_token ? encryptCalendarToken(tokens.access_token, user.id, 'access') : null,

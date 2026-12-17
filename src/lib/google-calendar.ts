@@ -1,3 +1,4 @@
+import { requireCustomerModule } from '@/lib/customer-tenant';
 import { google } from 'googleapis';
 import { getAuthorizedCalendarStorage } from '@/lib/google-calendar-storage';
 import { encryptCalendarToken, decryptCalendarToken } from '@/lib/google-calendar-token';
@@ -14,7 +15,7 @@ export function createGoogleOAuthClient() {
   return new google.auth.OAuth2(clientId, clientSecret, redirectUri);
 }
 
-export async function getSignedInUserAndSupabase() {
+export async function getSignedInUserAndSupabase(portal?: 'internal' | 'erp' | 'customer') {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user || user.is_anonymous) return { supabase, user: null };
@@ -24,6 +25,18 @@ export async function getSignedInUserAndSupabase() {
 
   if (accessError || allowed !== true) {
     return { supabase, user: null };
+  }
+  const { data: customerVerified, error: customerError } = await supabase.rpc('jaad_customer_session_is_verified');
+  if (customerError) return { supabase, user: null };
+  if (customerVerified === true) {
+    if (portal && portal !== 'customer') return { supabase, user: null };
+    const access = await requireCustomerModule('calendar');
+    if (!access.ok || access.context.userId !== user.id) return { supabase, user: null };
+  } else {
+    if (portal === 'customer') return { supabase, user: null };
+    const { data: verified, error: verifyError } = await supabase.rpc('jaad_admin_session_is_verified');
+    const { data: permitted, error: permissionError } = await supabase.rpc('auth_has_module', { module_key: 'calendar' });
+    if (verifyError || verified !== true || permissionError || permitted !== true) return { supabase, user: null };
   }
   return { supabase, user };
 }

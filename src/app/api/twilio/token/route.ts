@@ -54,7 +54,7 @@ export async function GET() {
 
     return NextResponse.json({ token: token.toJwt(), identity }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    console.error('Twilio token error:', error);
+    console.error('Twilio token issuance failed.');
     return NextResponse.json({ error: 'Could not create a calling session.' }, { status: 500 });
   }
 }
