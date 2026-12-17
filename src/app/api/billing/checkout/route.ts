@@ -19,8 +19,8 @@ export async function POST(request: Request) {
   const { data: verified, error: verificationError } = await supabase.rpc('jaad_customer_session_is_verified');
   if (verificationError || verified !== true) return NextResponse.json({ error: 'Verified customer session required.' }, { status: 403 });
 
-  const body = await request.json().catch(() => ({})) as { planCode?: unknown };
-  if (!isPlanCode(body.planCode)) {
+  const body = await request.json().catch(() => ({})) as { planCode?: unknown } | null;
+  if (!body || typeof body !== 'object' || Array.isArray(body) || !isPlanCode(body.planCode)) {
     return NextResponse.json({ error: 'Choose a valid JAAD package.' }, { status: 400 });
   }
   const plan = JAAD_PLANS[body.planCode];
@@ -50,6 +50,12 @@ export async function POST(request: Request) {
   if (bindingError || !binding) return NextResponse.json({
     error: 'Customer billing workspace is not provisioned.',
   }, { status: 409 });
+
+  const { data: owner, error: ownerError } = await admin.from('companies').select('id')
+    .eq('id', company.id).eq('company_kind', 'customer').eq('owner_user_id', user.id).maybeSingle();
+  if (ownerError || !owner) return NextResponse.json({ error: 'Customer billing ownership could not be confirmed.' }, { status: 403 });
+  const { data: stillVerified, error: sessionError } = await supabase.rpc('jaad_customer_session_is_verified');
+  if (sessionError || stillVerified !== true) return NextResponse.json({ error: 'Verified customer session required.' }, { status: 403 });
 
   const reference = `JAAD-${randomUUID().replaceAll('-', '')}`;
   const amountKobo = plan.priceNaira * 100;

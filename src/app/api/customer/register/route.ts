@@ -42,15 +42,16 @@ export async function POST(request: NextRequest) {
 
     // Never create a second company for an already provisioned account.
     const { data: profile, error: profileError } = await admin
-      .from('profiles').select('company_id').eq('id', user.id).maybeSingle();
+      .from('profiles').select('company_id, status').eq('id', user.id).maybeSingle();
     if (profileError) {
       console.error('Registration profile lookup failed:', profileError.code);
       return NextResponse.json({ error: 'Unable to check registration.' }, { status: 500 });
     }
+    if (profile && profile.status !== 'Active') return NextResponse.json({ error: 'Account unavailable.' }, { status: 403 });
     if (profile?.company_id) {
       const { data: owned, error: ownerError } = await admin
         .from('companies').select('id')
-        .eq('id', profile.company_id).eq('owner_user_id', user.id).maybeSingle();
+        .eq('id', profile.company_id).eq('owner_user_id', user.id).eq('company_kind', 'customer').maybeSingle();
       if (ownerError) return NextResponse.json({ error: 'Unable to check company ownership.' }, { status: 500 });
       if (!owned) return NextResponse.json({ error: 'This account already belongs to another company.' }, { status: 409 });
       return NextResponse.json({ companyId: owned.id, success: true, alreadyProvisioned: true });

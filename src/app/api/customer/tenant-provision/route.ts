@@ -25,11 +25,13 @@ export async function POST(request: Request) {
 
   // This lookup is only for idempotent retries by the same authenticated user.
   const { data: profile, error: profileError } = await admin.from('profiles')
-    .select('company_id').eq('id', user.id).maybeSingle();
+    .select('company_id, status').eq('id', user.id).maybeSingle();
   if (profileError) return NextResponse.json({ error: 'Could not check account registration.' }, { status: 500 });
-  if (profile?.company_id) {
-    const { data: owned } = await admin.from('companies').select('id')
-      .eq('id', profile.company_id).eq('owner_user_id', user.id).maybeSingle();
+  if (profile && profile.status !== 'Active') return NextResponse.json({ error: 'Account unavailable.' }, { status: 403 });
+    if (profile?.company_id) {
+    const { data: owned, error: ownerError } = await admin.from('companies').select('id')
+      .eq('id', profile.company_id).eq('owner_user_id', user.id).eq('company_kind', 'customer').maybeSingle();
+    if (ownerError) return NextResponse.json({ error: 'Could not check company ownership.' }, { status: 503 });
     if (!owned) return NextResponse.json({ error: 'This account belongs to an existing company.' }, { status: 409 });
     return NextResponse.json({ success: true, companyId: owned.id, alreadyProvisioned: true });
   }

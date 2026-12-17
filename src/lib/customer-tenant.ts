@@ -66,9 +66,9 @@ export async function getCustomerTenantContext(): Promise<CustomerTenantContext 
   }
 
   const { data: company, error: companyError } = await supabase
-    .from('companies').select('id, name, owner_user_id')
+    .from('companies').select('id, name, owner_user_id, company_kind')
     .eq('id', customer.company_id).maybeSingle();
-  if (companyError || !company) return null;
+  if (companyError || !company || company.company_kind !== 'customer' || company.owner_user_id !== customer.user_id) return null;
 
   const { data: subscription, error: subscriptionError } = await supabase
     .from('company_subscriptions').select('plan_code, status, current_period_end, admin_suspended')
@@ -114,6 +114,10 @@ export async function requireCustomerModule(module: CustomerModule) {
     module, ...(ERP_MODULE_ALIASES[module] ?? [])
   ].some(m => context.permittedModules.includes(m)))
     return { ok: false as const, reason: 'role' as const, context };
+  const selection = await getCustomerWorkspaceSelection();
+  if (!selection || selection.user.id !== context.userId || selection.customerId !== context.customerId) return { ok: false as const, reason: 'role' as const, context };
+  const { data: allowed, error: permissionError } = await selection.supabase.rpc('jaad_customer_has_tenant_module', { p_tenant: context.customerId, p_module: module });
+  if (permissionError || allowed !== true) return { ok: false as const, reason: 'role' as const, context };
   return { ok: true as const, context };
 }
 

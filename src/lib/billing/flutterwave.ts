@@ -54,7 +54,7 @@ export async function verifyAndActivateBankTransfer(
     const tx = payload.data;
     if (tx.status !== 'successful') return { ok: false, pending: true, message: 'Payment is not confirmed.' };
     if (tx.tx_ref !== attempt.reference || tx.currency !== 'NGN' || attempt.currency !== 'NGN' ||
-        (!Number.isFinite(Number(tx.amount)) || Math.round(Number(tx.amount) * 100) !== Number(attempt.amount_kobo)))
+        (!Number.isSafeInteger(Number(attempt.amount_kobo)) || Number(attempt.amount_kobo) <= 0 || !Number.isFinite(Number(tx.amount)) || Number(tx.amount) !== Number(attempt.amount_kobo) / 100))
       return { ok: false, message: 'Payment reference, currency or amount mismatch.' };
     if (tx.payment_type !== 'bank_transfer') return { ok: false, message: 'Only verified bank transfers are accepted.' };
     const { error: activationError } = await admin.rpc('jaad_activate_subscription_from_payment', {
