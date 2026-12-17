@@ -30,7 +30,7 @@ const GROUPS: Group[] = [
  { title: 'FINANCE & PEOPLE', items: [
    {label:'Finance',href:'/customer/dashboard/workspace/finance',icon:'finance'},
    {label:'Packages',href:'/customer/dashboard/packages',icon:'packages'},
-   {label:'HR & Careers',href:'/customer/dashboard/workspace/hr',icon:'hr'},
+   {label:'Human Resources',href:'/customer/dashboard/workspace/hr',icon:'hr'},
  ]},
  { title: 'SERVICE & INSIGHT', items: [
    {label:'Reports',href:'/customer/dashboard/workspace/reports',icon:'reports'},
