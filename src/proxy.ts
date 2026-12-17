@@ -33,6 +33,7 @@ export async function proxy(request: NextRequest) {
     "/admin/forgot-password",
     "/admin/reset-password",
     "/customer/login",
+    "/customer/verify",
     "/customer/reset-password",
     "/customer/customer/reset-password",
     "/customer/signup",
