@@ -120,3 +120,17 @@ export async function deactivateSubscription(input: {
     message: 'Subscription deactivated successfully.',
   };
 }
+
+export async function setCustomerAccountBan(input: { userId: string; banned: boolean; reason: string }) {
+  const authorization = await requireAdminContext(['Super Admin']);
+  if (!authorization.ok) return { ok: false, message: 'Verified Super Admin required.' };
+  if (!input || typeof input.userId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.userId) || typeof input.banned !== 'boolean' || typeof input.reason !== 'string' || input.reason.trim().length < 3 || input.reason.trim().length > 1000) return { ok: false, message: 'Invalid account or reason.' };
+  const db = await createClient();
+  const { data, error } = await db.rpc('jaad_admin_set_customer_ban', { p_user_id: input.userId, p_banned: input.banned, p_reason: input.reason.trim() });
+  if (error || data?.success !== true || data?.user_id !== input.userId.toLowerCase() || data?.banned !== input.banned) {
+    console.error('[JAAD_CUSTOMER_BAN]', error?.code);
+    return { ok: false, message: 'Account change could not be confirmed.' };
+  }
+  revalidatePath('/finance');
+  return { ok: true, message: input.banned ? 'Customer account banned.' : 'Customer account unbanned. Fresh verification required.' };
+}

@@ -1,3 +1,4 @@
+import CustomerAccountControl from './customer-account-control';
 import SubscriptionActivation from './subscription-activation';
 import SubscriptionDeactivation from './subscription-deactivation';
 import SubscriptionModal from './subscription-modal';
@@ -317,6 +318,7 @@ export default async function SubscriptionReview({
     currentPlan={String(s.plan_code)}
     suspended={s.admin_suspended === true}
   />
+  {company?.owner_user_id && <CustomerAccountControl userId={String(company.owner_user_id)} accountLabel={ownerEmails.get(String(company.owner_user_id)) || String(company.owner_user_id)} />}
   <SubscriptionDeactivation
     companyId={String(s.company_id)}
     companyName={company?.name || 'Customer company'}
