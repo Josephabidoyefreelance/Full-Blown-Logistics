@@ -1,3 +1,4 @@
+import { mayUseSharedApiModule } from '@/lib/security/shared-api-access';
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import * as XLSX from 'xlsx';
@@ -18,8 +19,9 @@ function columnLabel(key: string) {
 
 function toCsv(rows: Record<string, unknown>[], columns: string[]) {
   const esc = (v: unknown) => {
-    const s = String(v ?? '');
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    const raw = String(v ?? '');
+    const s = typeof v === 'string' && /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(raw) ? "'" + raw : raw;
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const lines = [columns.join(',')];
   rows.forEach((r) => lines.push(columns.map((c) => esc(r[c])).join(',')));
@@ -75,8 +77,9 @@ function toPrintableHtml(rows: Record<string, unknown>[], columns: string[], tit
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ category: string }> }) {
+  if (!(await mayUseSharedApiModule('reports'))) return NextResponse.json({ error: 'Report access denied.' }, { status: 403 });
   const { category } = await params;
-  const config = TABLES[category];
+  const config = Object.hasOwn(TABLES, category) ? TABLES[category] : undefined;
   if (!config) {
     return NextResponse.json({ error: 'Unknown report category' }, { status: 404 });
   }
@@ -121,7 +124,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ cate
     .eq('company_id', company.id);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 403 });
+    return NextResponse.json({ error: 'Report query failed.' }, { status: 403 });
   }
 
   const rows = (data ?? []) as unknown as Record<string, unknown>[];
@@ -129,7 +132,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ cate
   if (format === 'pdf') {
     const html = toPrintableHtml(rows, config.columns, config.label);
     return new NextResponse(html, {
-      headers: {
+      headers: { 'Cache-Control': 'private, no-store',
         'Content-Type': 'text/html',
       },
     });
@@ -138,7 +141,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ cate
   if (format === 'xlsx') {
     const xlsxBuffer = toXlsxBuffer(rows, config.columns, config.label);
     return new NextResponse(new Uint8Array(xlsxBuffer), {
-      headers: {
+      headers: { 'Cache-Control': 'private, no-store',
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition': `attachment; filename="${category}-report.xlsx"`,
       },
@@ -147,7 +150,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ cate
 
   const csv = toCsv(rows, config.columns);
   return new NextResponse(csv, {
-    headers: {
+    headers: { 'Cache-Control': 'private, no-store',
       'Content-Type': 'text/csv',
       'Content-Disposition': `attachment; filename="${category}-report.csv"`,
     },

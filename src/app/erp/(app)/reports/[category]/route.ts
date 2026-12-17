@@ -1,3 +1,4 @@
+import { mayUseSharedApiModule } from '@/lib/security/shared-api-access';
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import PDFDocument from 'pdfkit';
@@ -28,7 +29,8 @@ function escapeHtml(value: unknown) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 }
 function csvCell(value: unknown) {
-  const s = String(value ?? '');
+  const raw = String(value ?? '');
+    const s = typeof value === 'string' && /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(raw) ? "'" + raw : raw;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 function toCsv(rows: Record<string, unknown>[], columns: string[]) {
@@ -100,34 +102,40 @@ function toPrintHtml(rows: Record<string, unknown>[], config: Config) {
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ category: string }> }) {
+  if (!(await mayUseSharedApiModule('reports'))) return NextResponse.json({ error: 'Report access denied.' }, { status: 403 });
+  const session = await createClient();
+  const company = await session.rpc('jaad_current_company_id');
+  if (company.error || typeof company.data !== 'string' || !company.data) return NextResponse.json({ error: 'Company access denied.' }, { status: 403 });
+  const companyId = company.data;
   const { category: raw } = await params;
   const category = decodeURIComponent(String(raw ?? '')).trim().toLowerCase();
-  const config = REPORTS[category];
+  const config = Object.hasOwn(REPORTS, category) ? REPORTS[category] : undefined;
   if (!config) return NextResponse.json({ error: `Unknown report category "${category}".`, supportedCategories: Object.keys(REPORTS) }, { status: 404 });
 
   const format = new URL(request.url).searchParams.get('format')?.toLowerCase() || 'csv';
   try {
     const supabase = await createClient();
-    const { data, error } = await supabase.from(config.table).select(config.columns.join(','));
-    if (error) return NextResponse.json({ error: `Database query failed for "${config.table}".`, details: error.message }, { status: 500 });
+    const { data, error, count } = await supabase.from(config.table).select(config.columns.join(','), { count: 'exact' }).eq('company_id', companyId).order('id').limit(1000);
+    if (error) return NextResponse.json({ error: 'Report query failed.' }, { status: 500 });
+    if (count === null || count !== (data ?? []).length) return NextResponse.json({ error: 'Report exceeds export limit.' }, { status: 422 });
     const rows = (data ?? []) as unknown as Record<string, unknown>[];
 
     if (format === 'print') {
       return new NextResponse(toPrintHtml(rows, config), {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+        headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'text/html; charset=utf-8' },
       });
     }
     if (format === 'pdf') {
       const buffer = await toPdf(rows, config.columns, config.label);
-      return new NextResponse(new Uint8Array(buffer), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${category}-report.pdf"` } });
+      return new NextResponse(new Uint8Array(buffer), { headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${category}-report.pdf"` } });
     }
     if (format === 'xlsx') {
       const buffer = toXlsx(rows, config.columns, config.label);
-      return new NextResponse(new Uint8Array(buffer), { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${category}-report.xlsx"` } });
+      return new NextResponse(new Uint8Array(buffer), { headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${category}-report.xlsx"` } });
     }
     if (format !== 'csv') return NextResponse.json({ error: 'Unsupported report format.' }, { status: 400 });
-    return new NextResponse(toCsv(rows, config.columns), { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${category}-report.csv"` } });
+    return new NextResponse(toCsv(rows, config.columns), { headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${category}-report.csv"` } });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Report generation failed.' }, { status: 500 });
+    return NextResponse.json({ error: 'Report generation failed or exceeds export limit.' }, { status: 500 });
   }
 }

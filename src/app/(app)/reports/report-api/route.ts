@@ -1,3 +1,4 @@
+import { mayUseSharedApiModule } from '@/lib/security/shared-api-access';
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import PDFDocument from 'pdfkit';
@@ -27,7 +28,8 @@ const TABLES: Record<string, { table: string; columns: string[]; label: string }
 
 function toCsv(rows: Record<string, unknown>[], columns: string[]) {
   const esc = (value: unknown) => {
-    const s = String(value ?? '');
+    const raw = String(value ?? '');
+    const s = typeof value === 'string' && /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(raw) ? "'" + raw : raw;
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [columns.map(esc).join(','), ...rows.map(row => columns.map(c => esc(row[c])).join(','))].join('\r\n');
@@ -100,22 +102,28 @@ function toXlsxBuffer(rows: Record<string, unknown>[], columns: string[], sheetT
   return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
 }
 
-async function fetchRows(category: string) {
-  const config = TABLES[category];
+async function fetchRows(category: string, companyId: string) {
+  const config = Object.hasOwn(TABLES, category) ? TABLES[category] : undefined;
   if (!config) throw new Error(`Unknown report category: ${category}`);
   const supabase = await createClient();
-  const { data, error } = await supabase.from(config.table).select(config.columns.join(','));
+  const { data, error, count } = await supabase.from(config.table).select(config.columns.join(','), { count: 'exact' }).eq('company_id', companyId).order('id').limit(1000);
   if (error) throw new Error(`${config.table}: ${error.message}`);
+  if (count === null || count !== (data ?? []).length) throw new Error('Report exceeds export limit');
   return { config, rows: (data ?? []) as unknown as Record<string, unknown>[] };
 }
 
 export async function GET(request: Request) {
+  if (!(await mayUseSharedApiModule('reports'))) return NextResponse.json({ error: 'Report access denied.' }, { status: 403 });
+  const session = await createClient();
+  const company = await session.rpc('jaad_current_company_id');
+  if (company.error || typeof company.data !== 'string' || !company.data) return NextResponse.json({ error: 'Company access denied.' }, { status: 403 });
+  const companyId = company.data;
   const category = new URL(request.url).searchParams.get('category') ?? '';
   if (!category) return NextResponse.json({ error: 'Missing report category.' }, { status: 400 });
   const format = new URL(request.url).searchParams.get('format') ?? 'csv';
 
   try {
-    const { config, rows } = await fetchRows(category);
+    const { config, rows } = await fetchRows(category, companyId);
 
     if (format === 'print') {
       const htmlEscape = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -129,30 +137,30 @@ export async function GET(request: Request) {
         th{background:#dc2626;color:white;text-align:left}th,td{padding:7px;border:1px solid #ddd;overflow-wrap:anywhere}
         tr:nth-child(even){background:#f5f5f5}@media print{body{padding:0}h1{color:#111}}
       </style></head><body><h1>JAAD ERP — ${htmlEscape(config.label)}</h1><div class="meta">Generated ${htmlEscape(new Date().toLocaleString())} · ${rows.length} record(s)</div><table><thead><tr>${headers}</tr></thead><tbody>${body || `<tr><td colspan="${config.columns.length}">No records found.</td></tr>`}</tbody></table><script>window.onload=()=>window.print()</script></body></html>`;
-      return new NextResponse(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      return new NextResponse(html, { headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'text/html; charset=utf-8' } });
     }
 
     if (format === 'pdf') {
       const buffer = await toPdfBuffer(rows, config.columns, config.label);
-      return new NextResponse(new Uint8Array(buffer), { headers: {
+      return new NextResponse(new Uint8Array(buffer), { headers: { 'Cache-Control': 'private, no-store',
         'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="${category}-report.pdf"`,
       }});
     }
     if (format === 'xlsx') {
       const buffer = toXlsxBuffer(rows, config.columns, config.label);
-      return new NextResponse(new Uint8Array(buffer), { headers: {
+      return new NextResponse(new Uint8Array(buffer), { headers: { 'Cache-Control': 'private, no-store',
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition': `attachment; filename="${category}-report.xlsx"`,
       }});
     }
     if (format !== 'csv') return NextResponse.json({ error: 'Unsupported report format.' }, { status: 400 });
 
-    return new NextResponse(toCsv(rows, config.columns), { headers: {
+    return new NextResponse(toCsv(rows, config.columns), { headers: { 'Cache-Control': 'private, no-store',
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': `attachment; filename="${category}-report.csv"`,
     }});
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Report generation failed.' }, { status: 500 });
+    return NextResponse.json({ error: 'Report generation failed or exceeds export limit.' }, { status: 500 });
   }
 }
