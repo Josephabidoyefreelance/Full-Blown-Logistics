@@ -14,7 +14,7 @@ export default async function CareersPage({
         ? Math.max(1,Math.min(requested,100000))
         : 1;
 
-    const size=20;
+    const size=24;
     const offset=(page-1)*size;
     const db=await createClient();
 
@@ -32,25 +32,12 @@ export default async function CareersPage({
     const pages=Math.max(1,Math.ceil((count||0)/size));
 
     return (
-        <main className="min-h-screen bg-neutral-100 text-neutral-900">
-            <header className="border-b-4 border-red-600 bg-black text-white">
-                <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-                    <Link href="/">
-                        <img src="/logo.png"
-                            alt="JAAD Logistics"
-                            className="h-14 w-auto object-contain"/>
-                    </Link>
-                    <Link href="/" className="text-sm font-semibold">
-                        Back to homepage
-                    </Link>
-                </div>
-            </header>
+        <main className="bg-neutral-50 text-neutral-900">
+
 
             <section className="bg-black px-5 py-14 text-white">
                 <div className="mx-auto max-w-6xl">
-                    <p className="font-semibold uppercase tracking-widest text-red-400">
-                        JAAD Logistics Careers
-                    </p>
+
                     <h1 className="mt-3 text-4xl font-bold">
                         Build your career with JAAD
                     </h1>
@@ -89,10 +76,10 @@ export default async function CareersPage({
                         )}
                     </div>
                 ):(
-                    <div className="mt-6 grid gap-5 md:grid-cols-2">
+                    <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                         {jobs.map(job=>(
                             <article key={job.id}
-                                className="rounded-xl border bg-white p-6 shadow-sm">
+                                className="flex flex-col rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm transition hover:shadow-lg">
                                 <h3 className="text-xl font-bold">
                                     {job.title}
                                 </h3>
@@ -102,11 +89,11 @@ export default async function CareersPage({
                                 <p className="mt-4 line-clamp-4 whitespace-pre-line text-sm leading-6">
                                     {job.description}
                                 </p>
-                                <p className="mt-4 text-xs text-neutral-600">
+                                <p className="mb-6 mt-4 text-xs text-neutral-600">
                                     CV and cover letter required. PDF only.
                                 </p>
                                 <Link href={`/careers/${job.id}`}
-                                    className="mt-5 inline-block rounded-lg bg-red-700 px-5 py-3 font-semibold text-white">
+                                    className="mt-auto block rounded-lg bg-red-600 px-5 py-3 text-center font-semibold text-white hover:bg-red-700">
                                     View role and apply
                                 </Link>
                             </article>
@@ -131,9 +118,7 @@ export default async function CareersPage({
                 )}
             </section>
 
-            <footer className="bg-black px-5 py-8 text-center text-white">
-                JAAD Logistics | Careers
-            </footer>
+
         </main>
     );
 }

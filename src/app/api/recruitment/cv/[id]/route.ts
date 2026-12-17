@@ -26,6 +26,19 @@ export async function GET(req:NextRequest,{params}:{params:Promise<{id:string}>}
   try {
     const {data:file,error:downloadError}=await createServiceRoleClient().storage.from('applicant-cvs').download(path);
     if(downloadError||!file||file.size>5*1024*1024)return fail(404);
-    return new NextResponse(await file.arrayBuffer(),{headers:{...headers,'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename="${parts[2]}"`}});
+    const bytes=await file.arrayBuffer();
+    if(req.nextUrl.searchParams.get('view')==='inline'){
+      if(!path.toLowerCase().endsWith('.pdf'))return fail(415);
+      const signature=new TextDecoder().decode(bytes.slice(0,5));
+      if(signature!=='%PDF-')return fail(415);
+      return new NextResponse(bytes,{headers:{
+        ...headers,
+        'Content-Type':'application/pdf',
+        'Content-Disposition':`inline; filename="${parts[2]}"`,
+        'X-Frame-Options':'SAMEORIGIN',
+        'Content-Security-Policy':"frame-ancestors 'self'; object-src 'none'; script-src 'none'"
+      }});
+    }
+    return new NextResponse(bytes,{headers:{...headers,'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename="${parts[2]}"`}});
   } catch {return fail(503);}
 }

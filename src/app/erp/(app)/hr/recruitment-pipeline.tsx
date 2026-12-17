@@ -1,6 +1,286 @@
-'use client';
-import {useState,useTransition} from 'react'; import {createPortal} from 'react-dom'; import {updateApplicantStage} from './actions';
-const STAGES=[{key:'New Applications',note:'Awaiting initial review',tone:'neutral'},{key:'Screening',note:'Initial review',tone:'neutral'},{key:'Interview',note:'Interview stage',tone:'amber'},{key:'Offer',note:'Offer stage',tone:'blue'},{key:'Hired',note:'Successfully hired',tone:'green'}];
-type Applicant={id:string;name:string;email?:string|null;phone?:string|null;location?:string|null;role_applied_for:string;stage:string;cover_note?:string|null;cv_url?:string|null;cover_letter_path?:string|null;photo_url?:string|null;created_at?:string|null};
-export default function RecruitmentPipeline({applicants}:{applicants:Applicant[]}){const[dragId,setDragId]=useState<string|null>(null);const[selected,setSelected]=useState<Applicant|null>(null);const[pending,start]=useTransition();const[moveError,setMoveError]=useState("");function move(id:string,stage:string){start(async()=>{const r=await updateApplicantStage(id,stage);setMoveError(r.error||"");if(!r.error)setSelected(s=>s?.id===id?{...s,stage}:s);});}return <div className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900"><div className="mb-4"><h2 className="text-sm font-semibold">Recruitment pipeline</h2><p className="text-[11px] text-neutral-500">Drag applicants between stages. Click an applicant to see the complete application and move them manually.</p></div><div className="grid gap-3 lg:grid-cols-5">{STAGES.map(stage=>{const rows=applicants.filter(a=>a.stage===stage.key);return <div key={stage.key} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(dragId)move(dragId,stage.key);setDragId(null)}} className={`min-h-[360px] rounded-xl border p-2 ${stage.tone==='amber'?'border-amber-200 bg-amber-50/40':stage.tone==='blue'?'border-blue-200 bg-blue-50/40':stage.tone==='green'?'border-green-200 bg-green-50/40':'border-neutral-200 bg-neutral-50/60'}`}><div className="flex items-center justify-between px-2 py-2"><div><div className="text-[11px] font-bold uppercase text-neutral-900">{stage.key}</div><div className="text-[10px] text-neutral-400">{stage.note}</div></div><span className="rounded-full bg-white px-2 py-1 text-[10px] shadow-sm">{rows.length}</span></div><div className="space-y-2">{rows.map(a=><button key={a.id} draggable onDragStart={()=>setDragId(a.id)} onClick={()=>setSelected(a)} className="w-full cursor-grab rounded-xl border border-neutral-200 bg-white p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md active:cursor-grabbing"><div className="flex items-center gap-3">{a.photo_url?<img src={a.photo_url} alt="" className="h-11 w-11 rounded-lg object-cover"/>:<div className="flex h-11 w-11 items-center justify-center rounded-lg bg-neutral-100 font-semibold text-neutral-400">{a.name.split(/\s+/).map(x=>x[0]).slice(0,2).join('')}</div>}<div className="min-w-0"><div className="truncate text-sm font-semibold">{a.name}</div><div className="mt-1 truncate text-[11px] text-neutral-700">{a.role_applied_for}</div></div></div><div className="mt-2 text-[10px] text-neutral-400">{a.location||'Location not supplied'}</div></button>)}{!rows.length&&<div className="rounded-lg border border-dashed bg-white py-12 text-center text-[10px] text-neutral-400">Drop applicant here</div>}</div></div>})}</div>{moveError&&<div role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{moveError}</div>}{pending&&<div className="mt-3 text-[11px] text-neutral-400">Saving stageÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦</div>}{selected&&typeof document!=='undefined'&&createPortal(<div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 p-4" onMouseDown={e=>{if(e.target===e.currentTarget)setSelected(null)}}><div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl bg-white text-neutral-900 shadow-2xl"><div className="flex items-center justify-between px-5 py-4"><div><div className="font-semibold">{selected.name}</div><div className="text-xs text-neutral-500">{selected.role_applied_for}</div></div><button type="button" onClick={()=>setSelected(null)} className="rounded-lg border px-3 py-1.5 text-sm">Close</button></div><div className="border-y border-neutral-200 p-5"><div className="flex items-start gap-4">{selected.photo_url?<img src={selected.photo_url} alt="" className="h-24 w-20 rounded-xl object-cover"/>:<div className="flex h-24 w-20 items-center justify-center rounded-xl bg-neutral-100 font-bold text-neutral-400">{selected.name.split(/\s+/).map(x=>x[0]).slice(0,2).join('')}</div>}<div className="grid flex-1 gap-3 sm:grid-cols-2"><Info label="Email" value={selected.email}/><Info label="Phone" value={selected.phone}/><Info label="Location" value={selected.location}/><Info label="Stage" value={selected.stage}/><Info label="Application date" value={selected.created_at?new Date(selected.created_at).toLocaleDateString():null}/></div></div><div className="mt-4 rounded-lg bg-neutral-50 p-3"><div className="text-[10px] uppercase text-neutral-400">Cover note</div><div className="mt-1 whitespace-pre-line text-sm">{selected.cover_note||'Not supplied'}</div></div>{selected.cv_url&&<a className="mt-3 inline-block text-sm font-semibold text-red-500 hover:underline" href={`/api/recruitment/cv/${selected.id}?portal=internal`} target="_blank" rel="noreferrer">Download CV</a>}{selected.cover_letter_path&&<a className="ml-4 mt-3 inline-block text-sm font-semibold text-red-500 hover:underline" href={`/api/recruitment/cv/${selected.id}?portal=internal&document=cover-letter`} target="_blank" rel="noreferrer">Download cover letter</a>}</div><div className="flex flex-wrap justify-end gap-2 px-5 py-4">{STAGES.map(s=><button key={s.key} type="button" onClick={()=>move(selected.id,s.key)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${selected.stage===s.key?'bg-neutral-100':''}`}>Move to {s.key}</button>)}</div></div></div>,document.body)}</div>}
-function Info({label,value}:{label:string;value?:string|null}){return <div className="rounded-lg bg-neutral-50 p-3"><div className="text-[10px] uppercase text-neutral-400">{label}</div><div className="mt-1 text-sm font-medium">{value||'Not supplied'}</div></div>}
+"use client";
+
+import {useEffect,useRef,useState} from "react";
+import {createPortal} from "react-dom";
+import {useRouter} from "next/navigation";
+import {updateApplicantStage} from "./actions";
+
+const STAGES = [
+  {key:"New Applications",note:"Awaiting review",color:"#FACC15",light:"#FEF9C3"},
+  {key:"Screening",note:"Initial review",color:"#60A5FA",light:"#DBEAFE"},
+  {key:"Interview",note:"Interview stage",color:"#C084FC",light:"#F3E8FF"},
+  {key:"Offer",note:"Offer stage",color:"#FB923C",light:"#FFEDD5"},
+  {key:"Hired",note:"Successfully hired",color:"#4ADE80",light:"#DCFCE7"}
+];
+
+type Applicant = {
+  id:string;
+  name:string;
+  email?:string|null;
+  phone?:string|null;
+  location?:string|null;
+  role_applied_for:string;
+  stage:string;
+  cover_note?:string|null;
+  cv_url?:string|null;
+  cover_letter_path?:string|null;
+  photo_url?:string|null;
+  created_at?:string|null;
+};
+
+export default function RecruitmentPipeline({
+  applicants
+}:{applicants:Applicant[]}) {
+  const router=useRouter();
+  const [rows,setRows]=useState(applicants);
+  const [selectedId,setSelectedId]=useState<string|null>(null);
+  const [dragId,setDragId]=useState<string|null>(null);
+  const [target,setTarget]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [preview,setPreview]=useState<{url:string;title:string}|null>(null);
+  const locked=useRef(false);
+
+  useEffect(()=>{
+    if(!locked.current)setRows(applicants);
+  },[applicants]);
+
+  useEffect(()=>{
+    function escape(e:KeyboardEvent){
+      if(e.key==="Escape"){
+        if(preview)setPreview(null);
+        else setSelectedId(null);
+      }
+    }
+    window.addEventListener("keydown",escape);
+    return ()=>window.removeEventListener("keydown",escape);
+  },[preview]);
+
+  const selected=rows.find(a=>a.id===selectedId);
+
+  async function move(id:string,stage:string){
+    if(locked.current)return;
+    const previous=rows.find(a=>a.id===id);
+    if(!previous||previous.stage===stage)return;
+
+    locked.current=true;
+    setBusy(true);
+    setError("");
+
+    setRows(current=>current.map(a=>
+      a.id===id?{...a,stage}:a
+    ));
+
+    try{
+      const result=await updateApplicantStage(id,stage);
+      if(result.error)throw new Error(result.error);
+      locked.current=false;
+      router.refresh();
+    }catch{
+      setRows(current=>current.map(a=>
+        a.id===id?{...a,stage:previous.stage}:a
+      ));
+      setError("Stage update failed. The previous stage has been restored.");
+    }finally{
+      locked.current=false;
+      setBusy(false);
+    }
+  }
+
+  function openDocument(a:Applicant,kind:"cv"|"cover-letter"){
+    setPreview({
+      title:kind==="cv"?"View CV":"View cover letter",
+      url:`/api/recruitment/cv/${a.id}?portal=internal&document=${kind}&view=inline`
+    });
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <div className="rounded-xl bg-red-600 p-4 text-white">
+          <div className="text-xs font-bold uppercase">Total applicants</div>
+          <div className="mt-2 text-2xl font-bold">{rows.length}</div>
+        </div>
+        {STAGES.map(s=>(
+          <div key={s.key} className="rounded-xl p-4 text-neutral-950"
+            style={{backgroundColor:s.color}}>
+            <div className="text-xs font-bold uppercase">{s.key}</div>
+            <div className="mt-2 text-2xl font-bold">
+              {rows.filter(a=>a.stage===s.key).length}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-xl border border-neutral-200 bg-white p-4 text-neutral-900 shadow-sm">
+        <h2 className="font-bold">Recruitment pipeline</h2>
+        <p className="mb-4 mt-1 text-xs text-neutral-600">
+          Drag applicants between stages or open their application.
+        </p>
+
+        {error&&<div role="alert" className="mb-3 rounded-lg bg-red-100 p-3 text-red-800">{error}</div>}
+        {busy&&<p role="status" className="mb-3 text-xs text-neutral-600">Saving stage...</p>}
+
+        <div className="overflow-x-auto">
+          <div className="grid min-w-[950px] grid-cols-5 gap-3">
+            {STAGES.map(s=>{
+              const people=rows.filter(a=>a.stage===s.key);
+              return (
+                <section key={s.key}
+                  onDragOver={e=>{
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect="move";
+                    setTarget(s.key);
+                  }}
+                  onDragLeave={e=>{
+                    if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))setTarget("");
+                  }}
+                  onDrop={e=>{
+                    e.preventDefault();
+                    const id=dragId;
+                    setDragId(null);
+                    setTarget("");
+                    if(id)void move(id,s.key);
+                  }}
+                  className="min-h-[360px] rounded-xl border-2 p-2"
+                  style={{
+                    backgroundColor:s.light,
+                    borderColor:target===s.key?"#DC2626":s.color
+                  }}>
+                  <div className="mb-3 rounded-lg p-3 text-neutral-950"
+                    style={{backgroundColor:s.color}}>
+                    <div className="flex justify-between gap-2 text-xs font-bold uppercase">
+                      <span>{s.key}</span>
+                      <span>{people.length}</span>
+                    </div>
+                    <p className="mt-1 text-[11px]">{s.note}</p>
+                  </div>
+
+                  <div className="space-y-2">
+                    {people.map(a=>(
+                      <button key={a.id}
+                        type="button"
+                        draggable={!busy}
+                        onDragStart={e=>{
+                          e.dataTransfer.setData("text/plain",a.id);
+                          e.dataTransfer.effectAllowed="move";
+                          setDragId(a.id);
+                        }}
+                        onDragEnd={()=>{
+                          setDragId(null);
+                          setTarget("");
+                        }}
+                        onClick={()=>setSelectedId(a.id)}
+                        className="w-full cursor-grab rounded-xl border border-neutral-200 bg-white p-3 text-left text-neutral-900 shadow-sm active:cursor-grabbing">
+                        <div className="font-semibold">{a.name}</div>
+                        <div className="mt-1 text-xs text-neutral-700">{a.role_applied_for}</div>
+                        <div className="mt-2 text-xs text-neutral-500">{a.location||"Location not supplied"}</div>
+                      </button>
+                    ))}
+                    {!people.length&&(
+                      <div className="rounded-lg border border-dashed border-neutral-400 py-10 text-center text-xs text-neutral-600">
+                        Drop applicant here
+                      </div>
+                    )}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {selected&&typeof document!=="undefined"&&createPortal(
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/60 p-4">
+          <div role="dialog" aria-modal="true" aria-label="Applicant details"
+            className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white text-neutral-900 shadow-2xl">
+            <header className="flex items-center justify-between border-b border-neutral-200 p-5">
+              <div>
+                <h2 className="text-xl font-bold">{selected.name}</h2>
+                <p className="text-sm text-neutral-600">{selected.role_applied_for}</p>
+              </div>
+              <button type="button" onClick={()=>setSelectedId(null)}
+                className="rounded-lg border border-neutral-300 px-4 py-2 text-sm">
+                Close
+              </button>
+            </header>
+
+            <div className="overflow-y-auto p-5">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <Info label="Email" value={selected.email}/>
+                <Info label="Phone" value={selected.phone}/>
+                <Info label="Location" value={selected.location}/>
+                <Info label="Stage" value={selected.stage}/>
+                <Info label="Application date" value={selected.created_at?new Date(selected.created_at).toLocaleDateString():null}/>
+              </div>
+
+              <div className="mt-4">
+                <Info label="Additional message" value={selected.cover_note}/>
+              </div>
+
+              <div className="mt-5 flex flex-wrap gap-3">
+                {selected.cv_url&&(
+                  <button type="button" onClick={()=>openDocument(selected,"cv")}
+                    className="rounded-lg bg-red-600 px-5 py-3 text-sm font-semibold text-white">
+                    View CV
+                  </button>
+                )}
+                {selected.cover_letter_path&&(
+                  <button type="button" onClick={()=>openDocument(selected,"cover-letter")}
+                    className="rounded-lg bg-red-600 px-5 py-3 text-sm font-semibold text-white">
+                    View cover letter
+                  </button>
+                )}
+              </div>
+              {error&&<p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+            </div>
+
+            <footer className="shrink-0 overflow-x-auto border-t border-neutral-200 p-4">
+              <div className="flex min-w-max flex-nowrap gap-2">
+                {STAGES.map(s=>(
+                  <button key={s.key} type="button"
+                    disabled={busy||selected.stage===s.key}
+                    onClick={()=>void move(selected.id,s.key)}
+                    className="whitespace-nowrap rounded-lg px-3 py-3 text-xs font-bold text-neutral-950 disabled:opacity-50"
+                    style={{backgroundColor:s.color}}>
+                    Move to {s.key}
+                  </button>
+                ))}
+              </div>
+            </footer>
+          </div>
+        </div>,document.body
+      )}
+
+      {preview&&typeof document!=="undefined"&&createPortal(
+        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/75 p-3">
+          <div role="dialog" aria-modal="true" aria-label={preview.title}
+            className="flex h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white text-neutral-900">
+            <div className="flex items-center justify-between border-b border-neutral-200 p-4">
+              <h2 className="font-bold">{preview.title}</h2>
+              <div className="flex items-center gap-4">
+                <a href={preview.url} target="_blank" rel="noreferrer"
+                  className="text-sm font-semibold text-red-700">Open in new tab</a>
+                <button type="button" onClick={()=>setPreview(null)}
+                  className="rounded-lg bg-neutral-900 px-4 py-2 text-sm text-white">Close</button>
+              </div>
+            </div>
+            <iframe src={preview.url} title={preview.title}
+              className="min-h-0 w-full flex-1 border-0"/>
+          </div>
+        </div>,document.body
+      )}
+    </div>
+  );
+}
+
+function Info({label,value}:{label:string;value?:string|null}){
+  return (
+    <div className="rounded-lg bg-neutral-100 p-4">
+      <div className="text-xs font-semibold uppercase text-neutral-500">{label}</div>
+      <div className="mt-2 break-words whitespace-pre-wrap text-sm font-medium text-neutral-900">
+        {value||"Not supplied"}
+      </div>
+    </div>
+  );
+}
