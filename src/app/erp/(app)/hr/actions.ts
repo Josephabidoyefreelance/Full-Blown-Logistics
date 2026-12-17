@@ -1,8 +1,9 @@
 'use server';
+import { internalHrCompany } from '@/lib/security/recruitment-access';
 import {createClient} from '@/lib/supabase/server'; import {revalidatePath} from 'next/cache';
 const APPLICANT_STAGES=['Screening','Interview','Offer','Hired']; const LEAVE_STAGES=['Pending','Awaiting Approval','Approved','Declined']; const BUCKET='employee-documents'; const PUBLIC_BUCKET='employee-public';
 async function uploadFile(supabase:any,file:File|undefined,folder:string){if(!file||file.size===0)return null;if(file.size>8*1024*1024)throw new Error('Files must be 8MB or smaller.');const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const path=`${folder}/${crypto.randomUUID()}-${safe}`;const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});if(error)throw new Error(error.message);return path;}
-export async function updateApplicantStage(id:string,stage:string){if(!id||!APPLICANT_STAGES.includes(stage))return{error:'Invalid applicant stage.'};const s=await createClient();const{error}=await s.from('applicants').update({stage}).eq('id',id);if(error)return{error:error.message};revalidatePath('/hr');return{error:null};}
+export async function updateApplicantStage(id:string,stage:string){if(!id||!APPLICANT_STAGES.includes(stage))return{error:'Invalid applicant stage.'};const s=await createClient();const company=await internalHrCompany();if(!company)return{error:'HR access required.'};const{data,error}=await s.from('applicants').update({stage}).eq('id',id).eq('company_id',company).select('id').maybeSingle();if(error)return{error:error.message};if(!data)return{error:'Applicant not found.'};revalidatePath('/hr');return{error:null};}
 export async function setLeaveStatus(id:string,status:string){
   if(!id||!LEAVE_STAGES.includes(status))return{error:'Invalid leave status.'};
   const s=await createClient();
