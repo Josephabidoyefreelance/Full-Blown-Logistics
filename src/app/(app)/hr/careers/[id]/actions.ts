@@ -1,14 +1,12 @@
 'use server';
 
-import {
-  submitCareerApplication as submitCareerApplicationImpl,
-  submitApplication as submitApplicationImpl,
-} from '@/app/customer/dashboard/workspace/hr/careers/[id]/actions';
+import {submitApplication as submitPublicApplication}
+from '@/app/careers/[id]/actions';
 
-export async function submitCareerApplication(fd: FormData) {
-  return submitCareerApplicationImpl(fd);
+export async function submitCareerApplication(fd:FormData){
+    return submitPublicApplication(fd);
 }
 
-export async function submitApplication(fd: FormData) {
-  return submitApplicationImpl(fd);
+export async function submitApplication(fd:FormData){
+    return submitPublicApplication(fd);
 }
