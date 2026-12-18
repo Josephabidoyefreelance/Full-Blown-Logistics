@@ -43,6 +43,7 @@ export async function proxy(request: NextRequest) {
   const isPublicPage =
     publicRoutes.includes(pathname) ||
     pathname === '/careers' ||
+    /^\/employee-of-the-year\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(pathname) ||
     /^\/careers\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(pathname);
 
   const isPublicAsset =

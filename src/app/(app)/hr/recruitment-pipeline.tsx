@@ -1,4 +1,6 @@
 "use client";
+import SecurePdfPreview from './secure-pdf-preview';
+
 
 import {useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
@@ -95,7 +97,7 @@ export default function RecruitmentPipeline({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 min-h-0">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <div className="rounded-xl bg-red-600 p-4 text-white">
           <div className="text-xs font-bold uppercase">Total applicants</div>
@@ -112,14 +114,14 @@ export default function RecruitmentPipeline({
         ))}
       </div>
 
-      <div className="rounded-xl border border-neutral-200 bg-white p-4 text-neutral-900 shadow-sm">
+      <div className="relative rounded-xl border border-neutral-200 bg-white p-4 text-neutral-900 shadow-sm">
         <h2 className="font-bold">Recruitment pipeline</h2>
         <p className="mb-4 mt-1 text-xs text-neutral-600">
           Drag applicants between stages or open their application.
         </p>
 
         {error&&<div role="alert" className="mb-3 rounded-lg bg-red-100 p-3 text-red-800">{error}</div>}
-        {busy&&<p role="status" className="mb-3 text-xs text-neutral-600">Saving stage...</p>}
+
 
         <div className="overflow-x-auto">
           <div className="grid min-w-[950px] grid-cols-5 gap-3">
@@ -142,12 +144,12 @@ export default function RecruitmentPipeline({
                     setTarget("");
                     if(id)void move(id,s.key);
                   }}
-                  className="min-h-[360px] rounded-xl border-2 p-2"
+                  className="flex h-[clamp(240px,calc(100dvh-360px),720px)] min-h-0 flex-col overflow-hidden rounded-xl border-2 p-2"
                   style={{
                     backgroundColor:s.light,
                     borderColor:target===s.key?"#DC2626":s.color
                   }}>
-                  <div className="mb-3 rounded-lg p-3 text-neutral-950"
+                  <div className="mb-3 shrink-0 rounded-lg p-3 text-neutral-950"
                     style={{backgroundColor:s.color}}>
                     <div className="flex justify-between gap-2 text-xs font-bold uppercase">
                       <span>{s.key}</span>
@@ -156,7 +158,7 @@ export default function RecruitmentPipeline({
                     <p className="mt-1 text-[11px]">{s.note}</p>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pr-1">
                     {people.map(a=>(
                       <button key={a.id}
                         type="button"
@@ -265,8 +267,7 @@ export default function RecruitmentPipeline({
                   className="rounded-lg bg-neutral-900 px-4 py-2 text-sm text-white">Close</button>
               </div>
             </div>
-            <iframe src={preview.url} title={preview.title}
-              className="min-h-0 w-full flex-1 border-0"/>
+            <SecurePdfPreview url={preview.url} title={preview.title} />
           </div>
         </div>,document.body
       )}

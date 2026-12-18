@@ -9,7 +9,7 @@ import NewCareerPostingForm from './new-career-posting-form';
 import CareerPostingCard from './career-posting-card';
 import LettersWorkspace from './letters-workspace';
 import VoteButton from './vote-button';
-import CopyProfileLink from './copy-profile-link';
+import RecognitionControls from './recognition-controls';
 import {syncEmployeeLeaveStatuses} from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -22,10 +22,10 @@ const tabs = [
 
 function StatCard({label,value,tone='neutral'}:{label:string;value:number;tone?:string}) {
   const tones:Record<string,string>={
-    neutral:'bg-[#252932] border-[#414857]', red:'bg-[#32252b] border-[#67404b]',
-    green:'bg-[#22352f] border-[#3a6753]', amber:'bg-[#383126] border-[#73603b]'
+    neutral:'bg-blue-100 border-blue-300', red:'bg-red-100 border-red-300',
+    green:'bg-green-100 border-green-300', amber:'bg-amber-100 border-amber-300'
   };
-  return <div className={`rounded-xl border p-4 ${tones[tone]??tones.neutral}`}><div className="text-[10px] font-semibold uppercase tracking-wide text-neutral-200">{label}</div><div className="mt-2 text-2xl font-semibold text-white">{value}</div></div>;
+  return <div className={`rounded-xl border p-4 ${tones[tone]??tones.neutral}`}><div className="text-[10px] font-semibold uppercase tracking-wide text-neutral-800">{label}</div><div className="mt-2 text-2xl font-semibold text-neutral-900">{value}</div></div>;
 }
 
 async function signedUrl(supabase:any, path:string|null|undefined, expires=3600){
@@ -41,7 +41,7 @@ export default async function HRPage({searchParams}:{searchParams:Promise<{view?
   const view=validViews.includes(requestedView)?requestedView:'employees';
   const supabase=await createClient();
   await syncEmployeeLeaveStatuses();
-  const employees=await supabase.from('employees').select('id,employee_id,name,department,role_title,status,votes,offer_heading,email,phone,last_residence,current_residence,city,state,date_of_birth,nationality,emergency_contact_name,emergency_contact_phone,address,lga,gender,marital_status,nin_number,passport_number,employment_date,next_of_kin_name,next_of_kin_phone,next_of_kin_address,passport_path,signature_path,id_document_path,created_at').order('name');
+  const employees=await supabase.from('employees').select('id,employee_id,name,department,role_title,status,votes,recognition_public_enabled,offer_heading,email,phone,last_residence,current_residence,city,state,date_of_birth,nationality,emergency_contact_name,emergency_contact_phone,address,lga,gender,marital_status,nin_number,passport_number,employment_date,next_of_kin_name,next_of_kin_phone,next_of_kin_address,passport_path,signature_path,id_document_path,created_at').order('name');
   const employeeRows=employees.data??[];
   const enrichedEmployees=await Promise.all(employeeRows.map(async e=>({
     ...e,
@@ -78,7 +78,7 @@ export default async function HRPage({searchParams}:{searchParams:Promise<{view?
       .jaad-hr-page .flex.h-screen.overflow-hidden div:has(> header) { display: contents !important; min-width: 0 !important; width: auto !important; }
       .jaad-hr-page .flex.h-screen.overflow-hidden main { display: contents !important; min-height: 0 !important; height: auto !important; overflow: visible !important; padding: 0 !important; }
     `}</style>
-    <div className="mb-5 flex items-start justify-between"><div><h1 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">HR &amp; Careers</h1><p className="text-sm text-neutral-500 dark:text-neutral-400">Manage employees, hiring, careers, leave and recognition.</p></div>{view==='employees'&&<NewEmployeeForm/>}{view==='careers'&&<NewCareerPostingForm/>}{view==='leave'&&<NewLeaveRequestForm/>}</div>
+    <div className="mb-5 flex items-start justify-between"><div><h1 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">HR &amp; Careers</h1><p className="text-sm text-neutral-500 dark:text-neutral-400">Manage employees, hiring, careers, leave and recognition.</p></div>{view==='employees'&&<NewEmployeeForm/>}{view==='careers'&&<NewCareerPostingForm/>}{view==='leave'&&<NewLeaveRequestForm employees={employeeRows.filter(e=>String(e.status).toLowerCase()==="active").map(e=>({id:e.id,name:e.name,employee_id:e.employee_id}))}/>}</div>
     <div className="mb-4 flex flex-wrap gap-5 border-b border-neutral-200 text-sm font-semibold dark:border-neutral-800">{tabs.map(([key,label])=><Link key={key} href={`/hr?view=${key}`} className={`pb-2 ${view===key?'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100':'text-neutral-500 dark:text-neutral-400'}`}>{label}</Link>)}</div>
 
     {view==='employees'&&<div className="space-y-4"><div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><StatCard label="Total employees" value={enrichedEmployees.length} tone="neutral"/><StatCard label="Active" value={active} tone="green"/><StatCard label="On leave" value={onLeave} tone="amber"/><StatCard label="Inactive" value={inactive} tone="red"/></div><div className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900"><div className="mb-3"><h2 className="text-sm font-semibold">Employee database</h2><p className="text-[11px] text-neutral-500">Hover for a quick preview. Click the employee name to open the normal-size profile card, documents and print/download view.</p></div><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{enrichedEmployees.map(e=><EmployeeCard key={e.id} employee={e}/>)}{!enrichedEmployees.length&&<div className="py-10 text-center text-sm text-neutral-400 md:col-span-2 xl:col-span-3">No employees yet.</div>}</div></div></div>}
@@ -91,6 +91,6 @@ export default async function HRPage({searchParams}:{searchParams:Promise<{view?
 
     {view==='letters'&&<LettersWorkspace employees={enrichedEmployees.map(e=>({id:e.id,name:e.name,department:e.department,role_title:e.role_title,email:e.email,phone:e.phone,employee_id:e.employee_id}))}/>}
 
-    {view==='employee-of-the-year'&&<div className="space-y-4"><div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900"><h2 className="text-base font-semibold">Employee of the Year</h2><p className="mt-1 text-xs text-neutral-500">Rate each employee from 1–5 stars. Open the public recognition profile to share their recognition page.</p><div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[...enrichedEmployees].sort((a,b)=>(b.votes??0)-(a.votes??0)).map(e=><div key={e.id} className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-neutral-800 dark:bg-neutral-900"><div className="flex items-center gap-3">{e.passport_url?<img src={e.passport_url} alt="" className="h-12 w-12 rounded-xl object-cover"/>:<div className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-100 font-semibold text-neutral-500">{e.name.split(/\s+/).map((x: string)=>x[0]).slice(0,2).join('')}</div>}<div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{e.name}</div><div className="text-[11px] text-neutral-500">{e.department} · {e.role_title}</div></div><div className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">{e.votes??0} votes</div></div><div className="mt-4 flex items-center gap-3"><Link href={`/employee-of-the-year/${e.id}`} target="_blank" className="text-xs font-semibold text-red-700 hover:underline">Public profile</Link><CopyProfileLink employeeId={e.id}/><VoteButton id={e.id} votes={Number(e.votes ?? 0)}/></div></div>)}</div></div></div>}
+    {view==='employee-of-the-year'&&<div className="space-y-4"><div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900"><h2 className="text-base font-semibold">Employee of the Year</h2><p className="mt-1 text-xs text-neutral-500">Rate each employee from 1–5 stars. Open the public recognition profile to share their recognition page.</p><div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[...enrichedEmployees].sort((a,b)=>(b.votes??0)-(a.votes??0)).map(e=><div key={e.id} className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-neutral-800 dark:bg-neutral-900"><div className="flex items-center gap-3">{e.passport_url?<img src={e.passport_url} alt="" className="h-12 w-12 rounded-xl object-cover"/>:<div className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-100 font-semibold text-neutral-500">{e.name.split(/\s+/).map((x: string)=>x[0]).slice(0,2).join('')}</div>}<div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{e.name}</div><div className="text-[11px] text-neutral-500">{e.department} · {e.role_title}</div></div><div className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">{e.votes??0} votes</div></div><div className="mt-4 flex items-center gap-3"><RecognitionControls employeeId={e.id} initialEnabled={Boolean(e.recognition_public_enabled)}/><VoteButton id={e.id} votes={Number(e.votes ?? 0)}/></div></div>)}</div></div></div>}
   </div>;
 }

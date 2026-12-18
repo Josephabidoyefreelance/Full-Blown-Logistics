@@ -47,7 +47,63 @@ export async function updateEmployee(id:string,fd:FormData){
   }catch(e:any){return{error:e?.message||'Unable to update employee.'}}
 }
 
-export async function createLeaveRequest(fd:FormData){const s=await createClient();const employee_name=String(fd.get('employee_name')||'').trim();const employee_id=String(fd.get('employee_id')||'').trim()||null;const leave_type=String(fd.get('leave_type')||'').trim();const from_date=String(fd.get('from_date')||'').trim();const to_date=String(fd.get('to_date')||'').trim();const reason=String(fd.get('reason')||'').trim()||null;if(!employee_name||!leave_type||!from_date||!to_date)return{error:'Employee, type and dates are required.'};if(from_date>to_date)return{error:'Leave end date must not precede start date.'};const{error}=await s.from('leave_requests').insert({employee_id,employee_name,leave_type,from_date,to_date,status:'Pending',reason});if(error)return{error:error.message};revalidatePath('/hr');return{error:null};}
+export async function createLeaveRequest(fd:FormData){
+    const company = await internalHrCompany();
+  if (!company)
+    return {error:'Verified HR access required.'};
+  const s=await createClient();
+  const employee_id=String(fd.get('employee_id')||'').trim();
+  const leave_type=String(fd.get('leave_type')||'').trim();
+  const from_date=String(fd.get('from_date')||'').trim();
+  const to_date=String(fd.get('to_date')||'').trim();
+  const reason=String(fd.get('reason')||'').trim()||null;
+
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employee_id))
+    return {error:'Select a valid employee.'};
+
+  if(!['Annual','Sick','Maternity','Paternity','Unpaid'].includes(leave_type))
+    return {error:'Select a valid leave type.'};
+
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from_date)||!/^\d{4}-\d{2}-\d{2}$/.test(to_date)||from_date>to_date)
+    return {error:'Select valid leave dates.'};
+
+  const {data:employee,error:employeeError}=await s
+    .from('employees')
+    .select('id,name,status,company_id')
+    .eq('id',employee_id)
+    .eq('company_id',company)
+    .maybeSingle();
+
+  if(employeeError||!employee||String(employee.status).toLowerCase()!=='active')
+    return {error:'The selected employee is unavailable.'};
+
+    const {data:allowed,error:authorizationError} = await s.rpc(
+    'jaad_can_manage_employee_letters',
+    {
+      p_employee_id:employee.id,
+      p_portal:'internal'
+    }
+  );
+
+  if (authorizationError || allowed !== true)
+    return {error:'Employee access denied.'};
+
+  const {error}=await s.from('leave_requests').insert({
+    employee_id:employee.id,
+    employee_name:employee.name,
+    leave_type,
+    from_date,
+    to_date,
+    status:'Pending',
+    reason
+  });
+
+  if(error)return {error:'Unable to submit leave request.'};
+
+  revalidatePath('/hr');
+  return {error:null};
+}
+
 export async function createCareerPosting(fd:FormData){const company=await internalHrCompany();if(!company)return{error:'HR access required.'};const s=await createClient();const{data:internal,error:companyError}=await s.rpc('jaad_is_internal_career_company',{p_company_id:company});if(companyError||internal!==true)return{error:'Internal recruitment access required.'};const title=String(fd.get('title')||'').trim();const location=String(fd.get('location')||'Lagos, Nigeria').trim();const employment_type=String(fd.get('employment_type')||'Full-time').trim();const description=String(fd.get('description')||'').trim();if(!title||!description)return{error:'Title and description are required.'};const{error}=await s.from('career_postings').insert({company_id:company,title,location,employment_type,description});if(error)return{error:error.message};revalidatePath('/hr');return{error:null};}
 export async function removeCareerPosting(id:string){const company=await internalHrCompany();if(!company)return{error:'HR access required.'};const s=await createClient();const{error}=await s.from('career_postings').delete().eq('id',id).eq('company_id',company);if(error)return{error:error.message};revalidatePath('/hr');return{error:null};}
 export async function castEmployeeRating(id: string, ratings: { appearance: number; behavior: number; communication: number; teamwork: number; reliability: number; leadership: number }) {

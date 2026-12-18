@@ -69,10 +69,63 @@ export async function updateEmployee(id:string,fd:FormData){
 }
 
 export async function createLeaveRequest(fd:FormData){
-  const tenantAccess = await requireCustomerModule('hr');
-  if (!tenantAccess.ok) return { error: 'Customer subscription or module access required.' };
-  const tenantCompanyId = tenantAccess.context.companyId;
-const s=await createClient();const employee_name=String(fd.get('employee_name')||'').trim();const employee_id=String(fd.get('employee_id')||'').trim()||null;const leave_type=String(fd.get('leave_type')||'').trim();const from_date=String(fd.get('from_date')||'').trim();const to_date=String(fd.get('to_date')||'').trim();const reason=String(fd.get('reason')||'').trim()||null;if(!employee_name||!leave_type||!from_date||!to_date)return{error:'Employee, type and dates are required.'};if(from_date>to_date)return{error:'Leave end date must not precede start date.'};const{error}=await s.from('leave_requests').insert({ company_id: tenantCompanyId,employee_id,employee_name,leave_type,from_date,to_date,status:'Pending',reason});if(error)return{error:error.message};revalidatePath('/customer/dashboard/workspace/hr');return{error:null};}
+    const tenantAccess = await requireCustomerModule('hr');
+  if (!tenantAccess.ok)
+    return {error:'Customer HR access required.'};
+  const company = tenantAccess.context.companyId;
+  const s=await createClient();
+  const employee_id=String(fd.get('employee_id')||'').trim();
+  const leave_type=String(fd.get('leave_type')||'').trim();
+  const from_date=String(fd.get('from_date')||'').trim();
+  const to_date=String(fd.get('to_date')||'').trim();
+  const reason=String(fd.get('reason')||'').trim()||null;
+
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employee_id))
+    return {error:'Select a valid employee.'};
+
+  if(!['Annual','Sick','Maternity','Paternity','Unpaid'].includes(leave_type))
+    return {error:'Select a valid leave type.'};
+
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from_date)||!/^\d{4}-\d{2}-\d{2}$/.test(to_date)||from_date>to_date)
+    return {error:'Select valid leave dates.'};
+
+  const {data:employee,error:employeeError}=await s
+    .from('employees')
+    .select('id,name,status,company_id')
+    .eq('id',employee_id)
+    .eq('company_id',company)
+    .maybeSingle();
+
+  if(employeeError||!employee||String(employee.status).toLowerCase()!=='active')
+    return {error:'The selected employee is unavailable.'};
+
+    const {data:allowed,error:authorizationError} = await s.rpc(
+    'jaad_can_manage_employee_letters',
+    {
+      p_employee_id:employee.id,
+      p_portal:'customer'
+    }
+  );
+
+  if (authorizationError || allowed !== true)
+    return {error:'Employee access denied.'};
+
+  const {error}=await s.from('leave_requests').insert({
+    employee_id:employee.id,
+    employee_name:employee.name,
+    leave_type,
+    from_date,
+    to_date,
+    status:'Pending',
+    reason
+  });
+
+  if(error)return {error:'Unable to submit leave request.'};
+
+  revalidatePath('/customer/dashboard/workspace/hr');
+  return {error:null};
+}
+
 export async function createCareerPosting(_fd:FormData){
   return {error:'Recruitment is restricted to JAAD administration.'};
 }
