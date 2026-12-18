@@ -113,9 +113,9 @@ export default function AdminVerifyPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#09090b] flex items-center justify-center px-4 py-12">
-      <section className="w-full max-w-md overflow-hidden rounded-2xl border border-red-600/60 bg-white text-zinc-900 shadow-2xl">
-        <div className="flex h-28 w-full shrink-0 items-center justify-center bg-black">
+    <main className="min-h-screen bg-[#09090b] text-[#18181b] flex items-center justify-center px-4 py-12">
+      <section className="w-full max-w-[680px] overflow-hidden rounded-[20px] border border-red-600/60 bg-white text-zinc-900 shadow-[0_24px_100px_rgba(0,0,0,.65)] grid grid-cols-1 md:grid-cols-[.9fr_1.1fr]">
+        <div className="bg-[#09090b] min-h-[180px] md:min-h-[410px] flex flex-col items-center justify-center gap-3 p-6 border-b md:border-b-0 md:border-r border-red-700/50">
           <Image
             src="/logo.png"
             alt="JAAD Logistics"
@@ -124,25 +124,32 @@ export default function AdminVerifyPage() {
             priority
             className="object-contain"
           />
+          <p className="text-zinc-400 text-xs text-center">
+            Secure platform administration
+          </p>
+          <div className="hidden md:block w-14 h-[2px] bg-red-600" />
+          <p className="hidden md:block text-zinc-500 text-xs text-center max-w-[240px]">
+            Private access for authorized JAAD administrators.
+          </p>
         </div>
 
-        <div className="p-6">
-        <p className="text-xs font-bold uppercase tracking-widest text-red-600">
+        <div className="px-6 py-7 sm:px-8 sm:py-8 flex flex-col justify-center min-w-0">
+        <p className="text-center text-[11px] font-bold uppercase tracking-[.16em] text-red-600">
           Administrator portal
         </p>
 
-        <h1 className="mt-2 text-2xl font-bold">
+        <h1 className="mt-2 text-center text-[26px] font-extrabold tracking-tight">
           Verify your identity
         </h1>
 
-        <p className="mt-3 text-sm text-zinc-600">
+        <p className="mt-3 text-center text-sm text-zinc-600">
           Enter the verification code sent to your email.
         </p>
 
         <form onSubmit={verify} className="mt-6 space-y-4">
           <label
             htmlFor="admin-verification-code"
-            className="block text-sm font-semibold"
+            className="block text-center text-sm font-semibold"
           >
             Verification code
           </label>

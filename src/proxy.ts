@@ -59,7 +59,10 @@ export async function proxy(request: NextRequest) {
     pathname === "/api/turnstile" ||
     pathname.startsWith("/api/inbound-email") ||
     pathname === "/api/twilio/voice" ||
-    pathname === "/api/twilio/status";
+    pathname === "/api/twilio/status" ||
+    (request.method === "POST" &&
+      (pathname === "/api/twilio/sms/inbound" ||
+       pathname === "/api/twilio/sms/status"));
 
   if (isPublicPage || isPublicAsset || isWebhook) {
     return NextResponse.next({ request });
