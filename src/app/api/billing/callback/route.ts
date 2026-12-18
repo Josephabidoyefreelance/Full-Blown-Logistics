@@ -30,6 +30,13 @@ export async function GET(request: Request) {
 
   // The reference belongs to exactly one attempt and verified initiating user.
   // A workspace switch during the Flutterwave redirect must not move payment.
+  const { data: verified, error: verificationError } =
+    await supabase.rpc('jaad_customer_session_is_verified');
+
+  if (verificationError || verified !== true) {
+    return packageRedirect('pending');
+  }
+
   let admin: ReturnType<typeof createBillingAdminClient>;
   try { admin = createBillingAdminClient(); }
   catch { return packageRedirect('pending'); }

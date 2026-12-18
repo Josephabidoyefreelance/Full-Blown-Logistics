@@ -13,7 +13,7 @@ BEGIN
 
     SELECT CASE
         WHEN s.plan_code = 'premium'
-             AND s.amount_kobo = 2000000 THEN 'gold'
+             AND s.amount_kobo IN (1500000, 2000000) THEN 'gold'
         WHEN s.plan_code = 'business'
              AND s.amount_kobo = 1500000 THEN 'purple'
         WHEN s.plan_code = 'standard'
@@ -29,6 +29,7 @@ BEGIN
     LEFT JOIN public.company_subscriptions s
       ON s.company_id = r.company_id
      AND lower(s.status) = 'active'
+     AND s.admin_suspended IS FALSE
      AND s.current_period_start <= now()
      AND s.current_period_end > now()
      AND EXISTS (
@@ -40,6 +41,7 @@ BEGIN
           AND p.amount_kobo = s.amount_kobo
           AND p.currency = 'NGN'
           AND p.paid_at IS NOT NULL
+          AND p.status = 'paid'
      )
     WHERE r.chat_id = p_chat_id;
 

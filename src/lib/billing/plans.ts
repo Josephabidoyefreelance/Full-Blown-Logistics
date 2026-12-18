@@ -41,7 +41,7 @@ export const JAAD_PLANS: Record<JaadPlanCode, JaadPlan> = {
   premium: {
     code: 'premium',
     name: 'Premium',
-    priceNaira: 20000,
+    priceNaira: 15000,
     summary: 'Full JAAD ERP access, including the complete CRM toolkit.',
     features: ['Everything in Business', 'Full CRM access', 'Advanced CRM views and lead tools', 'Expanded support access'],
     accent: 'border-violet-300 ring-1 ring-violet-100 dark:border-violet-900 dark:ring-violet-950',
@@ -69,4 +69,13 @@ export function planAllowsModule(planCode: string, module: CustomerModule): bool
 
 export function hasFullCrmAccess(planCode: string): boolean {
   return planCode === 'premium';
+}
+
+export const JAAD_PUBLIC_PLAN_CODES = [
+  'basic', 'standard', 'premium'
+] as const;
+
+export function isJaadPlanCode(value: unknown): value is JaadPlanCode {
+  return typeof value === 'string' &&
+    Object.prototype.hasOwnProperty.call(JAAD_PLANS, value);
 }

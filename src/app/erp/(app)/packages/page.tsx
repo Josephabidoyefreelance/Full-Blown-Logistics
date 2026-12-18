@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
-import { JAAD_PLANS, naira, type JaadPlanCode } from '@/lib/billing/plans';
+import { JAAD_PLANS, JAAD_PUBLIC_PLAN_CODES, naira, type JaadPlanCode } from '@/lib/billing/plans';
 import PlanCheckoutButton from './plan-checkout-button';
 
 function formatDate(value: string | null | undefined) {
@@ -28,13 +28,14 @@ export default async function PackagesPage({
   const { data: subscription } = profile?.company_id
     ? await supabase
         .from('company_subscriptions')
-        .select('plan_code, status, current_period_start, current_period_end, last_payment_reference')
+        .select('plan_code, status, current_period_start, current_period_end, last_payment_reference, admin_suspended')
         .eq('company_id', profile.company_id)
         .maybeSingle()
     : { data: null };
 
   const isBillingOwner = Boolean(user && company && company.owner_user_id === user.id);
   const subscriptionIsActive = Boolean(
+    subscription?.admin_suspended === false &&
     subscription?.status === 'active' &&
     subscription.current_period_end &&
     new Date(subscription.current_period_end).getTime() > Date.now(),
@@ -52,7 +53,7 @@ export default async function PackagesPage({
 
       {params.payment === 'success' && (
         <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
-          Your bank transfer has been verified and the subscription has been updated.
+          Check your current subscription below for the confirmed payment status.
         </div>
       )}
       {params.payment === 'pending' && (
@@ -88,8 +89,8 @@ export default async function PackagesPage({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 items-stretch auto-rows-fr">
-        {(Object.values(JAAD_PLANS) as Array<(typeof JAAD_PLANS)[JaadPlanCode]>).map((plan) => (
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 items-stretch auto-rows-fr">
+        {(JAAD_PUBLIC_PLAN_CODES.map(code => JAAD_PLANS[code])).map((plan) => (
           <article key={plan.code} className={`relative flex min-w-0 flex-col rounded-xl border bg-white p-5 shadow-sm dark:bg-neutral-900 ${plan.accent}`}>
             {plan.badge && (
               <span className={`mb-3 self-start rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${plan.badge.style}`}>
@@ -127,7 +128,7 @@ export default async function PackagesPage({
       </div>
 
       <p className="text-xs leading-5 text-neutral-500 dark:text-neutral-400">
-        Payments are made on Paystack's hosted checkout, with bank transfer as the only enabled channel. JAAD never collects card details. Transfer payments renew for one month after Paystack confirms successful payment; customers must initiate a new transfer each month.
+        Payments are made on Flutterwave's hosted checkout, with bank transfer as the only enabled channel. JAAD never collects card details. Transfer payments renew for one month after Flutterwave confirms successful payment; customers must initiate a new transfer each month.
       </p>
     </section>
   );

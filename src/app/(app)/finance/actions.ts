@@ -81,6 +81,7 @@ export async function updateExpenseStatus(id: string, status: string) {
   if (!id || !validExpenseStatus(status)) return { error: 'Invalid expense status.' };
   const supabase = await createClient();
   const { companyId } = await loadInternalMoney(supabase);
+  if (!companyId) return { error: 'Authorized workspace required.' };
   const { data, error } = await supabase.from('expenses').update({ status }).eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
   if (!data) return { error: 'Expense was not updated. Check the record and database permissions.' };
@@ -92,6 +93,7 @@ export async function updatePurchaseOrderStatus(id: string, status: string) {
   if (!id || !validPOStatus(status)) return { error: 'Invalid purchase order status.' };
   const supabase = await createClient();
   const { companyId } = await loadInternalMoney(supabase);
+  if (!companyId) return { error: 'Authorized workspace required.' };
   const { data, error } = await supabase.from('purchase_orders').update({ status }).eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
   if (!data) return { error: 'Purchase order was not updated. Check the record and database permissions.' };
@@ -103,6 +105,7 @@ export async function updateQuotationStatus(id: string, status: string) {
   if (!id || !validQuoteStatus(status)) return { error: 'Invalid quotation status.' };
   const supabase = await createClient();
   const { companyId } = await loadInternalMoney(supabase);
+  if (!companyId) return { error: 'Authorized workspace required.' };
   const { data, error } = await supabase.from('quotations').update({ status }).eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
   if (!data) return { error: 'Quotation was not updated. Check the record and database permissions.' };
@@ -231,6 +234,7 @@ export async function createPurchaseOrder(formData: FormData) {
   // Write the current Finance fields and the original JAAD field aliases together.
   // This keeps new records visible to both the current history table and older data.
   const settings = await loadInternalMoney(supabase);
+  if (!settings.companyId) return { error: 'Authorized workspace required.' };
   const money = {currency: settings.currency, company_id: settings.companyId};
   const taxRate = settings.taxRate;
   if (!money) {
@@ -293,6 +297,7 @@ export async function createQuotation(formData: FormData) {
 
   const ref = await nextQuotationRef(supabase);
   const settings = await loadInternalMoney(supabase);
+  if (!settings.companyId) return { error: 'Authorized workspace required.' };
   const money = {currency: settings.currency, company_id: settings.companyId};
   const taxRate = settings.taxRate;
   if (!money) {
