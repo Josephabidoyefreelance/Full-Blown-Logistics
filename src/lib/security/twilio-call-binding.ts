@@ -5,7 +5,7 @@ import { buildCallIdentity } from '@/lib/security/call-identity';
 
 export async function bindVerifiedCall(
   params: Record<string, string>
-): Promise<string | null> {
+): Promise<{ callId: string; callerId: string } | null> {
   const intentId = params.CallIntent ?? '';
   const sid = params.CallSid ?? '';
   const number = params.To ?? '';
@@ -104,6 +104,94 @@ export async function bindVerifiedCall(
     return null;
   }
 
+  let callerId: string;
+
+  if (intent.initiating_portal === 'internal') {
+    callerId = process.env.TWILIO_CALLER_ID ?? '';
+
+    if (!/^\+[1-9]\d{7,14}$/.test(callerId)) {
+      return null;
+    }
+  } else {
+    const { data: company, error: companyError } = await db
+      .from('companies')
+      .select('owner_user_id')
+      .eq('id', intent.company_id)
+      .maybeSingle();
+
+    if (companyError || !company?.owner_user_id) {
+      return null;
+    }
+
+    const { data: registrations, error: registrationError } =
+      await db
+        .from('customers')
+        .select('phone')
+        .eq('company_id', intent.company_id)
+        .eq('user_id', company.owner_user_id)
+        .limit(2);
+
+    if (
+      registrationError ||
+      registrations?.length !== 1
+    ) {
+      return null;
+    }
+
+    const registeredPhone =
+      String(registrations[0].phone ?? '')
+        .replace(/[\s()-]/g, '');
+
+    if (!/^\+[1-9]\d{7,14}$/.test(registeredPhone)) {
+      return null;
+    }
+
+    const { data: numbers, error: numberError } = await db
+      .from('support_phone_numbers')
+      .select('phone_number')
+      .eq('company_id', intent.company_id)
+      .eq('phone_number', registeredPhone)
+      .eq('provider', 'twilio')
+      .eq('is_active', true)
+      .not('verified_at', 'is', null)
+      .limit(2);
+
+    if (numberError || numbers?.length !== 1) {
+      return null;
+    }
+
+    callerId = numbers[0].phone_number;
+
+    if (
+      callerId === process.env.TWILIO_CALLER_ID ||
+      !/^\+[1-9]\d{7,14}$/.test(callerId)
+    ) {
+      return null;
+    }
+
+    const [verifiedIds, ownedNumbers] = await Promise.all([
+      provider.outgoingCallerIds.list({
+        phoneNumber: callerId,
+        limit: 2
+      }),
+      provider.incomingPhoneNumbers.list({
+        phoneNumber: callerId,
+        limit: 2
+      })
+    ]);
+
+    if (
+      !verifiedIds.some(
+        item => item.phoneNumber === callerId
+      ) &&
+      !ownedNumbers.some(
+        item => item.phoneNumber === callerId
+      )
+    ) {
+      return null;
+    }
+  }
+
   const { data: callId, error: bindError } = await db.rpc(
     'jaad_bind_verified_call_sid',
     {
@@ -119,5 +207,5 @@ export async function bindVerifiedCall(
     throw new Error('Verified call binding failed.');
   }
 
-  return typeof callId === 'string' ? callId : null;
+  return typeof callId === 'string' ? { callId, callerId } : null;
 }

@@ -1,4 +1,6 @@
 'use server';
+import { transmitSupportEmail } from '@/lib/security/support-email-send';
+import { transmitSupportSms } from '@/lib/security/support-sms-send';
 import { saveVisitorAttachment } from '@/lib/security/visitor-attachments';
 import { saveRegisteredSupportVoice } from '@/lib/security/registered-support-voice';
 import { saveRegisteredSupportFile } from '@/lib/security/registered-support-file';
@@ -232,94 +234,27 @@ function splitAddresses(raw: string): string[] {
 }
 
 export async function sendSupportEmail(formData: FormData) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: 'Sign in to send emails.' };
-  const { data: profile } = await supabase.from('profiles').select('company_id, status').eq('id', user.id).maybeSingle();
-  if (!profile?.company_id || String(profile.status ?? 'active').toLowerCase() !== 'active') return { error: 'An active company workspace is required.' };
+  const result = await transmitSupportEmail(formData, 'internal');
 
-  const to_address = String(formData.get('to_address') ?? '').trim();
-  const cc = splitAddresses(String(formData.get('cc') ?? ''));
-  const bcc = splitAddresses(String(formData.get('bcc') ?? ''));
-  const subject = String(formData.get('subject') ?? '').trim();
-  const body = String(formData.get('body') ?? '').trim();
-  const isDraft = formData.get('save_as_draft') === 'true';
-  const attachmentFiles = formData.getAll('attachments').filter((f): f is File => f instanceof File && f.size > 0);
-
-  if (!to_address && !isDraft) return { error: 'Recipient is required.' };
-
-  let status = isDraft ? 'Draft' : 'Sent';
-
-  if (!isDraft) {
-    if (!to_address) return { error: 'Recipient is required.' };
-    if (!resend || !process.env.EMAIL_FROM) {
-      return { error: 'Email sending is not configured. Set RESEND_API_KEY and EMAIL_FROM in your environment, then restart the server.' };
-    }
-
-    const attachments = await Promise.all(
-      attachmentFiles.map(async (file) => ({
-        filename: file.name,
-        content: Buffer.from(await file.arrayBuffer()),
-      }))
-    );
-
-      let sendError: { message: string } | null = null;
-      try {
-        const result = await resend.emails.send({
-      from: process.env.EMAIL_FROM,
-      to: to_address,
-      cc: cc.length ? cc : undefined,
-      bcc: bcc.length ? bcc : undefined,
-      subject,
-      html: body || '<p></p>',
-      attachments: attachments.length ? attachments : undefined,
-        });
-        sendError = result.error;
-      } catch { sendError = { message: 'Email provider unavailable.' }; }
-      if (sendError) status = 'Failed';
-  }
-
-  const attachmentMetadata = attachmentFiles.map((file) => ({
-    filename: file.name,
-    content_type: file.type || 'application/octet-stream',
-    size: file.size,
-  }));
-  const { error } = await supabase.from('support_emails').insert({
-    company_id: profile.company_id,
-    direction: 'outbound',
-    from_address: process.env.EMAIL_FROM || null,
-    to_address,
-    subject,
-    body,
-    attachments: attachmentMetadata,
-    status,
-  });
-
-  if (error) return { error: error.message };
-  if (status === 'Failed') return { error: 'Email could not be sent. Check your Resend API key and that your sending domain is verified.' };
   revalidatePath('/support');
-  return { error: null };
+  revalidatePath('/erp/support');
+  revalidatePath('/customer/dashboard/workspace/support');
+
+  return result;
 }
 
 // ---------- SMS ----------
 
 export async function sendSupportSms(formData: FormData) {
-  const supabase = await createClient();
+  const result = await transmitSupportSms(formData, 'internal');
 
-  const to_number = String(formData.get('to_number') ?? '').trim();
-  const message = String(formData.get('message') ?? '').trim();
+  if (!result.error) {
+    revalidatePath('/support');
+    revalidatePath('/erp/support');
+    revalidatePath('/customer/dashboard/workspace/support');
+  }
 
-  if (!to_number || !message) return { error: 'Recipient and message are required.' };
-
-  const { error } = await supabase.from('support_sms').insert({
-    to_number,
-    message,
-    status: 'Logged (no SMS provider connected)',
-  });
-
-  if (error) return { error: error.message };
-  revalidatePath('/support');
-  return { error: null };
+  return result;
 }
 
 // ---------- Call ----------

@@ -35,7 +35,7 @@ function publicBaseUrl(_request: NextRequest) {
 
 
 /** Twilio voice TwiML must never be generated for unsigned web requests. */
-async function verifyTwilioRequest(request: NextRequest, token: string): Promise<{ valid: boolean; to: string }> {
+async function verifyTwilioRequest(request: NextRequest, token: string): Promise<{ valid: boolean; to: string; callerId?: string }> {
   const signature = request.headers.get('x-twilio-signature') ?? '';
   if (!signature || !publicBaseUrl(request)) return { valid: false, to: '' };
   let form: FormData;
@@ -67,22 +67,34 @@ async function verifyTwilioRequest(request: NextRequest, token: string): Promise
       return { valid: false, to: '' };
     }
   }
+  if (
+    values.AccountSid !== process.env.TWILIO_ACCOUNT_SID ||
+    !twilio.validateRequest(
+      token, signature, callbackUrl, values
+    )
+  ) {
+    return { valid: false, to: '' };
+  }
+
+  const binding = await bindVerifiedCall(values);
+
   return {
-    valid: values.AccountSid === process.env.TWILIO_ACCOUNT_SID && twilio.validateRequest(token, signature, callbackUrl, values) && Boolean(await bindVerifiedCall(values)),
+    valid: Boolean(binding),
     to: String(values.To ?? '').trim(),
+    callerId: binding?.callerId,
   };
 }
 
 export async function POST(request: NextRequest) {
   const authToken = process.env.TWILIO_AUTH_TOKEN;
-  const callerId = process.env.TWILIO_CALLER_ID;
 
-  if (!authToken || !callerId || authToken === "STAGING_DISABLED" || callerId === "STAGING_DISABLED") {
+
+  if (!authToken || authToken === "STAGING_DISABLED") {
     return xml('<?xml version="1.0" encoding="UTF-8"?><Response><Say>Calling is not configured.</Say><Hangup/></Response>', 503);
   }
 
   const verified = await verifyTwilioRequest(request, authToken);
-  if (!verified.valid) {
+  if (!verified.valid || !verified.callerId) {
     return xml('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>', 403);
   }
   const to = verified.to;
@@ -98,7 +110,7 @@ export async function POST(request: NextRequest) {
 
   const response = new twilio.twiml.VoiceResponse();
   const dial = response.dial({
-    callerId,
+    callerId: verified.callerId,
     answerOnBridge: true,
     timeout: 30,
     action: `${baseUrl}/api/twilio/status`,
