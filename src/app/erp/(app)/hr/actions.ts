@@ -5,32 +5,129 @@ const APPLICANT_STAGES=['New Applications','Screening','Interview','Offer','Hire
 async function uploadFile(supabase:any,file:File|undefined,folder:string){if(!file||file.size===0)return null;if(file.size>8*1024*1024)throw new Error('Files must be 8MB or smaller.');const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const path=`${folder}/${crypto.randomUUID()}-${safe}`;const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});if(error)throw new Error(error.message);return path;}
 export async function updateApplicantStage(id:string,stage:string){if(!id||!APPLICANT_STAGES.includes(stage))return{error:'Invalid applicant stage.'};const s=await createClient();const company=await internalHrCompany();if(!company)return{error:'HR access required.'};const{data,error}=await s.from('applicants').update({stage}).eq('id',id).eq('company_id',company).select('id').maybeSingle();if(error)return{error:error.message};if(!data)return{error:'Applicant not found.'};revalidatePath('/hr');return{error:null};}
 export async function setLeaveStatus(id:string,status:string){
-  if(!id||!LEAVE_STAGES.includes(status))return{error:'Invalid leave status.'};
-  const s=await createClient();
-  const {data:leave,error:readError}=await s.from('leave_requests').select('employee_id,from_date,to_date').eq('id',id).maybeSingle();
-  if(readError)return{error:readError.message};
-  if(!leave)return{error:'Leave request not found.'};
-  const {data:updated,error}=await s.from('leave_requests').update({status}).eq('id',id).select('id').maybeSingle();
-  if(!error&&!updated)return{error:'Leave request not found.'};
-  if(error)return{error:error.message.includes('check constraint')||error.message.includes('violates check constraint')?'The database does not yet allow this leave status. Run the included SQL migration, then try again.':error.message};
-  if(leave?.employee_id){
-    if(status==='Approved'){
-      await s.from('employees').update({status:'On Leave'}).eq('id',leave.employee_id);
-    } else if(status==='Declined'){
-      await s.from('employees').update({status:'Active'}).eq('id',leave.employee_id);
-    }
+  const company = await internalHrCompany();
+  if (!company) return {error:'Verified HR access required.'};
+  if(!id || !LEAVE_STAGES.includes(status))
+    return {error:'Invalid leave status.'};
+
+  const s = await createClient();
+
+  const {data:leave,error:readError} = await s
+    .from('leave_requests')
+    .select('id,employee_id,from_date,to_date')
+    .eq('id',id)
+    .eq('company_id',company)
+    .maybeSingle();
+
+  if(readError || !leave)
+    return {error:'Leave request not found or access denied.'};
+
+  if(!leave.employee_id)
+    return {error:'No employee is linked to this request.'};
+
+  const {data:employee,error:employeeError} = await s
+    .from('employees')
+    .select('id,status')
+    .eq('id',leave.employee_id)
+    .eq('company_id',company)
+    .maybeSingle();
+
+  if(employeeError || !employee)
+    return {error:'Employee access denied.'};
+
+  const {data:updated,error} = await s
+    .from('leave_requests')
+    .update({status})
+    .eq('id',id)
+    .eq('company_id',company)
+    .select('id')
+    .maybeSingle();
+
+  if(error || !updated)
+    return {error:error?.message || 'Leave update failed.'};
+
+  const today = new Date().toISOString().slice(0,10);
+
+  const {data:activeLeaves,error:activeError} = await s
+    .from('leave_requests')
+    .select('id')
+    .eq('company_id',company)
+    .eq('employee_id',leave.employee_id)
+    .eq('status','Approved')
+    .lte('from_date',today)
+    .gte('to_date',today)
+    .limit(1);
+
+  if(activeError)
+    return {error:'Leave saved, but employee status could not be synchronized.'};
+
+  const nextStatus = activeLeaves?.length ? 'On Leave' : 'Active';
+
+  if(['Active','On Leave'].includes(employee.status)){
+    const {error:statusError} = await s
+      .from('employees')
+      .update({status:nextStatus})
+      .eq('id',employee.id)
+      .eq('company_id',company)
+      .in('status',['Active','On Leave']);
+
+    if(statusError)
+      return {error:'Leave saved, but employee status update failed.'};
   }
-  revalidatePath('/hr');revalidatePath('/employee-portal');return{error:null,message:`Leave request moved to ${status}.`};
+
+  revalidatePath('/hr');
+  revalidatePath('/employee-portal');
+
+  return {error:null,message:`Leave request moved to ${status}.`};
 }
 
 export async function syncEmployeeLeaveStatuses(){
-  const s=await createClient();
-  const today=new Date().toISOString().slice(0,10);
-  const {data:approved}=await s.from('leave_requests').select('employee_id,from_date,to_date').eq('status','Approved').not('employee_id','is',null);
-  for(const l of approved??[]){
-    if(l.employee_id && l.from_date<=today && l.to_date>=today) await s.from('employees').update({status:'On Leave'}).eq('id',l.employee_id);
-    if(l.employee_id && l.to_date<today) await s.from('employees').update({status:'Active'}).eq('id',l.employee_id).eq('status','On Leave');
+  const company = await internalHrCompany();
+  if (!company) return {error:'Verified HR access required.'};
+
+  const s = await createClient();
+  const today = new Date().toISOString().slice(0,10);
+
+  const {data:employees,error:employeeError} = await s
+    .from('employees')
+    .select('id,status')
+    .eq('company_id',company)
+    .in('status',['Active','On Leave']);
+
+  if(employeeError) return {error:employeeError.message};
+
+  const {data:approved,error:leaveError} = await s
+    .from('leave_requests')
+    .select('employee_id')
+    .eq('company_id',company)
+    .eq('status','Approved')
+    .lte('from_date',today)
+    .gte('to_date',today);
+
+  if(leaveError) return {error:leaveError.message};
+
+  const activeIds = new Set(
+    (approved ?? []).map(leave => leave.employee_id)
+  );
+
+  for(const employee of employees ?? []){
+    const status = activeIds.has(employee.id)
+      ? 'On Leave'
+      : 'Active';
+
+    if(employee.status === status) continue;
+
+    const {error} = await s
+      .from('employees')
+      .update({status})
+      .eq('id',employee.id)
+      .eq('company_id',company)
+      .eq('status',employee.status);
+
+    if(error) return {error:error.message};
   }
+
+  return {error:null};
 }
 
 export async function createEmployee(fd:FormData){try{const s=await createClient();const name=String(fd.get('name')||'').trim();const department=String(fd.get('department')||'').trim();const role_title=String(fd.get('role_title')||'').trim();if(!name||!department||!role_title)return{error:'Full name, department and role are required.'};const passport_path=await uploadFile(s,fd.get('passport') as File,'employees/passport');const signature_path=await uploadFile(s,fd.get('signature') as File,'employees/signatures');const id_document_path=await uploadFile(s,fd.get('id_document') as File,'employees/ids');const suppliedEmployeeId=String(fd.get('employee_id')||'').trim(); const initials=name.split(/\s+/).filter(Boolean).map(x=>x[0]).join('').slice(0,3).toUpperCase(); const {count}=await s.from('employees').select('id',{count:'exact',head:true}); const now=new Date(); const generated=`JAAD/${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}/${String((count||0)+1).padStart(3,'0')}`; const employee_id=suppliedEmployeeId||generated;const payload={employee_id,name,department,role_title,status:String(fd.get('status')||'Active'),email:String(fd.get('email')||'').trim()||null,phone:String(fd.get('phone')||'').trim()||null,last_residence:String(fd.get('last_residence')||'').trim()||null,current_residence:String(fd.get('current_residence')||'').trim()||null,city:String(fd.get('city')||'').trim()||null,state:String(fd.get('state')||'').trim()||null,date_of_birth:String(fd.get('date_of_birth')||'').trim()||null,nationality:String(fd.get('nationality')||'').trim()||null,emergency_contact_name:String(fd.get('emergency_contact_name')||'').trim()||null,emergency_contact_phone:String(fd.get('emergency_contact_phone')||'').trim()||null,address:String(fd.get('address')||'').trim()||null,lga:String(fd.get('lga')||'').trim()||null,gender:String(fd.get('gender')||'').trim()||null,marital_status:String(fd.get('marital_status')||'').trim()||null,nin_number:String(fd.get('nin_number')||'').trim()||null,passport_number:String(fd.get('passport_number')||'').trim()||null,employment_date:String(fd.get('employment_date')||'').trim()||null,next_of_kin_name:String(fd.get('next_of_kin_name')||'').trim()||null,next_of_kin_phone:String(fd.get('next_of_kin_phone')||'').trim()||null,next_of_kin_address:String(fd.get('next_of_kin_address')||'').trim()||null,passport_path,signature_path,id_document_path};const{error}=await s.from('employees').insert(payload);if(error)return{error:error.message};revalidatePath('/hr');return{error:null};}catch(e:any){return{error:e?.message||'Unable to save employee.'}}}
