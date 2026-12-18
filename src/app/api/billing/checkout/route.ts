@@ -57,6 +57,30 @@ export async function POST(request: Request) {
   const { data: stillVerified, error: sessionError } = await supabase.rpc('jaad_customer_session_is_verified');
   if (sessionError || stillVerified !== true) return NextResponse.json({ error: 'Verified customer session required.' }, { status: 403 });
 
+  const { data: subscription, error: subscriptionError } = await admin
+    .from('company_subscriptions')
+    .select('plan_code, admin_suspended')
+    .eq('company_id', company.id)
+    .maybeSingle();
+
+  if (subscriptionError)
+    return NextResponse.json(
+      { error: 'Unable to verify subscription status.' },
+      { status: 503 }
+    );
+
+  if (subscription && subscription.admin_suspended !== false)
+    return NextResponse.json(
+      { error: 'Subscription is suspended. Please contact JAAD support.' },
+      { status: 403 }
+    );
+
+  if (plan.code === 'business' && subscription?.plan_code !== 'business')
+    return NextResponse.json(
+      { error: 'Choose Basic, Standard or Premium.' },
+      { status: 400 }
+    );
+
   const reference = `JAAD-${randomUUID().replaceAll('-', '')}`;
   const amountKobo = plan.priceNaira * 100;
   const { data: attempt, error: insertError } = await admin

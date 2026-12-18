@@ -1,4 +1,5 @@
 'use server';
+import { randomUUID } from 'node:crypto';
 
 import { requireCustomerModule } from '@/lib/customer-tenant';
 import { loadWorkspaceMoney } from '@/lib/customer-workspace-money';
@@ -176,17 +177,10 @@ export async function createPayrollEntry(formData: FormData) {
   return { error: null };
 }
 
-async function nextPurchaseOrderNo(supabase: Awaited<ReturnType<typeof createClient>>, companyId: string) {
-  // Do not depend on created_at: older JAAD purchase-order tables may not have it.
-  const { data, error } = await supabase.from('purchase_orders').select('po_no').eq('company_id', companyId);
-  if (error) throw new Error(`Could not read purchase-order history: ${error.message}`);
-
-  let maxNum = 100;
-  for (const row of data ?? []) {
-    const match = String(row.po_no ?? '').match(/(\d+)$/);
-    if (match) maxNum = Math.max(maxNum, Number(match[1]));
-  }
-  return `PO-${String(maxNum + 1).padStart(4, '0')}`;
+async function nextPurchaseOrderNo(
+  _supabase: Awaited<ReturnType<typeof createClient>>, _companyId?: string
+) {
+  return 'PO-' + randomUUID().replaceAll('-', '').toUpperCase();
 }
 
 export async function createPurchaseOrder(formData: FormData) {
@@ -248,14 +242,10 @@ export async function createPurchaseOrder(formData: FormData) {
   return { error: null, purchaseOrder: data };
 }
 
-async function nextQuotationRef(supabase: Awaited<ReturnType<typeof createClient>>, companyId: string) {
-  const { data } = await supabase.from('quotations').select('ref').eq('company_id', companyId);
-  let maxNum = 1000;
-  for (const row of data ?? []) {
-    const match = String(row.ref ?? '').match(/(\d+)$/);
-    if (match) maxNum = Math.max(maxNum, Number(match[1]));
-  }
-  return `QUO-${maxNum + 1}`;
+async function nextQuotationRef(
+  _supabase: Awaited<ReturnType<typeof createClient>>, _companyId?: string
+) {
+  return 'QUO-' + randomUUID().replaceAll('-', '').toUpperCase();
 }
 
 export async function createQuotation(formData: FormData) {

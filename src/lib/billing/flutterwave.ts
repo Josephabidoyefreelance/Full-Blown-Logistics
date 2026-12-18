@@ -33,13 +33,22 @@ export async function verifyAndActivateBankTransfer(
   try { admin = createBillingAdminClient(); }
   catch { return { ok: false, pending: true, message: 'Billing database is unavailable.' }; }
   const { data: attempt, error } = await admin.from('billing_payment_attempts')
-    .select('id, company_id, plan_code, amount_kobo, currency, reference, status, payment_provider')
+    .select('id, company_id, plan_code, amount_kobo, currency, reference, status, payment_provider, flutterwave_transaction_id')
     .eq('reference', reference).maybeSingle();
   if (error) return { ok: false, pending: true, message: 'Billing lookup temporarily unavailable.' };
   if (!attempt) return { ok: false, message: 'Payment reference was not found.' };
   if (attempt.payment_provider !== 'flutterwave') return { ok: false, message: 'Payment provider mismatch.' };
   if (expectedCompanyId && expectedCompanyId !== attempt.company_id) return { ok: false, message: 'Company mismatch.' };
-  if (attempt.status === 'paid') return { ok: true, alreadyPaid: true, companyId: attempt.company_id, planCode: attempt.plan_code };
+  if (transactionId != null && !/^[1-9]\d*$/.test(String(transactionId)))
+    return { ok: false, message: 'Invalid transaction identity.' };
+
+  if (attempt.status === 'paid') {
+    if (transactionId != null &&
+        String(attempt.flutterwave_transaction_id) !== String(transactionId))
+      return { ok: false, message: 'Payment transaction mismatch.' };
+
+    return { ok: true, alreadyPaid: true, companyId: attempt.company_id, planCode: attempt.plan_code };
+  }
   if (attempt.status !== 'pending') return { ok: false, message: 'Payment is not pending.' };
   const secret = process.env.FLW_SECRET_KEY;
   if (!secret) return { ok: false, pending: true, message: 'Flutterwave is not configured.' };
@@ -52,6 +61,17 @@ export async function verifyAndActivateBankTransfer(
     if (!response.ok || payload?.status !== 'success' || !payload.data)
       return { ok: false, pending: true, message: 'Flutterwave verification is not available yet.' };
     const tx = payload.data;
+
+    if (!/^[1-9]\d*$/.test(String(tx.id)) ||
+        (transactionId != null && String(tx.id) !== String(transactionId)))
+      return { ok: false, message: 'Verified transaction identity mismatch.' };
+
+    const paidAt = Date.parse(tx.created_at ?? '');
+
+    if (!Number.isFinite(paidAt) ||
+        paidAt <= 0 ||
+        paidAt > Date.now() + 300000)
+      return { ok: false, pending: true, message: 'Payment timestamp requires verification.' };
     if (tx.status !== 'successful') return { ok: false, pending: true, message: 'Payment is not confirmed.' };
     if (tx.tx_ref !== attempt.reference || tx.currency !== 'NGN' || attempt.currency !== 'NGN' ||
         (!Number.isSafeInteger(Number(attempt.amount_kobo)) || Number(attempt.amount_kobo) <= 0 || !Number.isFinite(Number(tx.amount)) || Number(tx.amount) !== Number(attempt.amount_kobo) / 100))
@@ -60,7 +80,7 @@ export async function verifyAndActivateBankTransfer(
     const { error: activationError } = await admin.rpc('jaad_activate_subscription_from_payment', {
       p_reference: reference,
       p_paystack_transaction_id: String(tx.id), // Legacy SQL parameter name; value is Flutterwave transaction ID.
-      p_paid_at: tx.created_at || new Date().toISOString(),
+      p_paid_at: new Date(paidAt).toISOString(),
     });
     if (activationError) return { ok: false, pending: true, message: 'Payment confirmed, subscription activation pending.' };
     return { ok: true, alreadyPaid: false, companyId: attempt.company_id, planCode: attempt.plan_code };

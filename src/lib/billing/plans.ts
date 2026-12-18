@@ -43,7 +43,7 @@ export const JAAD_PLANS: Record<JaadPlanCode, JaadPlan> = {
     name: 'Premium',
     priceNaira: 15000,
     summary: 'Full JAAD ERP access, including the complete CRM toolkit.',
-    features: ['Everything in Business', 'Full CRM access', 'Advanced CRM views and lead tools', 'Expanded support access'],
+    features: ['Everything in Standard', 'Warehouse and inventory', 'Finance and invoicing', 'HR and employee management', 'Business reporting', 'Full CRM access', 'Advanced CRM views and lead tools', 'Expanded support access'],
     accent: 'border-violet-300 ring-1 ring-violet-100 dark:border-violet-900 dark:ring-violet-950',
     badge: { label: 'Full access', style: 'bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300' },
   },

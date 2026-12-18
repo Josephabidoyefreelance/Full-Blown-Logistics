@@ -6,7 +6,7 @@ CREATE OR REPLACE FUNCTION public.jaad_registered_support_badge(p_chat_id uuid) 
 DECLARE
     v_color text;
 BEGIN
-    IF NOT public.jaad_visitor_support_authorized() THEN
+    IF public.jaad_visitor_support_authorized() IS DISTINCT FROM true THEN
         RAISE EXCEPTION 'Unauthorized support access'
         USING ERRCODE = '42501';
     END IF;
@@ -48,4 +48,10 @@ BEGIN
     RETURN v_color;
 END;
 $$;
+REVOKE ALL ON FUNCTION public.jaad_registered_support_badge(uuid)
+FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.jaad_registered_support_badge(uuid)
+TO authenticated, service_role;
+
 COMMIT;
