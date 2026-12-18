@@ -151,10 +151,20 @@ export async function updateEmployee(id:string,fd:FormData){
     if(!id)return{error:'Employee ID is required.'};
     const existing=await s.from('employees').select('passport_path,signature_path,id_document_path').eq('id',id).eq('company_id', tenantCompanyId).maybeSingle();
     if(!existing.data)return{error:'Employee not found in your company.'};
+    for(const key of ['name','department','role_title']){
+      if(fd.has(key) && !String(fd.get(key) || '').trim()){
+        return {error:`${key.replace('_',' ')} is required.`};
+      }
+    }
     const passport_path=await uploadFile(s,fd.get('passport') as File,`${tenantCompanyId}/employees/passport`)||existing.data?.passport_path||null;
     const signature_path=await uploadFile(s,fd.get('signature') as File,`${tenantCompanyId}/employees/signatures`)||existing.data?.signature_path||null;
     const id_document_path=await uploadFile(s,fd.get('id_document') as File,`${tenantCompanyId}/employees/ids`)||existing.data?.id_document_path||null;
     const payload:any={name:String(fd.get('name')||'').trim(),department:String(fd.get('department')||'').trim(),role_title:String(fd.get('role_title')||'').trim(),email:String(fd.get('email')||'').trim()||null,phone:String(fd.get('phone')||'').trim()||null,address:String(fd.get('address')||'').trim()||null,last_residence:String(fd.get('last_residence')||'').trim()||null,current_residence:String(fd.get('current_residence')||'').trim()||null,city:String(fd.get('city')||'').trim()||null,state:String(fd.get('state')||'').trim()||null,lga:String(fd.get('lga')||'').trim()||null,date_of_birth:String(fd.get('date_of_birth')||'').trim()||null,gender:String(fd.get('gender')||'').trim()||null,marital_status:String(fd.get('marital_status')||'').trim()||null,nationality:String(fd.get('nationality')||'').trim()||null,nin_number:String(fd.get('nin_number')||'').trim()||null,passport_number:String(fd.get('passport_number')||'').trim()||null,employment_date:String(fd.get('employment_date')||'').trim()||null,next_of_kin_name:String(fd.get('next_of_kin_name')||'').trim()||null,next_of_kin_phone:String(fd.get('next_of_kin_phone')||'').trim()||null,next_of_kin_address:String(fd.get('next_of_kin_address')||'').trim()||null,emergency_contact_name:String(fd.get('emergency_contact_name')||'').trim()||null,emergency_contact_phone:String(fd.get('emergency_contact_phone')||'').trim()||null,passport_path,signature_path,id_document_path};
+    for(const key of Object.keys(payload)){
+      if(!['passport_path','signature_path','id_document_path'].includes(key) && !fd.has(key)){
+        delete payload[key];
+      }
+    }
     const {error}=await s.from('employees').update(payload).eq('id',id).eq('company_id', tenantCompanyId); if(error)return{error:error.message}; revalidatePath('/customer/dashboard/workspace/hr'); return{error:null};
   }catch(e:any){return{error:e?.message||'Unable to update employee.'}}
 }
