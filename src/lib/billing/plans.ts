@@ -24,8 +24,8 @@ export const JAAD_PLANS: Record<JaadPlanCode, JaadPlan> = {
     code: 'standard',
     name: 'Standard',
     priceNaira: 10000,
-    summary: 'Core logistics operations plus in-app calling.',
-    features: ['Everything in Basic', 'In-app calling'],
+    summary: 'Core logistics operations, calling, Calendar and Clock Tracker.',
+    features: ['Everything in Basic', 'In-app calling', 'Calendar', 'Clock Tracker'],
     accent: 'border-red-300 ring-1 ring-red-100 dark:border-red-900 dark:ring-red-950',
     badge: { label: 'Calling package', style: 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300' },
   },
@@ -34,7 +34,7 @@ export const JAAD_PLANS: Record<JaadPlanCode, JaadPlan> = {
     name: 'Business',
     priceNaira: 15000,
     summary: 'Productivity tools with expanded reporting and support.',
-    features: ['Everything in Standard', 'Email', 'Calendar', 'AI Assistant', 'Clock Tracker', 'Warehouse and inventory', 'Finance and invoicing', 'HR and employee management', 'Business reporting', 'Priority support; CRM remains limited'],
+    features: ['Everything in Standard', 'Email', 'AI Assistant', 'Warehouse and inventory', 'Finance and invoicing', 'HR and employee management', 'Business reporting', 'Priority support; CRM remains limited'],
     accent: 'border-amber-300 ring-1 ring-amber-100 dark:border-amber-900 dark:ring-amber-950',
     badge: { label: 'Business package', style: 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300' },
   },
@@ -43,7 +43,7 @@ export const JAAD_PLANS: Record<JaadPlanCode, JaadPlan> = {
     name: 'Premium',
     priceNaira: 20000,
     summary: 'Full JAAD ERP access, including the complete CRM toolkit.',
-    features: ['Everything in Standard', 'Email', 'Calendar', 'AI Assistant', 'Clock Tracker', 'Warehouse and inventory', 'Finance and invoicing', 'HR and employee management', 'Business reporting', 'Full CRM access', 'Advanced CRM views and lead tools', 'Expanded support access'],
+    features: ['Everything in Standard', 'Email', 'AI Assistant', 'Warehouse and inventory', 'Finance and invoicing', 'HR and employee management', 'Business reporting', 'Full CRM access', 'Advanced CRM views and lead tools', 'Expanded support access'],
     accent: 'border-violet-300 ring-1 ring-violet-100 dark:border-violet-900 dark:ring-violet-950',
     badge: { label: 'Full access', style: 'bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300' },
   },
@@ -56,8 +56,8 @@ export function naira(amount: number) {
 export type CustomerModule = 'dashboard' | 'crm' | 'customers' | 'shipments' | 'fleet' | 'drivers' | 'warehouse' | 'finance' | 'hr' | 'support' | 'reports' | 'clock-tracker' | 'calendar' | 'ai-chat' | 'calling';
 
 const BASE_MODULES = new Set<CustomerModule>(['dashboard', 'crm', 'customers', 'shipments', 'fleet', 'drivers']);
-const STANDARD_MODULES = new Set<CustomerModule>([...BASE_MODULES, 'calling']);
-const BUSINESS_MODULES = new Set<CustomerModule>([...STANDARD_MODULES, 'warehouse', 'finance', 'reports', 'hr', 'support', 'clock-tracker', 'calendar', 'ai-chat']);
+const STANDARD_MODULES = new Set<CustomerModule>([...BASE_MODULES, 'calling', 'calendar', 'clock-tracker']);
+const BUSINESS_MODULES = new Set<CustomerModule>([...STANDARD_MODULES, 'warehouse', 'finance', 'reports', 'hr', 'support', 'ai-chat']);
 
 export function planAllowsModule(planCode: string, module: CustomerModule): boolean {
   if (module === 'crm') return ['basic', 'standard', 'business', 'premium'].includes(planCode);
