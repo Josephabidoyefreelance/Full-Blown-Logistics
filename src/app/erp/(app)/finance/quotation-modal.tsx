@@ -58,9 +58,9 @@ export default function QuotationModal({ currency, savedTaxRate, savedTaxAmount,
             </div>
 
             <div className="finance-print-area p-6">
-              <div className="mb-6">
-                <img src="/logo.png" alt="JAAD Logistics" className="h-9 w-9 rounded" />
-                <div className="mt-1 text-xs text-neutral-500">info@jaadlogistics.com</div>
+              <div className="mb-6 flex items-center justify-between gap-6 bg-black px-6 py-5 [print-color-adjust:exact] [-webkit-print-color-adjust:exact]">
+                <img src="/logo.png" alt="JAAD Logistics" className="h-16 w-auto max-w-[220px] object-contain" />
+                <div className="text-xs text-white">support@jaadlogistics.com</div>
               </div>
 
               <h3 className="mb-4 text-lg font-bold text-neutral-900">Quotation</h3>

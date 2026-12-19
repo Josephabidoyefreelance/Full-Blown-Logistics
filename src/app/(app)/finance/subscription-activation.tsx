@@ -124,7 +124,7 @@ export default function SubscriptionActivation({
                 <option value="">Select package</option>
                 <option value="basic">Basic - NGN 5,000/month</option>
                 <option value="standard">Standard - NGN 10,000/month</option>
-                <option value="premium">Premium - NGN 15,000/month</option>
+                <option value="premium">Premium - NGN 20,000/month</option>
               </select>
             </label>
 

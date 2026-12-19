@@ -140,9 +140,9 @@ function TableShell({ children, minWidth = '1050px' }: { children: React.ReactNo
 
 
 
-const th = 'px-2.5 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400';
+const th = 'px-5 py-3 text-left text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400';
 
-const td = 'border-t border-neutral-100 px-2.5 py-2 text-[12px] text-neutral-700 dark:border-neutral-800 dark:text-neutral-300';
+const td = 'border-t border-neutral-100 px-5 py-3 text-[12px] text-neutral-700 dark:border-neutral-800 dark:text-neutral-300';
 
 
 
@@ -464,13 +464,13 @@ export default async function FinancePage({
 
             <SectionHeader title="Invoices" description="Create, review, print and manage customer payment status." action={<NewInvoiceForm />} />
 
-            <TableShell minWidth="1180px">
+            <TableShell minWidth="1320px">
 
               <table className="w-full border-collapse table-fixed text-left">
 
                 <colgroup><col className="w-[11%]" /><col className="w-[20%]" /><col className="w-[14%]" /><col className="w-[11%]" /><col className="w-[13%]" /><col className="w-[15%]" /><col className="w-[16%]" /></colgroup>
 
-                <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={th}>Invoice</th><th className={th}>Customer</th><th className={`${th} text-right`}>Subtotal</th><th className={`${th} text-right`}>Tax / VAT</th><th className={`${th} text-right`}>Total</th><th className={th}>Date</th><th className={`${th} text-right`}>Payment status</th></tr></thead>
+                <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={th}>Invoice no.</th><th className={th}>Customer</th><th className={`${th} text-right`}>Subtotal</th><th className={`${th} text-right`}>Tax / VAT</th><th className={`${th} text-right`}>Total</th><th className={th}>Date</th><th className={`${th} text-right`}>Payment status</th></tr></thead>
 
                 <tbody>{invoiceRows.map((i) => { const vatAmount = i.tax_amount; return <tr key={i.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40"><td className={td}><InvoiceModal invoiceNo={i.invoice_no} customerName={i.customer_name} amount={i.amount} currency={i.currency} taxRate={i.tax_rate} taxAmount={i.tax_amount} totalAmount={i.total_amount} date={i.invoice_date} status={i.status} autoOpen={i.id === openInvoiceId} /></td><td className={`${td} truncate font-medium`}>{i.customer_name}</td><td className={`${td} whitespace-nowrap text-right`}>{reporting.format(i.amount, i.currency)}</td><td className={`${td} whitespace-nowrap text-right`}>{reporting.format(vatAmount, i.currency)}</td><td className={`${td} whitespace-nowrap text-right font-semibold`}>{reporting.format(i.total_amount, i.currency)}</td><td className={`${td} whitespace-nowrap`}><span>{i.invoice_date}</span><span className="ml-1 text-[10px] text-neutral-400">· {dateAge(i.invoice_date)}</span></td><td className={`${td} whitespace-nowrap text-right`}><StatusSwitch id={i.id} status={i.status} /></td></tr>; })}</tbody>
 
@@ -492,7 +492,7 @@ export default async function FinancePage({
 
             <SectionHeader title="Expenses" description="Record company spending, vendors and payment status." action={<NewExpenseForm />} />
 
-            <TableShell minWidth="1120px">
+            <TableShell minWidth="1260px">
 
               <table className="w-full border-collapse table-fixed text-left"><colgroup><col className="w-[18%]" /><col className="w-[22%]" /><col className="w-[17%]" /><col className="w-[17%]" /><col className="w-[10%]" /><col className="w-[16%]" /></colgroup>
 
@@ -518,7 +518,7 @@ export default async function FinancePage({
 
             <SectionHeader title="Payroll" description="Employee pay, deductions, net pay and printable payslips." action={<NewPayrollForm />} />
 
-            <TableShell minWidth="1120px">
+            <TableShell minWidth="1260px">
 
               <table className="w-full border-collapse table-fixed text-left"><colgroup><col className="w-[20%]" /><col className="w-[18%]" /><col className="w-[17%]" /><col className="w-[17%]" /><col className="w-[17%]" /><col className="w-[11%]" /></colgroup>
 
@@ -556,7 +556,7 @@ export default async function FinancePage({
 
             </div>
 
-            <TableShell minWidth="1420px">
+            <TableShell minWidth="1560px">
 
               <table className="w-full border-collapse table-fixed text-left"><colgroup><col className="w-[9%]" /><col className="w-[14%]" /><col className="w-[10%]" /><col className="w-[19%]" /><col className="w-[10%]" /><col className="w-[10%]" /><col className="w-[10%]" /><col className="w-[9%]" /><col className="w-[9%]" /></colgroup>
 
@@ -594,7 +594,7 @@ export default async function FinancePage({
 
             </div>
 
-            <TableShell minWidth="1280px">
+            <TableShell minWidth="1440px">
 
               <table className="w-full border-collapse table-fixed text-left"><colgroup><col className="w-[10%]" /><col className="w-[17%]" /><col className="w-[22%]" /><col className="w-[10%]" /><col className="w-[11%]" /><col className="w-[10%]" /><col className="w-[10%]" /><col className="w-[10%]" /></colgroup>
 

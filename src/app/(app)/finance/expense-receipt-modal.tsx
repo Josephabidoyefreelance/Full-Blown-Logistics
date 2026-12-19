@@ -49,20 +49,20 @@ export default function ExpenseReceiptModal({ currency,
             </div>
 
             <div className="finance-print-area">
-              <div className="flex items-center justify-between bg-black px-6 py-5">
+              <div className="flex items-center justify-between gap-6 bg-black px-6 py-5 [print-color-adjust:exact] [-webkit-print-color-adjust:exact]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/logo.png" alt="JAAD Logistics" className="h-10 w-10 rounded" />
+                <img src="/logo.png" alt="JAAD Logistics" className="h-16 w-auto max-w-[220px] object-contain" />
                 <div className="text-xl font-bold tracking-wide text-white">EXPENSE RECEIPT</div>
               </div>
 
               <div className="p-6">
                 <div className="mb-6 flex items-start justify-between text-sm">
                   <div>
-                    <div className="font-bold text-neutral-900">JAAD LOGISTICS</div>
+
                     <div className="text-neutral-500">Lagos State, Nigeria</div>
                     <div className="text-neutral-500">+234-707-568-8573</div>
-                    <div className="text-neutral-500">admin@jaadlogistics.com.ng</div>
-                    <div className="text-neutral-500">www.jaadlogistics.com.ng</div>
+                    <div className="text-neutral-500">support@jaadlogistics.com</div>
+                    <div className="text-neutral-500">www.jaadlogistics.com</div>
                   </div>
                   <div className="text-right">
                     <div><span className="text-neutral-500">Date: </span><span className="font-semibold text-neutral-900">{date}</span></div>

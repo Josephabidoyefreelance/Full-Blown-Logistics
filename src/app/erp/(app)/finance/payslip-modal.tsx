@@ -40,7 +40,7 @@ export default function PayslipModal({
 
           <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white dark:bg-neutral-900">
             <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4 dark:border-neutral-800">
-              <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">Payslip, {name}</h2>
+              <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">Payslip, JAAD Logistics</h2>
               <button
                 onClick={() => setOpen(false)}
                 className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
@@ -50,11 +50,11 @@ export default function PayslipModal({
             </div>
 
             <div id="payslip-print-area" className="finance-print-area p-6">
-              <div className="mb-6 flex items-start justify-between">
-                <img src="/logo.png" alt="JAAD Logistics" className="h-9 w-9 rounded" />
-                <div className="text-right text-xs text-neutral-500">
-                  <div>JAAD Logistics Ltd</div>
-                  <div>info@jaadlogistics.com</div>
+              <div className="mb-6 flex items-center justify-between gap-6 bg-black px-6 py-5 [print-color-adjust:exact] [-webkit-print-color-adjust:exact]">
+                <img src="/logo.png" alt="JAAD Logistics" className="h-16 w-auto max-w-[220px] object-contain" />
+                <div className="text-right text-xs text-white">
+
+                  <div>support@jaadlogistics.com</div>
                 </div>
               </div>
 
