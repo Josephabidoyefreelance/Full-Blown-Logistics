@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { createBillingAdminClient } from '@/lib/billing/paystack';
+import { createBillingAdminClient } from '@/lib/billing/flutterwave';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
