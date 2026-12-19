@@ -134,3 +134,53 @@ export async function setCustomerAccountBan(input: { userId: string; banned: boo
   revalidatePath('/finance');
   return { ok: true, message: input.banned ? 'Customer account banned.' : 'Customer account unbanned. Fresh verification required.' };
 }
+
+export async function resumeSubscription(input: {
+  companyId: string;
+  reason: string;
+}) {
+  const authorization = await requireAdminContext(['Super Admin']);
+
+  if (!authorization.ok) {
+    return { ok: false, message: 'Verified Super Admin access required.' };
+  }
+
+  if (
+    !input ||
+    typeof input.companyId !== 'string' ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.companyId) ||
+    typeof input.reason !== 'string' ||
+    input.reason.trim().length < 3 ||
+    input.reason.trim().length > 1000
+  ) {
+    return { ok: false, message: 'Invalid resumption details.' };
+  }
+
+  const db = await createClient();
+
+  const { data, error } = await db.rpc(
+    'jaad_admin_resume_subscription',
+    {
+      p_company_id: input.companyId,
+      p_reason: input.reason.trim(),
+    }
+  );
+
+  if (
+    error ||
+    data?.success !== true ||
+    data?.company_id !== input.companyId.toLowerCase() ||
+    data?.admin_suspended !== false
+  ) {
+    console.error('[JAAD_SUBSCRIPTION_RESUMPTION]', error?.code);
+    return { ok: false, message: 'Subscription resumption could not be confirmed.' };
+  }
+
+  revalidatePath('/finance');
+  revalidatePath('/erp/finance');
+
+  return {
+    ok: true,
+    message: 'Administrative suspension removed. Existing package and expiry date are unchanged. Expired subscriptions still require renewal.',
+  };
+}

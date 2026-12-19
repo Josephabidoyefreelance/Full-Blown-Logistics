@@ -83,7 +83,34 @@ export async function verifyAndActivateBankTransfer(
       p_paid_at: new Date(paidAt).toISOString(),
     });
     if (activationError) return { ok: false, pending: true, message: 'Payment confirmed, subscription activation pending.' };
-    return { ok: true, alreadyPaid: false, companyId: attempt.company_id, planCode: attempt.plan_code };
+    const { data: confirmed, error: confirmationError } = await admin
+      .from('billing_payment_attempts')
+      .select('company_id, plan_code, status, payment_provider, flutterwave_transaction_id')
+      .eq('id', attempt.id)
+      .eq('company_id', attempt.company_id)
+      .maybeSingle();
+
+    if (
+      confirmationError ||
+      !confirmed ||
+      confirmed.status !== 'paid' ||
+      confirmed.payment_provider !== 'flutterwave' ||
+      confirmed.plan_code !== attempt.plan_code ||
+      String(confirmed.flutterwave_transaction_id) !== String(tx.id)
+    ) {
+      return {
+        ok: false,
+        pending: true,
+        message: 'Payment verification completed. Database confirmation pending.',
+      };
+    }
+
+    return {
+      ok: true,
+      alreadyPaid: false,
+      companyId: confirmed.company_id,
+      planCode: confirmed.plan_code,
+    };
   } catch {
     return { ok: false, pending: true, message: 'Unable to verify payment with Flutterwave.' };
   }
