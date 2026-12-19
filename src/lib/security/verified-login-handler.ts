@@ -95,6 +95,8 @@ export async function verifiedLogin(
   request: NextRequest,
   portal: AuthPortal
 ) {
+  let phase = 'request-validation';
+  const diagnosticId = crypto.randomUUID();
   const cookieName = `jaad_${portal}_login_challenge`;
   const cookiePath = `/api/${portal}/verified-login`;
 
@@ -177,6 +179,7 @@ export async function verifiedLogin(
       return response({ error: 'Invalid credentials' }, 400);
     }
 
+    phase = 'supabase-client';
     const client = authClient();
 
     if (body.action === 'begin') {
@@ -192,6 +195,7 @@ export async function verifiedLogin(
         return response({ error: 'Invalid credentials' }, 400);
       }
 
+      phase = 'cloudflare-verification';
       const captchaPassed = await verifyCaptcha(
         captchaToken,
         new URL(expectedOrigin).hostname,
@@ -202,6 +206,7 @@ export async function verifiedLogin(
         return response({ error: 'Security verification failed' }, 403);
       }
 
+      phase = 'password-authentication';
       const { data, error } =
         await client.auth.signInWithPassword({
           email,
@@ -220,6 +225,7 @@ export async function verifiedLogin(
       let challenge: string;
 
       try {
+        phase = 'challenge-authorization';
         challenge = await beginVerifiedChallenge(
           portal,
           data.user.id,
@@ -230,10 +236,12 @@ export async function verifiedLogin(
           await client.auth.signOut({ scope: 'local' });
 
         if (cleanupError) {
+          phase = 'temporary-session-cleanup';
           throw new Error('Temporary session cleanup failed');
         }
       }
 
+      phase = 'verification-code-delivery';
       const otpClient = authClient();
       const { error: otpError } =
         await otpClient.auth.signInWithOtp({
@@ -244,6 +252,12 @@ export async function verifiedLogin(
         });
 
       if (otpError) {
+        console.error('[JAAD_AUTH_DELIVERY]', {
+          diagnosticId,
+          portal,
+          code: otpError.code ?? 'unknown',
+          status: otpError.status ?? null,
+        });
         return response({ error: 'Unable to send verification code' }, 400);
       }
 
@@ -271,6 +285,7 @@ export async function verifiedLogin(
         }, 403);
       }
 
+      phase = 'cloudflare-verification';
       const captchaPassed = await verifyCaptcha(
         body.captchaToken,
         new URL(expectedOrigin).hostname,
@@ -311,6 +326,7 @@ export async function verifiedLogin(
         return response({ error: 'Verification failed' }, 401);
       }
 
+      phase = 'challenge-completion';
       const accepted = await completeVerifiedChallenge(
         portal,
         data.user.id,
@@ -342,7 +358,16 @@ export async function verifiedLogin(
 
     return response({ error: 'Invalid action' }, 400);
 
-  } catch {
-    return response({ error: 'Authentication failed' }, 400);
+  } catch (error) {
+    console.error('[JAAD_AUTH_FAILURE]', {
+      diagnosticId,
+      portal,
+      phase,
+      errorType: error instanceof Error ? error.name : 'UnknownError',
+    });
+
+    return response({
+      error: `Authentication could not be completed. Reference: ${diagnosticId}`,
+    }, 400);
   }
 }

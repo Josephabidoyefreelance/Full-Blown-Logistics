@@ -50,6 +50,12 @@ export async function beginVerifiedChallenge(
   });
 
   if (error || typeof data !== 'string' || !data) {
+    console.error('[JAAD_AUTH_CHALLENGE]', {
+      portal,
+      rpc,
+      code: error?.code ?? 'INVALID_RESPONSE',
+    });
+
     throw new Error('Authentication challenge rejected');
   }
 
