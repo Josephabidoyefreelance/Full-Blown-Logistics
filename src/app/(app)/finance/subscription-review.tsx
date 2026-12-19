@@ -22,6 +22,13 @@ const date = (value: string | null | undefined) =>
       })
     : 'Not recorded';
 
+function normalizeSubscriptionFilter(value: unknown) {
+  const filter = String(value ?? 'all');
+  return ['active', 'trialing', 'suspended', 'expired'].includes(filter)
+    ? filter
+    : 'all';
+}
+
 async function searchSubscriptions(form: FormData) {
   'use server';
 
@@ -34,6 +41,7 @@ async function searchSubscriptions(form: FormData) {
   const params = new URLSearchParams({
     view: 'subscriptions',
     subscriptionSearch: q,
+    subscriptionFilter: normalizeSubscriptionFilter(form.get('filter')),
     subscriptionPage: String(page),
   });
 
@@ -43,9 +51,11 @@ async function searchSubscriptions(form: FormData) {
 export default async function SubscriptionReview({
   query = '',
   page = 1,
+  filter = 'all',
 }: {
   query?: string;
   page?: number;
+  filter?: string;
 }) {
   const result = await requireAdminContext(['Super Admin']);
 
@@ -55,6 +65,9 @@ export default async function SubscriptionReview({
 
   const { admin } = result.context;
   const size = 100;
+  const selectedFilter = normalizeSubscriptionFilter(filter);
+  const now = Date.now();
+  const cutoff = new Date(now).toISOString();
   const current = Math.min(
     100000,
     Math.max(1, Math.floor(Number(page) || 1))
@@ -73,6 +86,19 @@ export default async function SubscriptionReview({
       'companies.name',
       '%' + query.trim().slice(0, 100) + '%'
     );
+  }
+
+  if (selectedFilter === 'suspended') {
+    request = request.eq('admin_suspended', true);
+  } else if (selectedFilter === 'active' || selectedFilter === 'trialing') {
+    request = request
+      .eq('admin_suspended', false)
+      .eq('status', selectedFilter)
+      .gt('current_period_end', cutoff);
+  } else if (selectedFilter === 'expired') {
+    request = request
+      .eq('admin_suspended', false)
+      .or(`status.eq.expired,and(status.in.(active,trialing),current_period_end.lte.${cutoff})`);
   }
 
   const { data, error, count } = await request
@@ -108,8 +134,6 @@ export default async function SubscriptionReview({
         String(p.email || '')
       ])
     );
-  const now = Date.now();
-
   const ids = subscriptions.map(s => s.company_id);
 
   const payments = ids.length
@@ -157,7 +181,11 @@ export default async function SubscriptionReview({
               s => s.admin_suspended === true
             ).length],
             ['Expired on this page', subscriptions.filter(
-              s => !s.admin_suspended && new Date(s.current_period_end).getTime() <= now
+              s => !s.admin_suspended && (
+                s.status === 'expired' ||
+                (['active', 'trialing'].includes(s.status) &&
+                 new Date(s.current_period_end).getTime() <= now)
+              )
             ).length],
           ].map(([label, value], index) => (
             <div key={label} className={'rounded-xl border p-4 ' + [
@@ -182,7 +210,20 @@ export default async function SubscriptionReview({
             className={input + ' min-w-0 flex-1'}
           />
           <input type="hidden" name="page" value="1" />
-          <button className={button}>Search</button>
+          <select
+            key={selectedFilter}
+            name="filter"
+            aria-label="Filter subscriptions by status"
+            defaultValue={selectedFilter}
+            className={input + ' min-w-[160px] bg-white dark:bg-neutral-900'}
+          >
+            <option value="all">Filter: All subscriptions</option>
+            <option value="active">Active</option>
+            <option value="trialing">Trialing</option>
+            <option value="suspended">Suspended</option>
+            <option value="expired">Expired</option>
+          </select>
+          <button type="submit" className={button}>Search / Apply</button>
 <a
   href="/api/admin/subscriptions/export"
   download
@@ -351,6 +392,7 @@ export default async function SubscriptionReview({
 
         <form action={searchSubscriptions} className="flex gap-2">
           <input type="hidden" name="q" value={query} />
+          <input type="hidden" name="filter" value={selectedFilter} />
 
           <button
             name="page"

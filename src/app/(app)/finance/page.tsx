@@ -170,7 +170,7 @@ export default async function FinancePage({
           <a href="/finance?view=subscriptions" className={tabClass('subscriptions')}>Subscriptions</a>
         </div>
 
-        {view === 'subscriptions' && <SubscriptionReview query={String(((await searchParams) as Record<string, unknown> | undefined)?.subscriptionSearch ?? '')} page={Number(((await searchParams) as Record<string, unknown> | undefined)?.subscriptionPage ?? 1)} />}
+        {view === 'subscriptions' && <SubscriptionReview filter={String(((await searchParams) as Record<string, unknown> | undefined)?.subscriptionFilter ?? 'all')} query={String(((await searchParams) as Record<string, unknown> | undefined)?.subscriptionSearch ?? '')} page={Number(((await searchParams) as Record<string, unknown> | undefined)?.subscriptionPage ?? 1)} />}
 
         {view === 'overview' && (
           <div className="space-y-2">
