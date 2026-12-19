@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { createClient } from '@/lib/supabase/client';
+import { createBrowserClient } from '@supabase/ssr';
 import PolicyPdfLink from '@/components/PolicyPdfLink';
 import TurnstileBox from '@/components/turnstile-box';
 
@@ -15,7 +15,17 @@ function getErrorMessage(error: unknown, fallback: string) {
 }
 
 export default function CustomerResetPasswordPage() {
-  const supabase = useMemo(() => createClient(), []);
+  const supabase = useMemo(() => createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      isSingleton: false,
+      auth: {
+        flowType: 'pkce',
+        detectSessionInUrl: false,
+      },
+    }
+  ), []);
   const [step, setStep] = useState<ResetStep>('details');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
