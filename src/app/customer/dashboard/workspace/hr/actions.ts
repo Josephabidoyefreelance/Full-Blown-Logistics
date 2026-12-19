@@ -80,7 +80,7 @@ export async function setLeaveStatus(id:string,status:string){
   }
 
   revalidatePath('/customer/dashboard/workspace/hr');
-  revalidatePath('/employee-portal');
+  revalidatePath('/customer/dashboard/workspace/hr/employee-portal');
 
   return {error:null,message:`Leave request moved to ${status}.`};
 }
@@ -140,7 +140,7 @@ export async function createEmployee(fd:FormData){
   if (!tenantAccess.ok) return { error: 'Customer subscription or module access required.' };
   const tenantCompanyId = tenantAccess.context.companyId;
 try{const s=await createClient();const name=String(fd.get('name')||'').trim();const department=String(fd.get('department')||'').trim();const role_title=String(fd.get('role_title')||'').trim();if(!name||!department||!role_title)return{error:'Full name, department and role are required.'};
-    const passport_path=await uploadFile(s,fd.get('passport') as File,`${tenantCompanyId}/employees/passport`);const signature_path=await uploadFile(s,fd.get('signature') as File,`${tenantCompanyId}/employees/signatures`);const id_document_path=await uploadFile(s,fd.get('id_document') as File,`${tenantCompanyId}/employees/ids`);const suppliedEmployeeId=String(fd.get('employee_id')||'').trim(); const initials=name.split(/\s+/).filter(Boolean).map(x=>x[0]).join('').slice(0,3).toUpperCase(); const {count}=await s.from('employees').select('id',{count:'exact',head:true}).eq('company_id', tenantCompanyId); const now=new Date(); const generated=`JAAD/${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}/${String((count||0)+1).padStart(3,'0')}`; const employee_id=suppliedEmployeeId||generated;const payload={company_id:tenantCompanyId,employee_id,name,department,role_title,status:String(fd.get('status')||'Active'),email:String(fd.get('email')||'').trim()||null,phone:String(fd.get('phone')||'').trim()||null,last_residence:String(fd.get('last_residence')||'').trim()||null,current_residence:String(fd.get('current_residence')||'').trim()||null,city:String(fd.get('city')||'').trim()||null,state:String(fd.get('state')||'').trim()||null,date_of_birth:String(fd.get('date_of_birth')||'').trim()||null,nationality:String(fd.get('nationality')||'').trim()||null,emergency_contact_name:String(fd.get('emergency_contact_name')||'').trim()||null,emergency_contact_phone:String(fd.get('emergency_contact_phone')||'').trim()||null,address:String(fd.get('address')||'').trim()||null,lga:String(fd.get('lga')||'').trim()||null,gender:String(fd.get('gender')||'').trim()||null,marital_status:String(fd.get('marital_status')||'').trim()||null,nin_number:String(fd.get('nin_number')||'').trim()||null,passport_number:String(fd.get('passport_number')||'').trim()||null,employment_date:String(fd.get('employment_date')||'').trim()||null,next_of_kin_name:String(fd.get('next_of_kin_name')||'').trim()||null,next_of_kin_phone:String(fd.get('next_of_kin_phone')||'').trim()||null,next_of_kin_address:String(fd.get('next_of_kin_address')||'').trim()||null,passport_path,signature_path,id_document_path};const{error}=await s.from('employees').insert(payload);if(error)return{error:error.message};revalidatePath('/customer/dashboard/workspace/hr');return{error:null};}catch(e:any){return{error:e?.message||'Unable to save employee.'}}}
+    const passport_path=await uploadFile(s,fd.get('passport') as File,`${tenantCompanyId}/employees/passport`);const signature_path=await uploadFile(s,fd.get('signature') as File,`${tenantCompanyId}/employees/signatures`);const id_document_path=await uploadFile(s,fd.get('id_document') as File,`${tenantCompanyId}/employees/ids`);const suppliedEmployeeId=String(fd.get('employee_id')||'').trim(); const initials=name.split(/\s+/).filter(Boolean).map(x=>x[0]).join('').slice(0,3).toUpperCase();  const now=new Date(); const generated=`EMP/${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}/${crypto.randomUUID()}`; const employee_id=suppliedEmployeeId||generated;const payload={company_id:tenantCompanyId,employee_id,name,department,role_title,status:String(fd.get('status')||'Active'),email:String(fd.get('email')||'').trim()||null,phone:String(fd.get('phone')||'').trim()||null,last_residence:String(fd.get('last_residence')||'').trim()||null,current_residence:String(fd.get('current_residence')||'').trim()||null,city:String(fd.get('city')||'').trim()||null,state:String(fd.get('state')||'').trim()||null,date_of_birth:String(fd.get('date_of_birth')||'').trim()||null,nationality:String(fd.get('nationality')||'').trim()||null,emergency_contact_name:String(fd.get('emergency_contact_name')||'').trim()||null,emergency_contact_phone:String(fd.get('emergency_contact_phone')||'').trim()||null,address:String(fd.get('address')||'').trim()||null,lga:String(fd.get('lga')||'').trim()||null,gender:String(fd.get('gender')||'').trim()||null,marital_status:String(fd.get('marital_status')||'').trim()||null,nin_number:String(fd.get('nin_number')||'').trim()||null,passport_number:String(fd.get('passport_number')||'').trim()||null,employment_date:String(fd.get('employment_date')||'').trim()||null,next_of_kin_name:String(fd.get('next_of_kin_name')||'').trim()||null,next_of_kin_phone:String(fd.get('next_of_kin_phone')||'').trim()||null,next_of_kin_address:String(fd.get('next_of_kin_address')||'').trim()||null,passport_path,signature_path,id_document_path};const{error}=await s.from('employees').insert(payload);if(error)return{error:error.message};revalidatePath('/customer/dashboard/workspace/hr');return{error:null};}catch(e:any){return{error:e?.message||'Unable to save employee.'}}}
 export async function updateEmployee(id:string,fd:FormData){
   const tenantAccess = await requireCustomerModule('hr');
   if (!tenantAccess.ok) return { error: 'Customer subscription or module access required.' };
@@ -238,13 +238,29 @@ export async function castEmployeeRating(id: string, ratings: { appearance: numb
   if (!tenantAccess.ok) return { error: 'Customer subscription or module access required.' };
   const tenantCompanyId = tenantAccess.context.companyId;
 
-  const values = Object.values(ratings);
+  const values = [
+    ratings?.appearance,
+    ratings?.behavior,
+    ratings?.communication,
+    ratings?.teamwork,
+    ratings?.reliability,
+    ratings?.leadership
+  ];
   if (!id || values.some((value) => !Number.isInteger(value) || value < 1 || value > 5)) {
     return { error: 'Every rating must be a whole number from 1 to 5.' };
   }
   const s = await createClient();
   const { data: { user } } = await s.auth.getUser();
   if (!user) return { error: 'You must be signed in to submit an employee rating.' };
+  const {data:employee,error:employeeError} = await s
+    .from('employees')
+    .select('id')
+    .eq('id',id)
+    .eq('company_id',tenantCompanyId)
+    .maybeSingle();
+
+  if(employeeError || !employee)
+    return {error:'Employee unavailable or access denied.'};
   const { error } = await s.rpc('cast_employee_rating_v2', {
     employee_uuid: id,
     rater_uuid: user.id,
@@ -257,12 +273,37 @@ export async function castEmployeeRating(id: string, ratings: { appearance: numb
   });
   if (error) return { error: error.message };
   revalidatePath('/customer/dashboard/workspace/hr');
-  revalidatePath('/hr?view=employee-of-the-year');
+
   revalidatePath(`/employee-of-the-year/${id}`);
   return { error: null };
 }
 
-export async function voteEmployee(id:string,_currentVotes:number){const s=await createClient();const{error}=await s.rpc('vote_employee',{employee_uuid:id});if(error)return{error:error.message};revalidatePath('/customer/dashboard/workspace/hr');return{error:null};}
+export async function voteEmployee(id:string,_currentVotes:number){
+  const access = await requireCustomerModule('hr');
+  if (!access.ok) return {error:'Customer HR access required.'};
+  const company = access.context.companyId;
+  const s = await createClient();
+
+  const {data:employee,error:employeeError} = await s
+    .from('employees')
+    .select('id')
+    .eq('id',id)
+    .eq('company_id',company)
+    .maybeSingle();
+
+  if(employeeError || !employee)
+    return {error:'Employee unavailable or access denied.'};
+
+  const {error} = await s.rpc('vote_employee',{
+    employee_uuid:id
+  });
+
+  if(error) return {error:error.message};
+
+  revalidatePath('/customer/dashboard/workspace/hr');
+  revalidatePath(`/employee-of-the-year/${id}`);
+  return {error:null};
+}
 export async function updateEmployeeOfferHeading(id:string,headingHtml:string){
   const tenantAccess = await requireCustomerModule('hr');
   if (!tenantAccess.ok) return { error: 'Customer subscription or module access required.' };

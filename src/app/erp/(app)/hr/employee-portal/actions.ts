@@ -1,3 +1,77 @@
 'use server';
-import{createClient}from'@/lib/supabase/server';import{revalidatePath}from'next/cache';
-export async function submitEmployeeLeave(fd:FormData){const s=await createClient();const{data:{user}}=await s.auth.getUser();if(!user)return{error:'Please sign in.'};const employee_id=String(fd.get('employee_id')||'').trim();const employee_name=String(fd.get('employee_name')||'').trim();const leave_type=String(fd.get('leave_type')||'').trim();const from_date=String(fd.get('from_date')||'').trim();const to_date=String(fd.get('to_date')||'').trim();const reason=String(fd.get('reason')||'').trim()||null;if(!employee_id||!employee_name||!leave_type||!from_date||!to_date)return{error:'Complete all required fields.'};const{data:employee}=await s.from('employees').select('id,name').eq('id',employee_id).eq('email',user.email||'').maybeSingle();if(!employee||employee.name!==employee_name)return{error:'Your employee account is not linked to this record.'};const{error}=await s.from('leave_requests').insert({employee_id,employee_name,leave_type,from_date,to_date,status:'Awaiting Approval',reason});if(error)return{error:error.message};revalidatePath('/employee-portal');revalidatePath('/hr');return{error:null};}
+
+import {createClient} from '@/lib/supabase/server';
+import {revalidatePath} from 'next/cache';
+import { internalHrCompany } from '@/lib/security/recruitment-access';
+
+export async function submitEmployeeLeave(fd:FormData){
+  const company = await internalHrCompany();
+  if (!company) return {error:'Verified HR access required.'};
+
+  const s = await createClient();
+  const {data:{user}} = await s.auth.getUser();
+
+  if(!user?.email)
+    return {error:'Please sign in.'};
+
+  const employee_id = String(fd.get('employee_id') || '').trim();
+
+  const leave_type = String(fd.get('leave_type') || '')
+    .trim().replace(/ Leave$/i,'');
+
+  const from_date = String(fd.get('from_date') || '').trim();
+  const to_date = String(fd.get('to_date') || '').trim();
+  const reason = String(fd.get('reason') || '').trim() || null;
+
+  const allowed = [
+    'Annual','Sick','Casual',
+    'Maternity','Paternity','Unpaid'
+  ];
+
+  if(!employee_id || !allowed.includes(leave_type))
+    return {error:'Select a valid employee and leave type.'};
+
+  const validDate = (value:string) => {
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(value + 'T00:00:00Z');
+    return !Number.isNaN(date.getTime()) &&
+      date.toISOString().slice(0,10) === value;
+  };
+
+  if(!validDate(from_date) ||
+     !validDate(to_date) ||
+     from_date > to_date)
+    return {error:'Select a valid leave date range.'};
+
+  const {data:employee,error:employeeError} = await s
+    .from('employees')
+    .select('id,name,status')
+    .eq('id',employee_id)
+    .eq('company_id',company)
+    .eq('email',user.email)
+    .maybeSingle();
+
+  if(employeeError || !employee)
+    return {error:'Employee account is not linked to this record.'};
+
+  if(!['Active','On Leave'].includes(employee.status))
+    return {error:'Employee is not eligible to request leave.'};
+
+  const {error} = await s.from('leave_requests').insert({
+    company_id:company,
+    employee_id:employee.id,
+    employee_name:employee.name,
+    leave_type,
+    from_date,
+    to_date,
+    status:'Awaiting Approval',
+    reason
+  });
+
+  if(error) return {error:error.message};
+
+  revalidatePath('/erp/hr');
+  revalidatePath('/erp/hr/employee-portal');
+
+  return {error:null};
+}

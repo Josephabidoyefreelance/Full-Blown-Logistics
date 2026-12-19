@@ -1,4 +1,5 @@
 'use server';
+import { requireCustomerModule } from '@/lib/customer-tenant';
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
@@ -17,6 +18,18 @@ export async function setRecognitionPublication(
 
   const db = await createClient();
 
+  const access = await requireCustomerModule('hr');
+  if (!access.ok) return {error:'Customer HR access required.'};
+  const company = access.context.companyId;
+  const {data:employee,error:employeeError} = await db
+    .from('employees')
+    .select('id')
+    .eq('id',employeeId)
+    .eq('company_id',company)
+    .maybeSingle();
+
+  if(employeeError || !employee)
+    return {error:'Employee unavailable or access denied.'};
   const { data, error } = await db.rpc(
     'jaad_set_employee_recognition_public',
     {
@@ -52,6 +65,9 @@ export async function getRecognitionHistory(
 
   const db = await createClient();
 
+  const access = await requireCustomerModule('hr');
+  if (!access.ok) return {error:'Customer HR access required.',rows:[],count:0};
+  const company = access.context.companyId;
   const { data: { user } } = await db.auth.getUser();
 
   if (!user) {
@@ -62,6 +78,7 @@ export async function getRecognitionHistory(
     .from('employees')
     .select('id')
     .eq('id', employeeId)
+    .eq('company_id',company)
     .maybeSingle();
 
   if (employeeError || !employee) {
