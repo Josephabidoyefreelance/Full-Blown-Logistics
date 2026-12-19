@@ -8,6 +8,8 @@ type Branding = {
   company_id: string;
   company_name: string;
   business_address: string;
+  business_email: string;
+  business_phone: string;
   url: string | null;
 };
 
@@ -82,7 +84,13 @@ export default function CustomerDocumentBranding({
             typeof data.business_address === 'string'
               ? data.business_address
               : '',
-          url: logo,
+          business_email:
+              typeof data.business_email === 'string'
+                ? data.business_email : '',
+            business_phone:
+              typeof data.business_phone === 'string'
+                ? data.business_phone : '',
+            url: logo,
         });
       } catch {
         if (active && request === sequence) {
@@ -135,6 +143,18 @@ export default function CustomerDocumentBranding({
         <div className="break-words text-lg font-bold">
           {branding?.company_name ?? ''}
         </div>
+
+        {branding?.business_email && (
+          <div className="break-all text-sm">
+            {branding.business_email}
+          </div>
+        )}
+
+        {branding?.business_phone && (
+          <div className="break-words text-sm">
+            {branding.business_phone}
+          </div>
+        )}
 
         {branding?.business_address && (
           <div className="whitespace-pre-line break-words text-sm">

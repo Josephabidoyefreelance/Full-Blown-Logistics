@@ -21,7 +21,27 @@ export async function GET() {
     );
   }
 
+  const { data: contacts, error: contactError } =
+    await workspace.supabase.rpc(
+      'jaad_customer_document_contacts',
+      { p_customer_id: workspace.customerId }
+    );
+
+  if (
+    contactError ||
+    !Array.isArray(contacts) ||
+    contacts.length !== 1 ||
+    contacts[0].company_id !== workspace.company.id
+  ) {
+    return NextResponse.json(
+      { error: 'Workspace contact details unavailable' },
+      { status: 503, headers: HEADERS }
+    );
+  }
+
   const branding = {
+    business_email: String(contacts[0].business_email ?? ''),
+    business_phone: String(contacts[0].business_phone ?? ''),
     company_id: workspace.company.id,
     company_name: String(data[0].company_name ?? ''),
     business_address: String(data[0].business_address ?? ''),

@@ -13,7 +13,7 @@ const modules: JaadModule[] = [
     'shipments', 'customers', 'drivers', 'fleet',
     'warehouse', 'finance', 'hr', 'crm',
     'support', 'reports', 'calendar',
-    'clock-tracker', 'ai-chat'
+    'clock-tracker', 'ai-chat', 'calling'
 ];
 
 const codes: JaadPlanCode[] = [

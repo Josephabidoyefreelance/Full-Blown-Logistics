@@ -298,7 +298,7 @@ export default async function FinancePage({
 
           </div>
 
-          <div className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-[11px] text-neutral-500 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
+          <div className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-5 py-3 text-[11px] text-neutral-500 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
 
             <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
 

@@ -14,6 +14,8 @@ type Branding = {
   company_id: string;
   company_name: string;
   business_address: string;
+  business_email: string;
+  business_phone: string;
   url: string | null;
 };
 
@@ -118,6 +120,12 @@ export function WorkspaceBrandingProvider({
             business_address:
               typeof data.business_address === 'string'
                 ? data.business_address : '',
+            business_email:
+              typeof data.business_email === 'string'
+                ? data.business_email : '',
+            business_phone:
+              typeof data.business_phone === 'string'
+                ? data.business_phone : '',
             url: logo
           }
         });

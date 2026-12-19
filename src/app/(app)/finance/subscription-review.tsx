@@ -1,6 +1,6 @@
-import CustomerAccountControl from './customer-account-control';
-import SubscriptionActivation from './subscription-activation';
-import SubscriptionDeactivation from './subscription-deactivation';
+import SubscriptionControls from './subscription-controls';
+
+
 import SubscriptionModal from './subscription-modal';
 import { requireAdminContext } from '@/lib/admin-security';
 
@@ -153,15 +153,21 @@ export default async function SubscriptionReview({
               s => !s.admin_suspended && s.status === 'trialing' &&
               new Date(s.current_period_end).getTime() > now
             ).length],
-            ['Deactivated on this page', subscriptions.filter(
+            ['Suspended on this page', subscriptions.filter(
               s => s.admin_suspended === true
             ).length],
             ['Expired on this page', subscriptions.filter(
               s => !s.admin_suspended && new Date(s.current_period_end).getTime() <= now
             ).length],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-lg border p-3">
-              <p className="text-xs text-neutral-500">{label}</p>
+          ].map(([label, value], index) => (
+            <div key={label} className={'rounded-xl border p-4 ' + [
+  'border-blue-200 bg-blue-50 text-blue-900 dark:bg-blue-950 dark:text-blue-100',
+  'border-green-200 bg-green-50 text-green-900 dark:bg-green-950 dark:text-green-100',
+  'border-yellow-200 bg-yellow-50 text-yellow-900 dark:bg-yellow-950 dark:text-yellow-100',
+  'border-orange-200 bg-orange-50 text-orange-900 dark:bg-orange-950 dark:text-orange-100',
+  'border-red-200 bg-red-50 text-red-900 dark:bg-red-950 dark:text-red-100'
+][index]}>
+              <p className="text-xs font-medium">{label}</p>
               <p className="mt-2 text-2xl font-bold">{value}</p>
             </div>
           ))}
@@ -188,29 +194,29 @@ export default async function SubscriptionReview({
       </div>
 
       <div className="h-[min(620px,65dvh)] overflow-auto overscroll-contain rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-        <table className="w-full min-w-[1560px] table-fixed border-separate border-spacing-0 text-left text-xs">
+        <table className="w-full min-w-[1900px] table-fixed border-separate border-spacing-0 text-left text-xs">
 
 <colgroup>
-    <col style={{ width: '17%' }} />
-    <col style={{ width: '16%' }} />
-    <col style={{ width: '8%' }} />
-    <col style={{ width: '8%' }} />
-    <col style={{ width: '8%' }} />
-    <col style={{ width: '10%' }} />
-    <col style={{ width: '11%' }} />
-    <col style={{ width: '11%' }} />
-    <col style={{ width: '11%' }} />
-  </colgroup>
+  <col style={{ width: '14%' }} />
+  <col style={{ width: '16%' }} />
+  <col style={{ width: '8%' }} />
+  <col style={{ width: '8%' }} />
+  <col style={{ width: '8%' }} />
+  <col style={{ width: '12%' }} />
+  <col style={{ width: '10%' }} />
+  <col style={{ width: '10%' }} />
+  <col style={{ width: '14%' }} />
+</colgroup>
 <thead className="sticky top-0 z-10 bg-neutral-50 shadow-sm dark:bg-neutral-800">
             <tr>
-              <th className="p-3">Company</th>
-   <th className="p-3">Email</th>
-              <th className="p-3">Package</th>
-              <th className="p-3">Status</th>
-              <th className="p-3">Amount</th>
-              <th className="p-3">Payment reference</th>
-              <th className="p-3">Subscription start</th>
-              <th className="p-3 text-right">Expires</th><th className="p-3 text-center">Subscription controls</th>
+              <th className="px-5 py-3">Company</th>
+   <th className="px-5 py-3">Email</th>
+              <th className="px-5 py-3">Package</th>
+              <th className="px-5 py-3">Status</th>
+              <th className="px-5 py-3">Amount</th>
+              <th className="px-5 py-3">Payment reference</th>
+              <th className="px-5 py-3">Subscription start</th>
+              <th className="px-5 py-3">Expires</th><th className="p-3 text-center">Subscription controls</th>
             </tr>
           </thead>
 
@@ -224,7 +230,7 @@ export default async function SubscriptionReview({
                 new Date(s.current_period_end).getTime() <= now;
 
               const status =
-                s.admin_suspended ? 'deactivated' :
+                s.admin_suspended ? 'suspended' :
                 expired && ['active', 'trialing'].includes(s.status)
                   ? 'expired'
                   : s.status;
@@ -236,11 +242,12 @@ export default async function SubscriptionReview({
               return (
                 <tr key={s.company_id}
                   className="align-middle hover:bg-neutral-50 dark:hover:bg-neutral-800/40 [&>td]:border-b [&>td]:border-neutral-200 dark:[&>td]:border-neutral-800 [&>td]:break-words">
-                  <td className="p-3">
+                  <td className="px-5 py-3">
                     <SubscriptionModal name={company?.name || 'Customer company'}>
 
                       <div className="space-y-3">
-                        <p><strong>Company ID:</strong> {s.company_id}</p>
+                        <p><strong>Owner email:</strong> {owners.error ? 'Unavailable' : ownerEmails.get(String(company?.owner_user_id)) || 'Not recorded'}</p>
+<p><strong>Company ID:</strong> {s.company_id}</p>
                         <p><strong>Registered:</strong> {date(company?.created_at)}</p>
                         <p><strong>Package:</strong> {s.plan_code}</p>
                         <p><strong>Status:</strong> {status}</p>
@@ -248,7 +255,7 @@ export default async function SubscriptionReview({
                         <p><strong>Expires:</strong> {date(s.current_period_end)}</p>
 
                         <p className="border-t pt-2 font-semibold">
-                          Confirmed payment history
+                          Confirmed payment history (loaded records)
                         </p>
 
                         {payments.error ? (
@@ -269,7 +276,7 @@ export default async function SubscriptionReview({
                       </div>
                     </SubscriptionModal>
                   </td>
-<td className="p-3">
+<td className="px-5 py-3">
   <span
     className="block truncate"
     title={ownerEmails.get(String(company?.owner_user_id)) || ''}
@@ -283,7 +290,7 @@ export default async function SubscriptionReview({
 
                   <td className="p-3 capitalize">{s.plan_code}</td>
 
-                  <td className="p-3">
+                  <td className="px-5 py-3">
                     <span className={
                       'rounded-full px-2 py-1 font-medium capitalize ' +
                       (status === 'active'
@@ -296,7 +303,7 @@ export default async function SubscriptionReview({
                     </span>
                   </td>
 
-                  <td className="p-3">
+                  <td className="px-5 py-3">
                     {money(Number(s.amount_kobo))}
                   </td>
 
@@ -304,25 +311,21 @@ export default async function SubscriptionReview({
                     {s.last_payment_reference || 'No reference'}
                   </td>
 
-                  <td className="p-3">
+                  <td className="px-5 py-3">
                     {date(s.current_period_start)}
                   </td>
 
-                  <td className="p-3 text-right">
+                  <td className="px-5 py-3">
                     {date(s.current_period_end)}
                   </td>
 <td className="p-3 text-center">
-  <SubscriptionActivation
+  <SubscriptionControls
     companyId={String(s.company_id)}
     companyName={company?.name || 'Customer company'}
     currentPlan={String(s.plan_code)}
     suspended={s.admin_suspended === true}
-  />
-  {company?.owner_user_id && <CustomerAccountControl userId={String(company.owner_user_id)} accountLabel={ownerEmails.get(String(company.owner_user_id)) || String(company.owner_user_id)} />}
-  <SubscriptionDeactivation
-    companyId={String(s.company_id)}
-    companyName={company?.name || 'Customer company'}
-    suspended={s.admin_suspended === true}
+    userId={company?.owner_user_id ? String(company.owner_user_id) : undefined}
+    accountLabel={ownerEmails.get(String(company?.owner_user_id)) || 'Company owner'}
   />
 </td>
 
