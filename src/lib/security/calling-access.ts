@@ -25,7 +25,7 @@ export async function mayIssueCallingToken(
   if (context === 'customer') {
     // Enforces the workspace lock, selected tenant, valid subscription,
     // entitled plan, and the active customer's staff permissions.
-    const customer = await requireCustomerModule('support');
+    const customer = await requireCustomerModule('calling');
     return customer.ok && customer.context.userId === user.id;
   }
 

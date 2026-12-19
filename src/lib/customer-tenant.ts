@@ -9,7 +9,7 @@ const OWNER_MODULES = new Set([
 ]);
 const ERP_MODULE_ALIASES: Record<string, string[]> = {
   crm: ['leads'], finance: ['invoices', 'report'], warehouse: ['inventory'],
-  reports: ['report'], customers: ['leads'],
+  reports: ['report'], customers: ['leads'], calling: ['support'],
 };
 
 export type CustomerTenantContext = {
@@ -53,7 +53,7 @@ export async function getCustomerTenantContext(): Promise<CustomerTenantContext 
   let permittedModules: string[];
   if (isCustomerOwner) {
     permittedModules = [...OWNER_MODULES, 'crm', 'customers', 'drivers', 'fleet',
-      'finance', 'warehouse', 'hr', 'reports', 'ai-chat', 'clock-tracker', 'calendar', 'chat'];
+      'finance', 'warehouse', 'hr', 'reports', 'ai-chat', 'clock-tracker', 'calendar', 'chat', 'calling'];
   } else {
     const { data: memberships, error: membershipError } = await supabase
       .from('customer_team_members')
