@@ -256,13 +256,23 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
     }
     // Never grant broad UPDATE on profiles: a narrow, self-only RPC edits
     // contact fields without exposing company_id, role_id or account status.
-    const { error: profileError } = await supabase.rpc('jaad_customer_update_own_profile', {
+    const { error: profileError } = await supabase.rpc(
+      portal === 'customer'
+        ? 'jaad_customer_update_own_profile'
+        : 'jaad_internal_update_own_profile',
+      {
       p_first_name: settings.first_name.trim(),
       p_last_name: settings.last_name.trim(),
       p_phone: settings.phone.trim(),
     });
     if (profileError) { setError(`Could not save personal details: ${profileError.message}`); setBusy(false); return; }
-    const { data: authData } = await supabase.auth.getUser();
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+
+    if (authError || !authData.user) {
+      setError('Your session has expired. Sign in again.');
+      setBusy(false);
+      return;
+    }
     const requestedEmail = settings.email.trim();
     let emailConfirmationPending = false;
     if (requestedEmail && authData.user?.email && requestedEmail.toLowerCase() !== authData.user.email.toLowerCase()) {

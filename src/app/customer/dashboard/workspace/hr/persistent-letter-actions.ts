@@ -42,6 +42,30 @@ export async function savePersistentLetter(input: {
 
   const s = await createClient();
 
+  const { data: { user }, error: authError } =
+    await s.auth.getUser();
+
+  if (authError || !user) {
+    return { error: 'Your session has expired. Sign in again.' };
+  }
+
+  const { data: verified, error: verificationError } =
+    await s.rpc('jaad_customer_session_is_verified');
+
+  if (verificationError || verified !== true) {
+    return { error: 'A verified HR session is required.' };
+  }
+
+  const { data: permitted, error: permissionError } =
+    await s.rpc('jaad_can_manage_employee_letters', {
+      p_employee_id: input.employeeId,
+      p_portal: PORTAL
+    });
+
+  if (permissionError || permitted !== true) {
+    return { error: 'You do not have permission to manage letters for this employee.' };
+  }
+
   const { data, error } = await s.rpc(
     'jaad_save_employee_letter',
     {
@@ -56,6 +80,22 @@ export async function savePersistentLetter(input: {
   );
 
   if (error || data !== true) {
+    console.error('[JAAD HR letter save]', {
+      portal: PORTAL,
+      code: error?.code ?? 'UNCONFIRMED_WRITE'
+    });
+
+    if (error?.code === '42501') {
+      return { error: 'HR authorization was denied.' };
+    }
+
+    if (error?.code === '23503') {
+      return { error: 'The employee or signing profile is unavailable.' };
+    }
+
+    if (error?.code === '23514' || error?.code === '22023') {
+      return { error: 'Letter information failed database validation.' };
+    }
     return { error: 'Unable to save letter. Check your HR permissions and letter content.' };
   }
 
@@ -88,6 +128,10 @@ export async function loadPersistentLetters(
   );
 
   if (error || !Array.isArray(data)) {
+    console.error('[JAAD HR letter retrieval]', {
+      portal: PORTAL,
+      code: error?.code ?? 'INVALID_RESPONSE'
+    });
     return { error: 'Unable to retrieve saved letters.', rows: [] };
   }
 
