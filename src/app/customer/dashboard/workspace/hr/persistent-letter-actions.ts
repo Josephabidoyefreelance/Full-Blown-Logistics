@@ -56,15 +56,7 @@ export async function savePersistentLetter(input: {
     return { error: 'A verified HR session is required.' };
   }
 
-  const { data: permitted, error: permissionError } =
-    await s.rpc('jaad_can_manage_employee_letters', {
-      p_employee_id: input.employeeId,
-      p_portal: PORTAL
-    });
 
-  if (permissionError || permitted !== true) {
-    return { error: 'You do not have permission to manage letters for this employee.' };
-  }
 
   const { data, error } = await s.rpc(
     'jaad_save_employee_letter',

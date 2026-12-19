@@ -587,7 +587,7 @@ export default function CustomerLoginPage({ verificationPage = false }: { verifi
                     </svg>
                   )}
                 </button>
-                {true && (
+                {step === 'recovery-code' && (
                   <div className="jaad-turnstile">
                     <TurnstileBox action="customer_login" resetKey={captchaResetKey} onToken={setCaptchaToken} />
                   </div>

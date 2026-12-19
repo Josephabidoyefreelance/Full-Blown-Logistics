@@ -55,8 +55,17 @@ export default function SavedLetters({
         <h3 className="text-sm font-bold">Saved employee letters</h3>
         <button
           type="button"
-          disabled={!employeeId || loading}
-          onClick={() => open ? setOpen(false) : void load(0)}
+          disabled={loading}
+          onClick={() => {
+            if (!employeeId) {
+              setRows([]);
+              setError('Select an employee to view saved letters.');
+              setOpen(true);
+              return;
+            }
+            if (open) setOpen(false);
+            else void load(0);
+          }}
           className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white"
         >
           {open ? 'Close history' : 'View saved letters'}
