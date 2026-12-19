@@ -16,7 +16,7 @@ CRITICAL SECURITY FINDINGS FROM THE UPLOADS
 - Two conflicting entitlement maps: src/lib/billing/plans.ts and src/app/customer/dashboard/workspace/subscription-entitlements.ts. Reconcile before activation.
 - src/lib/customer-tenant.ts uses companies + profiles.company_id, but the tested customer account uses customers.user_id with customers.company_id NULL.
 - CUSTOMER_ERP_TENANT_MODE gates the helper, and the presence of the helper alone does not prove every page/API uses it.
-- Paystack webhook currently invokes verifyAndActivateBankTransfer on charge.success; it is not manual approval only. Must change before claiming manual activation.
+- Flutterwave bank-transfer payments activate subscriptions after server-side payment verification. Manual administration remains restricted to authorized administrators.
 - Uploaded Supabase migrations are not a verified snapshot of the live billing schema.
 - No legal-record export is enabled by this patch. It requires formal approval, narrowly scoped retrieval, audit logging and legal review.
 

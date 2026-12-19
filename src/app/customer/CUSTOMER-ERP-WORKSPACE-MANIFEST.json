@@ -5,7 +5,7 @@
   "excluded": [
     "(app)/admin",
     "(app)/packages",
-    "(app)/paystack"
+    "(app)/flutterwave"
   ],
   "ported_modules": [
     "ai-chat",
