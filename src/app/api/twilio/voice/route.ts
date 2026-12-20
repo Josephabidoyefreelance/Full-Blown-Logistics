@@ -37,7 +37,10 @@ function publicBaseUrl(_request: NextRequest) {
 /** Twilio voice TwiML must never be generated for unsigned web requests. */
 async function verifyTwilioRequest(request: NextRequest, token: string): Promise<{ valid: boolean; to: string; callerId?: string }> {
   const signature = request.headers.get('x-twilio-signature') ?? '';
-  if (!signature || !publicBaseUrl(request)) return { valid: false, to: '' };
+  if (!signature || !publicBaseUrl(request)) {
+    console.warn('[JAAD_VOICE] Missing signature or invalid public origin');
+    return { valid: false, to: '' };
+  }
   let form: FormData;
   try {
     form = await request.formData();
@@ -76,7 +79,15 @@ async function verifyTwilioRequest(request: NextRequest, token: string): Promise
     return { valid: false, to: '' };
   }
 
+  console.info('[JAAD_VOICE] Signature and account verified');
+
   const binding = await bindVerifiedCall(values);
+
+  if (!binding) {
+    console.warn('[JAAD_VOICE] Authorized call binding rejected');
+  } else {
+    console.info('[JAAD_VOICE] Authorized call binding accepted');
+  }
 
   return {
     valid: Boolean(binding),

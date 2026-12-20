@@ -98,6 +98,53 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
     let mounted = true;
     let createdDevice: TwilioDeviceType | null = null;
 
+    let refreshing: Promise<void> | null = null;
+
+    function refreshPhoneToken(): Promise<void> {
+      if (refreshing) return refreshing;
+
+      refreshing = (async () => {
+        const next = await readApiJson(
+          await fetch('/customer/dashboard/workspace/support/api/twilio/token', {
+            cache: 'no-store',
+            credentials: 'same-origin'
+          })
+        );
+
+        if (!mounted || !createdDevice) return;
+
+        if (typeof next.token !== 'string' || !next.token) {
+          throw new Error('Phone token unavailable.');
+        }
+
+        createdDevice.updateToken(next.token);
+
+        if (!crmNumber &&
+            createdDevice.state === 'unregistered') {
+          await createdDevice.register();
+        }
+
+        if (!mounted) return;
+        setVoiceReady(true);
+        setError(null);
+
+        if (!activeCallRef.current && !dialingRef.current) {
+          setCallState('Ready to call');
+        }
+      })().finally(() => {
+        refreshing = null;
+      });
+
+      return refreshing;
+    }
+
+    function recoverPhone() {
+      void refreshPhoneToken().catch(() => {
+        if (!mounted) return;
+        setVoiceReady(false);
+        setError('Phone session renewal failed. Sign in again if your session has expired.');
+      });
+    }
     async function setupDevice() {
       try {
         const response = await fetch('/customer/dashboard/workspace/support/api/twilio/token', { cache: 'no-store' });
@@ -105,7 +152,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
 
         const { Device } = await import('@twilio/voice-sdk');
         if (!mounted) return;
-        createdDevice = new Device(payload.token, { logLevel: 5 });
+        createdDevice = new Device(payload.token, { logLevel: 5, tokenRefreshMs: 120000 });
         createdDevice.audio?.outgoing(true);
         createdDevice.on('registered', () => {
           if (mounted) {
@@ -188,6 +235,13 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           if (!mounted) return;
           const message = String(err?.message ?? '');
           const code = String((err as any)?.code ?? (err as any)?.causes?.[0]?.code ?? '');
+          if (code === '20104' ||
+              code === '31205' ||
+              /AccessTokenExpired|token.*expired/i.test(message)) {
+            setVoiceReady(false);
+            recoverPhone();
+            return;
+          }
           const normalCallLifecycle =
             code === '31005' ||
             code === '31000' ||
@@ -203,15 +257,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           setCallState('Phone connection error');
           setError(message || 'Twilio phone connection failed.');
         });
-        createdDevice.on('tokenWillExpire', async () => {
-          try {
-            const refreshed = await fetch('/customer/dashboard/workspace/support/api/twilio/token', { cache: 'no-store' });
-            const next = await readApiJson(refreshed);
-            if (next.token && createdDevice) createdDevice.updateToken(next.token);
-          } catch {
-            if (mounted) setError('Could not refresh the phone session. Reload this page.');
-          }
-        });
+        createdDevice.on('tokenWillExpire', recoverPhone);
         if (crmNumber) { setVoiceReady(true); setCallState("Ready to call"); }
         else await createdDevice.register();
         if (mounted) setDevice(createdDevice);
@@ -225,7 +271,20 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
     }
 
     void setupDevice();
+
+    const renewalTimer = window.setInterval(() => {
+      if (createdDevice) recoverPhone();
+    }, 240000);
+
+    const onResume = () => {
+      if (document.visibilityState === 'visible' &&
+          createdDevice) recoverPhone();
+    };
+
+    document.addEventListener('visibilitychange', onResume);
     return () => {
+      window.clearInterval(renewalTimer);
+      document.removeEventListener('visibilitychange', onResume);
       mounted = false;
       callAttemptRef.current++;
       intentionalHangupRef.current = true;
@@ -526,7 +585,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-6">
         {[
           { label: 'Inbound Calls', value: inboundCalls, detail: 'Incoming calls received' },
-          { label: 'Outbound Calls', value: history.length, detail: 'Total recorded attempts' },
+          { label: 'Outbound Calls', value: history.length - inboundCalls, detail: 'Total recorded attempts' },
           { label: 'Answered', value: answeredCalls, detail: 'Answered or completed' },
           { label: 'Declined / Busy', value: declinedCalls, detail: 'Declined, rejected or busy' },
           { label: 'Unanswered', value: unansweredCalls, detail: 'No answer or timeout' },
@@ -613,6 +672,12 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
                 <span className="text-neutral-400">☎</span>
                 <input
                   id="support-call-number"
+                  style={{
+                    backgroundColor: '#ffffff',
+                    color: '#171717',
+                    WebkitTextFillColor: '#171717',
+                    colorScheme: 'light'
+                  }}
                   name="number"
                   type="tel"
                   inputMode="tel"
