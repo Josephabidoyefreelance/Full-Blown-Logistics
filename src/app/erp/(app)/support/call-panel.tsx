@@ -552,8 +552,8 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
   }, [crmNumber, device, voiceReady]);
 
   const sharedDialer = (
-    <div className="mx-auto flex h-[460px] w-full min-w-0 flex-col rounded-xl bg-neutral-900 p-3 text-center text-white">
-      <p className="sr-only">Phone dialer</p>
+    <div className="mx-auto flex w-full min-w-0 flex-col rounded-xl bg-neutral-900 p-3 text-center text-white" style={{ height: crmNumber ? "auto" : "clamp(520px, calc(100dvh - 360px), 680px)", minHeight: crmNumber ? "460px" : "520px" }}>
+      <p className="shrink-0 text-center text-sm font-semibold text-white">Dial Pad</p>
       <div className="mt-2 flex shrink-0 items-center rounded-lg bg-white px-2 text-black" style={{backgroundColor:'#fff'}}><input aria-label="Phone number" type="tel" value={number} disabled={!!activeCall || isPending} onChange={e=>{setNumber(e.target.value);setError(null);}} className="w-full min-w-0 bg-white py-2 text-center text-lg font-semibold outline-none" style={{backgroundColor:'#fff',color:'#171717',WebkitTextFillColor:'#171717',colorScheme:'light'}}/><button type="button" aria-label="Backspace" disabled={!!activeCall || isPending} onClick={()=>setNumber(v=>v.slice(0,-1))}>⌫</button></div>
               {incomingCall && (
                 <div className="mb-2 rounded-xl border border-emerald-700/40 bg-emerald-950/20 p-2 text-center">
