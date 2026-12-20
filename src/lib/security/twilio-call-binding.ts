@@ -16,7 +16,7 @@ export async function bindVerifiedCall(
     !/^CA[a-f0-9]{32}$/i.test(sid) ||
     !/^\+[1-9]\d{7,14}$/.test(number)
   ) {
-    return null;
+    console.warn('[JAAD_CALL_BIND] Rejected check 1'); return null;
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -61,7 +61,7 @@ export async function bindVerifiedCall(
     Date.parse(intent.intent_expires_at) <= Date.now() ||
     intent.twilio_call_sid !== null
   ) {
-    return null;
+    console.warn('[JAAD_CALL_BIND] Rejected check 2'); return null;
   }
 
   const { data: sessionAllowed, error: sessionError } =
@@ -73,7 +73,7 @@ export async function bindVerifiedCall(
     });
 
   if (sessionError || sessionAllowed !== true) {
-    return null;
+    console.warn('[JAAD_CALL_BIND] Rejected check 3'); return null;
   }
 
   const identity = buildCallIdentity(
@@ -82,7 +82,7 @@ export async function bindVerifiedCall(
   );
 
   if (caller !== `client:${identity}`) {
-    return null;
+    console.warn('[JAAD_CALL_BIND] Rejected check 4'); return null;
   }
 
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
@@ -101,7 +101,7 @@ export async function bindVerifiedCall(
     providerCall.from !== `client:${identity}` ||
     providerCall.parentCallSid
   ) {
-    return null;
+    console.warn('[JAAD_CALL_BIND] Rejected check 5'); return null;
   }
 
   let callerId: string;
@@ -110,7 +110,7 @@ export async function bindVerifiedCall(
     callerId = process.env.TWILIO_CALLER_ID ?? '';
 
     if (!/^\+[1-9]\d{7,14}$/.test(callerId)) {
-      return null;
+      console.warn('[JAAD_CALL_BIND] Rejected check 6'); return null;
     }
   } else {
     const { data: company, error: companyError } = await db
@@ -120,7 +120,7 @@ export async function bindVerifiedCall(
       .maybeSingle();
 
     if (companyError || !company?.owner_user_id) {
-      return null;
+      console.warn('[JAAD_CALL_BIND] Rejected check 7'); return null;
     }
 
     const { data: registrations, error: registrationError } =
@@ -135,7 +135,7 @@ export async function bindVerifiedCall(
       registrationError ||
       registrations?.length !== 1
     ) {
-      return null;
+      console.warn('[JAAD_CALL_BIND] Rejected check 8'); return null;
     }
 
     const registeredPhone =
@@ -143,7 +143,7 @@ export async function bindVerifiedCall(
         .replace(/[\s()-]/g, '');
 
     if (!/^\+[1-9]\d{7,14}$/.test(registeredPhone)) {
-      return null;
+      console.warn('[JAAD_CALL_BIND] Rejected check 9'); return null;
     }
 
     const { data: numbers, error: numberError } = await db
@@ -157,7 +157,7 @@ export async function bindVerifiedCall(
       .limit(2);
 
     if (numberError || numbers?.length !== 1) {
-      return null;
+      console.warn('[JAAD_CALL_BIND] Rejected check 10'); return null;
     }
 
     callerId = numbers[0].phone_number;
@@ -166,7 +166,7 @@ export async function bindVerifiedCall(
       callerId === process.env.TWILIO_CALLER_ID ||
       !/^\+[1-9]\d{7,14}$/.test(callerId)
     ) {
-      return null;
+      console.warn('[JAAD_CALL_BIND] Rejected check 11'); return null;
     }
 
     const [verifiedIds, ownedNumbers] = await Promise.all([
@@ -188,7 +188,7 @@ export async function bindVerifiedCall(
         item => item.phoneNumber === callerId
       )
     ) {
-      return null;
+      console.warn('[JAAD_CALL_BIND] Rejected check 12'); return null;
     }
   }
 
