@@ -31,6 +31,12 @@ export default async function DashboardAnnouncements({ customerId }: { customerI
     .limit(5);
 
   const announcements = (data ?? []) as DashboardAnnouncement[];
+  if (error) {
+    console.error('Customer announcement lookup failed', error.code);
+    return null;
+  }
+  if (announcements.length === 0) return null;
+
 
   return (
     <section aria-labelledby="dashboard-announcements-title" className="mb-5 space-y-3">

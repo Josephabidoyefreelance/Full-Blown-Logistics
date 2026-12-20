@@ -33,10 +33,11 @@ const GROUPS: Group[] = [
    {label:'Human Resources',href:'/customer/dashboard/workspace/hr',icon:'hr'},
  ]},
  { title: 'SERVICE & INSIGHT', items: [
-   {label:'Reports',href:'/customer/dashboard/workspace/reports',icon:'reports'},
+
    {label:'Clock Tracker',href:'/customer/dashboard/workspace/clock-tracker',icon:'clock'},
    {label:'Calendar',href:'/customer/dashboard/workspace/calendar',icon:'calendar'},
    {label:'AI Assistant',href:'/customer/dashboard/workspace/ai-chat',icon:'ai'},
+   {label:'Reports',href:'/customer/dashboard/workspace/reports',icon:'reports'},
  ]},
 ];
 const SUPPORT_ITEMS: Item[] = [
