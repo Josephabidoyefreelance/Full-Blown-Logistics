@@ -10,7 +10,7 @@ export function CrmContactButton({kind,value,children,...props}: Selection & {ch
 export function CrmCommunicationHost() {
  const [selection,setSelection]=useState<Selection|null>(null);
 
- const [minimized,setMinimized]=useState(false);
+
  useEffect(()=>{
   const listener=(event:Event)=>{const next=(event as CustomEvent<Selection>).detail; if(!next?.value) return; setSelection(current=>current ?? next);};
   const interceptEmail=(event:MouseEvent)=>{
@@ -28,12 +28,10 @@ export function CrmCommunicationHost() {
   window.addEventListener('jaad-crm-contact',listener);
   return ()=>{document.removeEventListener('click',interceptEmail,true);window.removeEventListener('jaad-crm-contact',listener);};
  },[]);
- function close(){setSelection(null);setMinimized(false);}
+ function close(){setSelection(null);}
  if(!selection)return null;
  if(selection.kind==='email')return <CrmEmailComposer recipient={selection.value} send={sendSupportEmail} close={close} customer={true}/>;
- return <aside aria-label="CRM communication" className="fixed bottom-4 right-4 z-50 w-[min(340px,calc(100vw-32px))] max-h-[calc(100vh-32px)] overflow-y-auto rounded-xl border border-neutral-300 bg-white shadow-2xl dark:border-neutral-700 dark:bg-neutral-900">
- <header className="flex items-center justify-between rounded-t-xl bg-neutral-950 p-3 text-white"><strong>JAAD Business Call</strong><div className="flex gap-3"><button type="button" onClick={()=>setMinimized(v=>!v)}>{minimized?'Restore':'Minimize'}</button><button type="button" onClick={close} >Close</button></div></header>
- <div hidden={minimized}>
+ return <aside aria-label="CRM communication" className="fixed bottom-4 right-4 z-50 w-[min(370px,calc(100vw-32px))] max-h-[calc(100dvh-32px)] rounded-xl border border-neutral-300 bg-white shadow-2xl dark:border-neutral-700 dark:bg-neutral-900">
  <CallPanel history={[]} crmNumber={selection.value} onCrmClose={close}/>
- </div></aside>;
+ </aside>;
 }
