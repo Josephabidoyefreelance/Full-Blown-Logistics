@@ -4,6 +4,7 @@ import { safeEmailHtml, escapeEmailText, safeEmailLink, safeAttachmentLink } fro
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { sendSupportEmail, markEmailRead } from './actions';
+import CrmEmailComposer from '@/components/crm-email-composer';
 
 type Email = { id: string; to_address: string; from_address?: string | null; subject: string; body: string; status: string; direction?: string; read?: boolean; created_at: string; scheduled_at?: string | null; category?: string | null; attachments?: Array<{ filename?: string; content_type?: string; download_url?: string; url?: string; size?: number }> | null };
 type InboxCategory = 'Primary' | 'Promotions' | 'Social' | 'Updates' | 'Forums';
@@ -534,175 +535,11 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
       </div>
 
       {tab === 'compose' && (
-        <>
-          <div
-            className="fixed z-50 flex flex-col overflow-hidden rounded-t-xl border border-neutral-200 bg-white shadow-2xl dark:border-neutral-800 dark:bg-neutral-900"
-            style={composeMaximized
-              ? { top: 16, right: 16, bottom: 16, left: 16, width: 'auto', height: 'auto' }
-              : composeMinimized
-                ? { right: 24, bottom: 20, width: 'min(320px, calc(100vw - 32px))', height: 48 }
-                : { right: 24, bottom: 20, width: 'min(420px, calc(100vw - 32px))', height: 'min(560px, calc(100dvh - 96px))' }}
-          >
-            <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 bg-neutral-100 px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-950">
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">New message</div>
-                {!composeMinimized && <div className="text-xs text-neutral-500">Compose email</div>}
-              </div>
-              <div className="flex items-center gap-1">
-                <button type="button" onClick={() => { setComposeMinimized((v) => !v); setComposeMaximized(false); }} aria-label={composeMinimized ? 'Restore compose window' : 'Minimize compose window'} title={composeMinimized ? 'Restore' : 'Minimize'} className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-200 dark:text-neutral-300 dark:hover:bg-neutral-800">{composeMinimized ? '□' : '−'}</button>
-                <button type="button" onClick={() => { setComposeMaximized((v) => !v); setComposeMinimized(false); }} aria-label={composeMaximized ? 'Restore compose window' : 'Maximize compose window'} title={composeMaximized ? 'Restore' : 'Maximize'} className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-200 dark:text-neutral-300 dark:hover:bg-neutral-800">{composeMaximized ? '❐' : '□'}</button>
-                <button type="button" onClick={() => { setTab('inbox'); setComposeMinimized(false); setComposeMaximized(false); }} aria-label="Close compose window" title="Close" className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-200 dark:text-neutral-300 dark:hover:bg-neutral-800"><ToolbarIcon name="close" /></button>
-              </div>
-            </div>
-            <div className={composeMinimized ? 'hidden' : 'min-h-0 flex-1 overflow-y-auto'}>
-        <div className="flex min-h-full flex-col overflow-hidden bg-white dark:bg-neutral-900">
-          {error && (
-            <p className="border-b border-red-200 bg-red-50 px-5 py-2 text-sm text-red-600 dark:border-red-900 dark:bg-red-950/40">
-              {error}
-            </p>
-          )}
-
-          <div className="flex items-center gap-2 border-b border-neutral-200 px-5 py-2 dark:border-neutral-800">
-            <label className="w-12 shrink-0 text-xs font-medium text-neutral-500">To</label>
-            <input
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-              type="email"
-              placeholder="recipient@example.com"
-              className="flex-1 bg-transparent text-sm text-neutral-900 outline-none dark:text-neutral-100"
-            />
-            <div className="flex gap-2 text-xs text-neutral-400">
-              {!showCc && (
-                <button onClick={() => setShowCc(true)} className="hover:text-neutral-600 dark:hover:text-neutral-300">Cc</button>
-              )}
-              {!showBcc && (
-                <button onClick={() => setShowBcc(true)} className="hover:text-neutral-600 dark:hover:text-neutral-300">Bcc</button>
-              )}
-            </div>
-          </div>
-
-          {showCc && (
-            <div className="flex items-center gap-2 border-b border-neutral-200 px-5 py-2 dark:border-neutral-800">
-              <label className="w-12 shrink-0 text-xs font-medium text-neutral-500">Cc</label>
-              <input
-                value={cc}
-                onChange={(e) => setCc(e.target.value)}
-                placeholder="cc@example.com, another@example.com"
-                className="flex-1 bg-transparent text-sm text-neutral-900 outline-none dark:text-neutral-100"
-              />
-            </div>
-          )}
-
-          {showBcc && (
-            <div className="flex items-center gap-2 border-b border-neutral-200 px-5 py-2 dark:border-neutral-800">
-              <label className="w-12 shrink-0 text-xs font-medium text-neutral-500">Bcc</label>
-              <input
-                value={bcc}
-                onChange={(e) => setBcc(e.target.value)}
-                placeholder="bcc@example.com"
-                className="flex-1 bg-transparent text-sm text-neutral-900 outline-none dark:text-neutral-100"
-              />
-            </div>
-          )}
-
-          <div className="flex items-center gap-2 border-b border-neutral-200 px-5 py-2 dark:border-neutral-800">
-            <label className="w-12 shrink-0 text-xs font-medium text-neutral-500">Subject</label>
-            <input
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              placeholder="Subject"
-              className="flex-1 bg-transparent text-sm text-neutral-900 outline-none dark:text-neutral-100"
-            />
-          </div>
-
-          <div
-            ref={bodyRef}
-            contentEditable
-            onPaste={(event) => {
-              event.preventDefault();
-              document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
-            }}
-            onDrop={(event) => event.preventDefault()}
-            suppressContentEditableWarning
-            data-placeholder="Write your message..."
-            className={`email-body min-h-[140px] flex-1 px-5 py-3 text-sm leading-6 text-neutral-900 outline-none empty:before:text-neutral-400 empty:before:content-[attr(data-placeholder)] dark:text-neutral-100 ${composeMaximized ? 'min-h-[calc(92vh-230px)]' : ''}`}
-          />
-          <style>{`
-            .email-body ul { list-style: disc; padding-left: 1.5rem; margin: 0.25rem 0; }
-            .email-body ol { list-style: decimal; padding-left: 1.5rem; margin: 0.25rem 0; }
-            .email-body a { color: #dc2626; text-decoration: underline; }
-          `}</style>
-
-          {files.length > 0 && (
-            <div className="flex flex-wrap gap-2 border-t border-neutral-200 px-5 py-3 dark:border-neutral-800">
-              {files.map((f, i) => (
-                <span
-                  key={i}
-                  className="flex items-center gap-2 rounded-full border border-neutral-300 px-3 py-1 text-xs text-neutral-700 dark:border-neutral-700 dark:text-neutral-300"
-                >
-                  <ToolbarIcon name="attach" /> {f.name}
-                  <button onClick={() => removeFile(i)} className="text-neutral-400 hover:text-red-600">✕</button>
-                </span>
-              ))}
-            </div>
-          )}
-
-          {showSchedule && (
-            <div className="flex flex-wrap items-center gap-2 border-t border-neutral-200 px-3 py-2 dark:border-neutral-800">
-              <label htmlFor="schedule-email-at" className="text-xs text-neutral-500">Schedule for</label>
-              <input id="schedule-email-at" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className="min-w-0 flex-1 rounded-md border border-neutral-300 px-2 py-1 text-xs dark:border-neutral-700 dark:bg-neutral-900" />
-              <button type="button" disabled={isPending} onClick={() => submit(false, true)} className="h-8 shrink-0 whitespace-nowrap rounded-md bg-red-600 px-3 text-xs font-medium text-white disabled:opacity-50">Schedule send</button>
-            </div>
-          )}
-
-          <div className="mt-auto flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-neutral-200 bg-white px-2 py-1.5 dark:border-neutral-800 dark:bg-neutral-900">
-            <div className="flex min-w-0 flex-1 items-center gap-0.5">
-              <button onClick={() => exec('bold')} className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800" title="Bold"><ToolbarIcon name="bold" /></button>
-              <button onClick={() => exec('italic')} className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800" title="Italic"><ToolbarIcon name="italic" /></button>
-              <button onClick={() => exec('underline')} className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800" title="Underline"><ToolbarIcon name="underline" /></button>
-              <span className="mx-1 h-4 w-px bg-neutral-200 dark:bg-neutral-700" />
-              <button onClick={() => exec('insertUnorderedList')} className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800" title="Bullet list"><ToolbarIcon name="bullets" /></button>
-              <button onClick={() => exec('insertOrderedList')} className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800" title="Numbered list"><ToolbarIcon name="numbers" /></button>
-              <span className="mx-1 h-4 w-px bg-neutral-200 dark:bg-neutral-700" />
-              <button onClick={insertLink} className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800" title="Insert link"><ToolbarIcon name="link" /></button>
-              <button onClick={() => fileInputRef.current?.click()} className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800" title="Attach file"><ToolbarIcon name="attach" /></button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                aria-label="Choose email attachments"
-                className="hidden"
-                onChange={(e) => {
-                  addFiles(e.target.files);
-                  e.target.value = '';
-                }}
-              />
-            </div>
-
-            <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-1 pr-1">
-              <button type="button" disabled={isPending} onClick={() => setShowSchedule((v) => !v)} title="Schedule email" className="h-8 shrink-0 whitespace-nowrap rounded-md border border-neutral-300 px-2 text-[11px] font-medium leading-none text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800">Schedule</button>
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={() => submit(true)}
-                className="h-8 shrink-0 whitespace-nowrap rounded-md border border-neutral-300 px-2.5 text-[11px] font-medium leading-none text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
-              >
-                Save draft
-              </button>
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={() => submit(false)}
-                className="h-8 shrink-0 whitespace-nowrap rounded-md bg-red-600 px-3 text-xs font-medium leading-none text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                {isPending ? 'Sending...' : 'Send'}
-              </button>
-            </div>
-          </div>
-        </div>
-            </div>
-          </div>
-        </>
+        <CrmEmailComposer recipient={to} initialSubject={subject}
+          initialBody={pendingBody ? new DOMParser().parseFromString(pendingBody, 'text/html').body.textContent || '' : ''}
+          customer={false} send={sendSupportEmail}
+          close={()=>{setTo('');setSubject('');setPendingBody(null);setTab(current=>current==='compose'?'inbox':current);}}
+          onComplete={folder=>{setTab(folder);router.refresh();}} />
       )}
 
       {tab === 'inbox' && (
