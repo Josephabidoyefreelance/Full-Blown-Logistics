@@ -54,7 +54,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
         await readApiJson(response);
       }
       activeCallRef.current?.disconnect(); device?.disconnectAll();
-      activeCallRef.current = null; setActiveCall(null); setConnectedAt(null); dialingRef.current = false; setCallState('Ready to call');
+      activeCallRef.current = null; setActiveCall(null); setConnectedAt(null); dialingRef.current = false; setCallState('Ready for outbound calls');
       onCrmClose?.();
     } catch (err) {
       activeCallRef.current?.disconnect(); device?.disconnectAll();
@@ -120,17 +120,14 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
 
         createdDevice.updateToken(next.token);
 
-        if (!crmNumber &&
-            createdDevice.state === 'unregistered') {
-          await createdDevice.register();
-        }
+        // Outbound token renewal does not require inbound registration.
 
         if (!mounted) return;
         setVoiceReady(true);
         setError(null);
 
         if (!activeCallRef.current && !dialingRef.current) {
-          setCallState('Ready to call');
+          setCallState('Ready for outbound calls');
         }
       })().finally(() => {
         refreshing = null;
@@ -140,10 +137,10 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
     }
 
     function recoverPhone() {
-      void refreshPhoneToken().catch(() => {
+      void refreshPhoneToken().catch((err: unknown) => {
         if (!mounted) return;
         setVoiceReady(false);
-        setError('Phone session renewal failed. Sign in again if your session has expired.');
+        setCallState('Phone connection error'); setError(err instanceof Error ? err.message : 'Phone session renewal failed.');
       });
     }
     async function setupDevice() {
@@ -158,7 +155,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
         createdDevice.on('registered', () => {
           if (mounted) {
             setVoiceReady(true);
-            setCallState('Ready to call');
+            setCallState('Ready for outbound calls');
           }
         });
         createdDevice.on('incoming', async (incoming) => {
@@ -195,7 +192,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
             setIncomingCall(null);
             activeCallRef.current = null;
           setActiveCall(null);
-            setCallState('Ready to call');
+            setCallState('Ready for outbound calls');
             const id = incomingRecordIdRef.current;
             if (id) await updateSupportCallStatus(id, 'Inbound Answered');
             incomingRecordIdRef.current = null;
@@ -205,7 +202,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
             setIncomingCall(null);
             activeCallRef.current = null;
           setActiveCall(null);
-            setCallState('Ready to call');
+            setCallState('Ready for outbound calls');
             const id = incomingRecordIdRef.current;
             if (id) await updateSupportCallStatus(id, 'Inbound Missed');
             incomingRecordIdRef.current = null;
@@ -215,7 +212,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
             setIncomingCall(null);
             activeCallRef.current = null;
           setActiveCall(null);
-            setCallState('Ready to call');
+            setCallState('Ready for outbound calls');
             const id = incomingRecordIdRef.current;
             if (id) await updateSupportCallStatus(id, 'Inbound Declined');
             incomingRecordIdRef.current = null;
@@ -225,7 +222,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
             setIncomingCall(null);
             activeCallRef.current = null;
           setActiveCall(null);
-            setCallState('Ready to call');
+            setCallState('Ready for outbound calls');
             const id = incomingRecordIdRef.current;
             if (id) await updateSupportCallStatus(id, 'Inbound Failed');
             incomingRecordIdRef.current = null;
@@ -251,7 +248,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
             /UnknownError.*General Error|General Error/i.test(message);
           if (normalCallLifecycle) {
             setError(null);
-            if (!activeCall) setCallState('Ready to call');
+            if (!activeCall) setCallState('Ready for outbound calls');
             return;
           }
           setVoiceReady(false);
@@ -259,8 +256,14 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           setError(message || 'Twilio phone connection failed.');
         });
         createdDevice.on('tokenWillExpire', recoverPhone);
-        if (crmNumber) { setVoiceReady(true); setCallState("Ready to call"); }
-        else await createdDevice.register();
+        if (!mounted) {
+          void createdDevice.destroy();
+          return;
+        }
+
+        // Outbound calling does not require inbound registration.
+        setVoiceReady(true);
+        setCallState('Ready for outbound calls');
         if (mounted) setDevice(createdDevice);
       } catch (err) {
         if (mounted) {
@@ -436,7 +439,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
             window.clearInterval(lifecycleTimer);
             if (activeCallRef.current === call) {
               activeCallRef.current = null; setActiveCall(null); setConnectedAt(null);
-              setCallState('Ready to call'); if (crmNumber && !ending.current) onCrmClose?.();
+              setCallState('Ready for outbound calls'); if (crmNumber && !ending.current) onCrmClose?.();
             }
           }
         }, 500);
@@ -460,7 +463,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           setActiveCall(null);
           setCallMuted(false);
           setSpeakerOn(false);
-          setCallState('Ready to call');
+          setCallState('Ready for outbound calls');
           setNotice(null);
           router.refresh();
         });
@@ -474,7 +477,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           setActiveCall(null);
           setCallMuted(false);
           setSpeakerOn(false);
-          setCallState('Ready to call');
+          setCallState('Ready for outbound calls');
           if (!wasAccepted) {
             terminalStatus = wasUserHangup ? 'Declined / Busy' : (terminalStatus || 'Unanswered');
           }
@@ -490,7 +493,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           setActiveCall(null);
           setCallMuted(false);
           setSpeakerOn(false);
-          setCallState('Ready to call');
+          setCallState('Ready for outbound calls');
           setNotice(null);
           const finalStatus = wasAccepted ? 'Answered' : (terminalStatus || (wasUserHangup ? 'Declined / Busy' : 'Unanswered'));
           router.refresh();
@@ -513,7 +516,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           setActiveCall(null);
           setCallMuted(false);
           setSpeakerOn(false);
-          setCallState('Ready to call');
+          setCallState('Ready for outbound calls');
           if (isExpectedCallEnd) {
             setError(null);
             setNotice(null);
@@ -531,7 +534,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
         dialingRef.current = false;
         if (attempt !== callAttemptRef.current || intentionalHangupRef.current) return;
         setActiveCall(null);
-        setCallState('Ready to call');
+        setCallState('Ready for outbound calls');
         const message = String((err as any)?.message ?? err ?? '');
         const code = String((err as any)?.code ?? '');
         if (code === '31000' || code === '31005' || /UnknownError.*General Error|Received an error from the gateway/i.test(message)) {
@@ -559,7 +562,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
                 <div className="mb-2 rounded-xl border border-emerald-700/40 bg-emerald-950/20 p-2 text-center">
                   <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">Incoming call</p>
                   <div className="mt-2 flex justify-center gap-2">
-                    <button type="button" onClick={() => { incomingCall.reject(); setIncomingCall(null); setActiveCall(null); setCallState('Ready to call'); }} className="rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white">Decline</button>
+                    <button type="button" onClick={() => { incomingCall.reject(); setIncomingCall(null); setActiveCall(null); setCallState('Ready for outbound calls'); }} className="rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white">Decline</button>
                     <button type="button" onClick={() => { void incomingCall.accept(); setIncomingCall(null); setActiveCall(incomingCall); setCallState('Connecting…'); }} className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Answer</button>
                   </div>
                 </div>
