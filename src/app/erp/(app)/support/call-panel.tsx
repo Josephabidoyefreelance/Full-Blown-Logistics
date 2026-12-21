@@ -39,7 +39,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
   const pendingInit = useRef<Promise<any> | null>(null);
   async function endCrmCall() {
     if (ending.current) return;
-    ending.current = true; setEndingCall(true); setShowAudio(false);
+    ending.current = true; setEndingCall(true);
     intentionalHangupRef.current = true; ++callAttemptRef.current;
     setCallState('Ending call...'); setError(null); activeCallRef.current?.disconnect(); device?.disconnectAll();
     try {
@@ -80,10 +80,6 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
   const [callMuted, setCallMuted] = useState(false);
   const [speakerOn, setSpeakerOn] = useState(false);
   const [showKeypad, setShowKeypad] = useState(false);
-  const [showAudio, setShowAudio] = useState(false);
-  const [audioOutputs, setAudioOutputs] = useState<MediaDeviceInfo[]>([]);
-  const [selectedAudio, setSelectedAudio] = useState('default');
-  const [audioBusy, setAudioBusy] = useState(false);
   const [sentDigits, setSentDigits] = useState('');
   const [connectedAt, setConnectedAt] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -336,7 +332,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
       return;
     }
     if (!device || !voiceReady) {
-      setError('The JAAD phone is not connected yet. Check Twilio configuration and reload this page.');
+      setError('Phone is not connected yet. Reload this page and try again.');
       return;
     }
     if (dialingRef.current || activeCallRef.current || activeCall) return;
@@ -537,12 +533,10 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
         setCallState('Ready for outbound calls');
         const message = String((err as any)?.message ?? err ?? '');
         const code = String((err as any)?.code ?? '');
-        if (code === '31000' || code === '31005' || /UnknownError.*General Error|Received an error from the gateway/i.test(message)) {
-          setError(null);
-          setNotice(null);
-        } else {
-          setError(message || 'Unable to start the call.');
-        }
+        setCallState('Call failed');
+        setError(code ? `Call failed (${code}). ${message || 'Unable to connect.'}` : (message || 'Unable to start the call.'));
+        setNotice(null);
+        router.refresh();
       }
     });
   }
@@ -555,8 +549,8 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
   }, [crmNumber, device, voiceReady]);
 
   const sharedDialer = (
-    <div className="mx-auto flex w-full min-w-0 flex-col rounded-xl bg-neutral-900 p-3 text-center text-white" style={{ minHeight: crmNumber ? "520px" : "580px" }}>
-      <p className="shrink-0 rounded-xl bg-white/10 py-3 text-center text-base font-semibold text-white">Dial Pad</p>
+    <div className="mx-auto flex w-full min-w-0 flex-col rounded-2xl border border-slate-700 bg-slate-900 p-3 text-center text-white shadow-lg" style={{ minHeight: "460px" }}>
+      <p className="shrink-0 rounded-xl bg-slate-800 py-2.5 text-center text-base font-semibold tracking-wide text-white">Phone</p>
       <div className="mt-2 flex shrink-0 items-center rounded-lg bg-white px-2 text-black" style={{backgroundColor:'#fff'}}><input aria-label="Phone number" type="tel" value={number} disabled={!!activeCall || isPending} onChange={e=>{setNumber(e.target.value);setError(null);}} className="w-full min-w-0 bg-white py-2 text-center text-lg font-semibold outline-none" style={{backgroundColor:'#fff',color:'#171717',WebkitTextFillColor:'#171717',colorScheme:'light'}}/><button type="button" aria-label="Backspace" disabled={!!activeCall || isPending} onClick={()=>setNumber(v=>v.slice(0,-1))}>⌫</button></div>
               {incomingCall && (
                 <div className="mb-2 rounded-xl border border-emerald-700/40 bg-emerald-950/20 p-2 text-center">
@@ -567,56 +561,22 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
                   </div>
                 </div>
               )}
-      <p role="status" className="mt-2 text-sm text-neutral-300">{callState}</p>
+      <div role="status" className={`mt-3 flex items-center justify-center gap-2 text-xs font-semibold ${error ? 'text-red-400' : !voiceReady || isPending || endingCall || (activeCall && !connectedAt) ? 'text-yellow-400' : 'text-emerald-400'}`}>
+  <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${error ? 'bg-red-500' : !voiceReady || isPending || endingCall || (activeCall && !connectedAt) ? 'animate-pulse bg-yellow-400' : 'bg-emerald-400'}`} />
+  {error ? 'Call or connection failed' : callState}
+</div>
       {connectedAt !== null && <p className="mt-1 tabular-nums text-lg">{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}</p>}
-      {error && <p role="alert" className="mt-1 max-h-10 overflow-hidden text-xs leading-tight text-red-300">{error}</p>}
+      {error && <p role="alert" className="mt-1 break-words text-xs leading-tight text-red-300">{error}</p>}
       {notice && <p role="status" className="mt-1 truncate text-xs text-neutral-300">{notice}</p>}
-      <div className="mx-auto mt-2 grid w-full max-w-[260px] shrink-0 grid-cols-3 gap-2 text-xs">
+      <div className="mx-auto mt-2 grid w-full max-w-[160px] shrink-0 grid-cols-2 gap-4 text-xs">
         <button type="button" disabled={!activeCall} aria-pressed={callMuted} onClick={() => { try { if (activeCall) { activeCall.mute(!activeCall.isMuted()); setCallMuted(activeCall.isMuted()); } } catch { setNotice('Mute unavailable.'); } }} className="flex flex-col items-center gap-1 disabled:opacity-40"><span className={`flex h-10 w-10 items-center justify-center rounded-full text-2xl transition active:scale-90 ${callMuted ? 'bg-white text-black' : 'bg-white/15'}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/>{callMuted && <path d="M3 3l18 18"/>}</svg></span>{callMuted ? 'Unmute' : 'Mute'}</button>
-        <button type="button" aria-pressed={showKeypad} onClick={() => { setShowKeypad(v => !v); setShowAudio(false); }} className="flex flex-col items-center gap-1"><span className={`flex h-10 w-10 items-center justify-center rounded-full transition active:scale-90 ${showKeypad ? 'bg-white text-black' : 'bg-white/15'}`}><span className="grid grid-cols-3 gap-1">{Array.from({length:9},(_,i)=><span key={i} className="h-1.5 w-1.5 rounded-full bg-current"/>)}</span></span>Keypad</button>
-        <button type="button" aria-pressed={showAudio} onClick={async () => { setShowAudio(v => !v); try { const list = await navigator.mediaDevices.enumerateDevices(); setAudioOutputs(list.filter(d => d.kind === 'audiooutput')); } catch { setNotice('Use your system sound settings.'); } }} className="flex flex-col items-center gap-1"><span className={`flex h-10 w-10 items-center justify-center rounded-full transition active:scale-90 ${showAudio ? 'bg-white text-black' : 'bg-white/15'}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5"><path d="M11 5 6 9H3v6h3l5 4V5ZM15 9a5 5 0 0 1 0 6M18 6a9 9 0 0 1 0 12"/></svg></span>Audio</button>
+        <button type="button" aria-pressed={showKeypad} onClick={() => { setShowKeypad(v => !v); }} className="flex flex-col items-center gap-1"><span className={`flex h-10 w-10 items-center justify-center rounded-full transition active:scale-90 ${showKeypad ? 'bg-white text-black' : 'bg-white/15'}`}><span className="grid grid-cols-3 gap-1">{Array.from({length:9},(_,i)=><span key={i} className="h-1.5 w-1.5 rounded-full bg-current"/>)}</span></span>Keypad</button>
       </div>
-      {showAudio && (
-    <div className="mt-2 shrink-0">
-      <select
-        aria-label="Select speaker"
-        value={selectedAudio || 'default'}
-        disabled={audioBusy}
-        className="w-full rounded-lg border border-white/20 bg-neutral-800 px-3 py-3 text-sm text-white"
-        onChange={async (event) => {
-          const id = event.target.value;
-          setAudioBusy(true);
-          try {
-            const audio = device?.audio;
-            if (!audio?.isOutputSelectionSupported) {
-              throw new Error('Unsupported');
-            }
-            await audio.speakerDevices.set(id);
-            await audio.ringtoneDevices.set(id);
-            setSelectedAudio(id);
-            setShowAudio(false);
-          } catch {
-            setNotice('Choose your speaker in system sound settings.');
-          } finally {
-            setAudioBusy(false);
-          }
-        }}
-      >
-        <option value="default">System default</option>
-        {audioOutputs
-          .filter(d => d.deviceId && d.deviceId !== 'default')
-          .map((d, i) => (
-            <option key={d.deviceId} value={d.deviceId}>
-              {d.label || 'Speaker ' + (i + 1)}
-            </option>
-          ))}
-      </select>
-    </div>
-  )}
-      {(showKeypad || (!activeCall && !isPending)) && <div className="mt-3 flex min-h-[240px] flex-1 flex-col">{activeCall && sentDigits && <p className="truncate text-xs">{sentDigits}</p>}<div className="grid w-full flex-1 grid-cols-3 grid-rows-4 gap-2">{keypadRows.flat().map(({digit,letters})=><button key={digit} type="button" disabled={!!activeCall && connectedAt === null} onClick={()=>{if(!activeCall){addDigit(digit);return;}try{activeCall.sendDigits(digit);setSentDigits(v=>(v+digit).slice(-32));}catch{setNotice('Unable to send keypad tone.');}}} className="flex min-h-12 flex-col items-center justify-center rounded-xl bg-white/15 leading-none transition active:bg-white/40 disabled:opacity-40"><span className="block text-2xl font-semibold leading-none">{digit}</span><span className="block mt-1 text-[10px] leading-none tracking-widest">{letters || ' '}</span></button>)}</div></div>}
+
+      {(showKeypad || (!activeCall && !isPending)) && <div className="mt-3 flex min-h-[208px] flex-1 flex-col">{activeCall && sentDigits && <p className="truncate text-xs">{sentDigits}</p>}<div className="grid w-full flex-1 grid-cols-3 grid-rows-4 gap-2">{keypadRows.flat().map(({digit,letters})=><button key={digit} type="button" disabled={!!activeCall && connectedAt === null} onClick={()=>{if(!activeCall){addDigit(digit);return;}try{activeCall.sendDigits(digit);setSentDigits(v=>(v+digit).slice(-32));}catch{setNotice('Unable to send keypad tone.');}}} className="flex min-h-12 flex-col items-center justify-center rounded-xl border border-slate-600/50 bg-slate-700 leading-none transition hover:bg-slate-600 active:bg-slate-500 disabled:opacity-40"><span className="block text-2xl font-semibold leading-none">{digit}</span><span className="block mt-1 text-[10px] leading-none tracking-widest">{letters || ' '}</span></button>)}</div></div>}
       <div className="mt-auto flex shrink-0 items-center justify-center gap-4 pt-3">
-        {!(activeCall || isPending || endingCall) && <button type="button" aria-label="Start call" disabled={!voiceReady} onClick={submitCall} className="flex flex-col items-center gap-1 text-xs disabled:opacity-50"><span className="flex h-14 w-24 items-center justify-center rounded-2xl bg-green-600"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.6 3a2 2 0 0 1-.6 2l-1.3 1.3a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2-.6l3 .6a2 2 0 0 1 1.9 2.2Z"/></svg></span>Call</button>}
-        <button hidden={!(activeCall || isPending || endingCall)} type="button" aria-label={activeCall || isPending ? 'End call' : 'Cancel'} disabled={endingCall} onClick={()=>{if(activeCall || isPending || dialingRef.current || activeCallRef.current){void endCrmCall();}else if(crmNumber){onCrmClose?.();}else{setNumber('');setError(null);setNotice(null);}}} className="flex flex-col items-center gap-1 text-xs"><span className="flex h-14 w-24 items-center justify-center rounded-2xl bg-red-600"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 16v-3a15 15 0 0 1 18 0v3l-5 1-2-4h-4l-2 4-5-1Z"/></svg></span>{activeCall || isPending ? 'End call' : 'Cancel'}</button>
+        {!(activeCall || isPending || endingCall) && <button type="button" aria-label="Start call" disabled={!voiceReady} onClick={submitCall} className="flex flex-col items-center gap-1 text-xs disabled:opacity-50"><span className="flex h-12 w-32 items-center justify-center rounded-xl bg-green-600"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.6 3a2 2 0 0 1-.6 2l-1.3 1.3a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2-.6l3 .6a2 2 0 0 1 1.9 2.2Z"/></svg></span>Call</button>}
+        <button hidden={!(activeCall || isPending || endingCall)} type="button" aria-label={activeCall || isPending ? 'End call' : 'Cancel'} disabled={endingCall} onClick={()=>{if(activeCall || isPending || dialingRef.current || activeCallRef.current){void endCrmCall();}else if(crmNumber){onCrmClose?.();}else{setNumber('');setError(null);setNotice(null);}}} className="flex flex-col items-center gap-1 text-xs"><span className="flex h-12 w-32 items-center justify-center rounded-xl bg-red-600"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 16v-3a15 15 0 0 1 18 0v3l-5 1-2-4h-4l-2 4-5-1Z"/></svg></span>{activeCall || isPending ? 'End call' : 'Cancel'}</button>
       </div>
     </div>
   );
