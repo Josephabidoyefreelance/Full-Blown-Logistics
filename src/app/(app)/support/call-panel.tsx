@@ -33,6 +33,7 @@ const keypadRows = [
 
 export default function CallPanel({ history, crmNumber, onCrmClose }: { history: Call[]; crmNumber?: string; onCrmClose?: () => void }) {
   const autoStarted = useRef(false);
+  const phoneIdentityRef = useRef<string | null>(null);
   const serverCallId = useRef<string | null>(null);
   const ending = useRef(false);
   const [endingCall, setEndingCall] = useState(false);
@@ -114,6 +115,9 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           throw new Error('Phone token unavailable.');
         }
 
+        if (next.identity !== phoneIdentityRef.current) {
+          throw new Error('Phone workspace changed. Reload this page.');
+        }
         createdDevice.updateToken(next.token);
 
         // Outbound token renewal does not require inbound registration.
@@ -146,7 +150,12 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
 
         const { Device } = await import('@twilio/voice-sdk');
         if (!mounted) return;
-        createdDevice = new Device(payload.token, { logLevel: 5, tokenRefreshMs: 120000 });
+        if (typeof payload.token !== 'string' || !payload.token ||
+            typeof payload.identity !== 'string' || !payload.identity) {
+          throw new Error('Invalid phone session.');
+        }
+        phoneIdentityRef.current = payload.identity;
+        createdDevice = new Device(payload.token, { logLevel: 3, tokenRefreshMs: 120000 });
         createdDevice.audio?.outgoing(true);
         createdDevice.on('registered', () => {
           if (mounted) {
@@ -243,8 +252,9 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
             /gateway.*HANGUP|HANGUP.*gateway/i.test(message) ||
             /UnknownError.*General Error|General Error/i.test(message);
           if (normalCallLifecycle) {
-            setError(null);
-            if (!activeCall) setCallState('Ready for outbound calls');
+            if (intentionalHangupRef.current) return;
+            setCallState('Call connection failed');
+            setError(`Phone connection failed (${code || 'gateway'}).`);
             return;
           }
           setVoiceReady(false);
@@ -369,11 +379,10 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           return;
         }
 
-        const freshToken = await readApiJson(
-          await fetch('/api/twilio/token', { cache: 'no-store' })
-        );
-
-        device.updateToken(freshToken.token);
+        if (!phoneIdentityRef.current ||
+            intent.identity !== phoneIdentityRef.current) {
+          throw new Error('Phone session identity mismatch. Reload this page.');
+        }
 
         if (attempt !== callAttemptRef.current || intentionalHangupRef.current) {
           dialingRef.current = false;
@@ -514,7 +523,10 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           setSpeakerOn(false);
           setCallState('Ready for outbound calls');
           if (isExpectedCallEnd) {
-            setError(null);
+            if (!wasUserHangup) {
+              setCallState('Call connection failed');
+              setError(`Phone connection failed (${code || 'gateway'}).`);
+            }
             setNotice(null);
             terminalStatus = wasAccepted ? 'Answered' : (wasUserHangup ? 'Declined / Busy' : 'Failed');
           } else {
