@@ -34,6 +34,7 @@ const keypadRows = [
 export default function CallPanel({ history, crmNumber, onCrmClose }: { history: Call[]; crmNumber?: string; onCrmClose?: () => void }) {
   const autoStarted = useRef(false);
   const phoneIdentityRef = useRef<string | null>(null);
+  const signalingErrorRef = useRef<{code: string; message: string} | null>(null);
   const serverCallId = useRef<string | null>(null);
   const ending = useRef(false);
   const [endingCall, setEndingCall] = useState(false);
@@ -155,7 +156,11 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           throw new Error('Invalid phone session.');
         }
         phoneIdentityRef.current = payload.identity;
-        createdDevice = new Device(payload.token, { logLevel: 3, tokenRefreshMs: 120000 });
+        createdDevice = new Device(payload.token, {
+          logLevel: 3,
+          tokenRefreshMs: 120000,
+          enableImprovedSignalingErrorPrecision: true
+        });
         createdDevice.audio?.outgoing(true);
         createdDevice.on('registered', () => {
           if (mounted) {
@@ -235,6 +240,10 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           });
         });
         createdDevice.on('error', (err) => {
+          signalingErrorRef.current = {
+            code: String(err?.code ?? ''),
+            message: String(err?.message ?? 'Phone signaling failed.')
+          };
           if (!mounted) return;
           const message = String(err?.message ?? '');
           const code = String((err as any)?.code ?? (err as any)?.causes?.[0]?.code ?? '');
@@ -346,6 +355,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
       return;
     }
     if (dialingRef.current || activeCallRef.current || activeCall) return;
+    signalingErrorRef.current = null;
     const attempt = ++callAttemptRef.current;
     dialingRef.current = true;
 
@@ -543,8 +553,11 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
         if (attempt !== callAttemptRef.current || intentionalHangupRef.current) return;
         setActiveCall(null);
         setCallState('Ready for outbound calls');
-        const message = String((err as any)?.message ?? err ?? '');
-        const code = String((err as any)?.code ?? '');
+        const signaling = signalingErrorRef.current;
+        const message = signaling?.message ||
+          String((err as any)?.message ?? err ?? '');
+        const code = signaling?.code ||
+          String((err as any)?.code ?? '');
         setCallState('Call failed');
         setError(code ? `Call failed (${code}). ${message || 'Unable to connect.'}` : (message || 'Unable to start the call.'));
         setNotice(null);
