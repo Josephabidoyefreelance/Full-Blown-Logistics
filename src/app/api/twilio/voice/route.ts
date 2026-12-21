@@ -56,27 +56,35 @@ async function verifyTwilioRequest(request: NextRequest, token: string): Promise
     }
     values[key] = value;
   }
-  let callbackUrl = request.url;
-  const publicOrigin = process.env.TWILIO_WEBHOOK_PUBLIC_ORIGIN?.trim();
-  if (publicOrigin) {
-    try {
-      const configured = new URL(publicOrigin);
-      if (configured.protocol !== 'https:' && configured.hostname !== 'localhost') {
-        return { valid: false, to: '', diagnostic: 'VOICE-02' };
-      }
-      const incoming = new URL(request.url);
-      const appBasePath = configured.pathname.replace(/\/$/, '');
-      callbackUrl = `${configured.origin}${appBasePath}${incoming.pathname}${incoming.search}`;
-    } catch {
-      return { valid: false, to: '', diagnostic: 'VOICE-02' };
-    }
+  const origin = publicBaseUrl(request);
+
+  if (!origin) {
+    return { valid: false, to: '', diagnostic: 'VOICE-01' };
   }
-  if (
-    values.AccountSid !== process.env.TWILIO_ACCOUNT_SID ||
-    !twilio.validateRequest(
-      token, signature, callbackUrl, values
-    )
-  ) {
+
+  const incoming = new URL(request.url);
+
+  if (incoming.pathname !== '/api/twilio/voice') {
+    return { valid: false, to: '', diagnostic: 'VOICE-02' };
+  }
+
+  const callbackUrl =
+    origin + '/api/twilio/voice' + incoming.search;
+
+  const accountSid = process.env.TWILIO_ACCOUNT_SID;
+
+  if (!accountSid || values.AccountSid !== accountSid) {
+    console.warn('[JAAD_VOICE] Account SID mismatch');
+    return { valid: false, to: '', diagnostic: 'VOICE-02' };
+  }
+
+  if (!twilio.validateRequest(
+    token, signature, callbackUrl, values
+  )) {
+    console.warn('[JAAD_VOICE] Signature mismatch', {
+      callbackUrl: origin + '/api/twilio/voice',
+      hasQuery: Boolean(incoming.search)
+    });
     return { valid: false, to: '', diagnostic: 'VOICE-02' };
   }
 
