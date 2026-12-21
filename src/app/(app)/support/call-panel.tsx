@@ -552,7 +552,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
   }, [crmNumber, device, voiceReady]);
 
   const sharedDialer = (
-    <div className="mx-auto flex w-full min-w-0 flex-col rounded-xl bg-neutral-900 p-3 text-center text-white" style={{ height: crmNumber ? "auto" : "clamp(520px, calc(100dvh - 360px), 680px)", minHeight: crmNumber ? "460px" : "520px" }}>
+    <div className="mx-auto flex w-full min-w-0 flex-col rounded-xl bg-neutral-900 p-3 text-center text-white" style={{ minHeight: crmNumber ? "520px" : "580px" }}>
       <p className="shrink-0 rounded-xl bg-white/10 py-3 text-center text-base font-semibold text-white">Dial Pad</p>
       <div className="mt-2 flex shrink-0 items-center rounded-lg bg-white px-2 text-black" style={{backgroundColor:'#fff'}}><input aria-label="Phone number" type="tel" value={number} disabled={!!activeCall || isPending} onChange={e=>{setNumber(e.target.value);setError(null);}} className="w-full min-w-0 bg-white py-2 text-center text-lg font-semibold outline-none" style={{backgroundColor:'#fff',color:'#171717',WebkitTextFillColor:'#171717',colorScheme:'light'}}/><button type="button" aria-label="Backspace" disabled={!!activeCall || isPending} onClick={()=>setNumber(v=>v.slice(0,-1))}>⌫</button></div>
               {incomingCall && (
@@ -571,11 +571,47 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
       <div className="mx-auto mt-2 grid w-full max-w-[260px] shrink-0 grid-cols-3 gap-2 text-xs">
         <button type="button" disabled={!activeCall} aria-pressed={callMuted} onClick={() => { try { if (activeCall) { activeCall.mute(!activeCall.isMuted()); setCallMuted(activeCall.isMuted()); } } catch { setNotice('Mute unavailable.'); } }} className="flex flex-col items-center gap-1 disabled:opacity-40"><span className={`flex h-10 w-10 items-center justify-center rounded-full text-2xl transition active:scale-90 ${callMuted ? 'bg-white text-black' : 'bg-white/15'}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/>{callMuted && <path d="M3 3l18 18"/>}</svg></span>{callMuted ? 'Unmute' : 'Mute'}</button>
         <button type="button" aria-pressed={showKeypad} onClick={() => { setShowKeypad(v => !v); setShowAudio(false); }} className="flex flex-col items-center gap-1"><span className={`flex h-10 w-10 items-center justify-center rounded-full transition active:scale-90 ${showKeypad ? 'bg-white text-black' : 'bg-white/15'}`}><span className="grid grid-cols-3 gap-1">{Array.from({length:9},(_,i)=><span key={i} className="h-1.5 w-1.5 rounded-full bg-current"/>)}</span></span>Keypad</button>
-        <button type="button" aria-pressed={showAudio} onClick={async () => { setShowAudio(v => !v); setShowKeypad(false); try { const list = await navigator.mediaDevices.enumerateDevices(); setAudioOutputs(list.filter(d => d.kind === 'audiooutput')); } catch { setNotice('Use your system sound settings.'); } }} className="flex flex-col items-center gap-1"><span className={`flex h-10 w-10 items-center justify-center rounded-full transition active:scale-90 ${showAudio ? 'bg-white text-black' : 'bg-white/15'}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5"><path d="M11 5 6 9H3v6h3l5 4V5ZM15 9a5 5 0 0 1 0 6M18 6a9 9 0 0 1 0 12"/></svg></span>Audio</button>
+        <button type="button" aria-pressed={showAudio} onClick={async () => { setShowAudio(v => !v); try { const list = await navigator.mediaDevices.enumerateDevices(); setAudioOutputs(list.filter(d => d.kind === 'audiooutput')); } catch { setNotice('Use your system sound settings.'); } }} className="flex flex-col items-center gap-1"><span className={`flex h-10 w-10 items-center justify-center rounded-full transition active:scale-90 ${showAudio ? 'bg-white text-black' : 'bg-white/15'}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5"><path d="M11 5 6 9H3v6h3l5 4V5ZM15 9a5 5 0 0 1 0 6M18 6a9 9 0 0 1 0 12"/></svg></span>Audio</button>
       </div>
-      {showAudio && <div className="mt-2 max-h-32 overflow-y-auto rounded-2xl bg-white/10 p-2 text-left"><p className="mb-2 text-xs text-neutral-300">Choose call audio output</p>{[{deviceId:'default',label:'System default'},...audioOutputs.filter(d=>d.deviceId && d.deviceId !== 'default')].map((d,i)=><button key={d.deviceId} type="button" disabled={audioBusy} onClick={async()=>{setAudioBusy(true);try{const audio=device?.audio;if(!audio?.isOutputSelectionSupported) throw new Error('Unsupported');await audio.speakerDevices.set(d.deviceId); await audio.ringtoneDevices.set(d.deviceId);setSelectedAudio(d.deviceId);setShowAudio(false);setNotice('Audio: '+(d.label || `Output ${i}`));}catch{setNotice('Audio switching unavailable. Choose output in system sound settings.');}finally{setAudioBusy(false);setShowAudio(false);}}} className="flex w-full items-center justify-between rounded-lg p-3 text-sm hover:bg-white/10 disabled:opacity-50"><span>{d.label || `Output ${i}`}</span>{selectedAudio===d.deviceId && <span>Selected</span>}</button>)}<p className="mt-2 text-xs text-neutral-400">Available outputs depend on your browser and hardware.</p></div>}
-      {(showKeypad || (!activeCall && !isPending && !showAudio)) && <div className="mt-2 shrink-0">{activeCall && sentDigits && <p className="truncate text-xs">{sentDigits}</p>}<div className="mx-auto grid max-w-xs grid-cols-3 gap-2">{keypadRows.flat().map(({digit,letters})=><button key={digit} type="button" disabled={!!activeCall && connectedAt === null} onClick={()=>{if(!activeCall){addDigit(digit);return;}try{activeCall.sendDigits(digit);setSentDigits(v=>(v+digit).slice(-32));}catch{setNotice('Unable to send keypad tone.');}}} className="flex min-h-12 flex-col items-center justify-center rounded-2xl bg-white/15 leading-none transition active:bg-white/40 disabled:opacity-40"><span className="block text-base leading-none">{digit}</span><span className="block text-[9px] leading-none tracking-widest">{letters || ' '}</span></button>)}</div></div>}
-      <div className="mt-auto flex shrink-0 items-center justify-center gap-4 pt-4">
+      {showAudio && (
+    <div className="mt-2 shrink-0">
+      <select
+        aria-label="Select speaker"
+        value={selectedAudio || 'default'}
+        disabled={audioBusy}
+        className="w-full rounded-lg border border-white/20 bg-neutral-800 px-3 py-3 text-sm text-white"
+        onChange={async (event) => {
+          const id = event.target.value;
+          setAudioBusy(true);
+          try {
+            const audio = device?.audio;
+            if (!audio?.isOutputSelectionSupported) {
+              throw new Error('Unsupported');
+            }
+            await audio.speakerDevices.set(id);
+            await audio.ringtoneDevices.set(id);
+            setSelectedAudio(id);
+            setShowAudio(false);
+          } catch {
+            setNotice('Choose your speaker in system sound settings.');
+          } finally {
+            setAudioBusy(false);
+          }
+        }}
+      >
+        <option value="default">System default</option>
+        {audioOutputs
+          .filter(d => d.deviceId && d.deviceId !== 'default')
+          .map((d, i) => (
+            <option key={d.deviceId} value={d.deviceId}>
+              {d.label || 'Speaker ' + (i + 1)}
+            </option>
+          ))}
+      </select>
+    </div>
+  )}
+      {(showKeypad || (!activeCall && !isPending)) && <div className="mt-3 flex min-h-[240px] flex-1 flex-col">{activeCall && sentDigits && <p className="truncate text-xs">{sentDigits}</p>}<div className="grid w-full flex-1 grid-cols-3 grid-rows-4 gap-2">{keypadRows.flat().map(({digit,letters})=><button key={digit} type="button" disabled={!!activeCall && connectedAt === null} onClick={()=>{if(!activeCall){addDigit(digit);return;}try{activeCall.sendDigits(digit);setSentDigits(v=>(v+digit).slice(-32));}catch{setNotice('Unable to send keypad tone.');}}} className="flex min-h-12 flex-col items-center justify-center rounded-xl bg-white/15 leading-none transition active:bg-white/40 disabled:opacity-40"><span className="block text-2xl font-semibold leading-none">{digit}</span><span className="block mt-1 text-[10px] leading-none tracking-widest">{letters || ' '}</span></button>)}</div></div>}
+      <div className="mt-auto flex shrink-0 items-center justify-center gap-4 pt-3">
         {!(activeCall || isPending || endingCall) && <button type="button" aria-label="Start call" disabled={!voiceReady} onClick={submitCall} className="flex flex-col items-center gap-1 text-xs disabled:opacity-50"><span className="flex h-14 w-24 items-center justify-center rounded-2xl bg-green-600"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.6 3a2 2 0 0 1-.6 2l-1.3 1.3a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2-.6l3 .6a2 2 0 0 1 1.9 2.2Z"/></svg></span>Call</button>}
         <button hidden={!(activeCall || isPending || endingCall)} type="button" aria-label={activeCall || isPending ? 'End call' : 'Cancel'} disabled={endingCall} onClick={()=>{if(activeCall || isPending || dialingRef.current || activeCallRef.current){void endCrmCall();}else if(crmNumber){onCrmClose?.();}else{setNumber('');setError(null);setNotice(null);}}} className="flex flex-col items-center gap-1 text-xs"><span className="flex h-14 w-24 items-center justify-center rounded-2xl bg-red-600"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 16v-3a15 15 0 0 1 18 0v3l-5 1-2-4h-4l-2 4-5-1Z"/></svg></span>{activeCall || isPending ? 'End call' : 'Cancel'}</button>
       </div>
@@ -638,8 +674,8 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
         ))}
       </div>
 
-      <div className="w-full min-w-0" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(320px, 370px)", alignItems: "stretch", gap: "18px" }}>
-          <div className="flex min-h-0 flex-col rounded-2xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900" style={{ height: "clamp(460px, calc(100dvh - 380px), 640px)", minHeight: "460px" }}>
+      <div className="grid w-full min-w-0 items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_370px]">
+          <div className="flex min-h-0 flex-col rounded-2xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900" style={{ height: "clamp(580px, calc(100dvh - 380px), 760px)" }}>
             <div className="flex shrink-0 items-center justify-between border-b border-neutral-100 px-4 py-3 dark:border-neutral-800">
               <div>
                 <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">Recent calls</h3>
