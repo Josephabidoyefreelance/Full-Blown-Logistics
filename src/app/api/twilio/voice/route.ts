@@ -4,12 +4,13 @@ import twilio from 'twilio';
 
 export const runtime = 'nodejs';
 
-function xml(body: string, status = 200) {
+function xml(body: string, status = 200, diagnostic = '') {
   return new NextResponse(body, {
     status,
     headers: {
       'Content-Type': 'text/xml; charset=utf-8',
       'Cache-Control': 'no-store',
+      ...(diagnostic ? {'X-JAAD-Voice-Diagnostic': diagnostic} : {}),
     },
   });
 }
@@ -35,23 +36,23 @@ function publicBaseUrl(_request: NextRequest) {
 
 
 /** Twilio voice TwiML must never be generated for unsigned web requests. */
-async function verifyTwilioRequest(request: NextRequest, token: string): Promise<{ valid: boolean; to: string; callerId?: string }> {
+async function verifyTwilioRequest(request: NextRequest, token: string): Promise<{ valid: boolean; to: string; callerId?: string; diagnostic?: string }> {
   const signature = request.headers.get('x-twilio-signature') ?? '';
   if (!signature || !publicBaseUrl(request)) {
     console.warn('[JAAD_VOICE] Missing signature or invalid public origin');
-    return { valid: false, to: '' };
+    return { valid: false, to: '', diagnostic: 'VOICE-01' };
   }
   let form: FormData;
   try {
     form = await request.formData();
   } catch {
-    return { valid: false, to: '' };
+    return { valid: false, to: '', diagnostic: 'VOICE-02' };
   }
   const values: Record<string, string> = {};
   for (const [key, value] of form.entries()) {
     // Twilio's form-signature verifier expects unique string parameters.
     if (typeof value !== 'string' || ['__proto__', 'constructor', 'prototype', 'hasOwnProperty'].includes(key) || Object.prototype.hasOwnProperty.call(values, key)) {
-      return { valid: false, to: '' };
+      return { valid: false, to: '', diagnostic: 'VOICE-02' };
     }
     values[key] = value;
   }
@@ -61,13 +62,13 @@ async function verifyTwilioRequest(request: NextRequest, token: string): Promise
     try {
       const configured = new URL(publicOrigin);
       if (configured.protocol !== 'https:' && configured.hostname !== 'localhost') {
-        return { valid: false, to: '' };
+        return { valid: false, to: '', diagnostic: 'VOICE-02' };
       }
       const incoming = new URL(request.url);
       const appBasePath = configured.pathname.replace(/\/$/, '');
       callbackUrl = `${configured.origin}${appBasePath}${incoming.pathname}${incoming.search}`;
     } catch {
-      return { valid: false, to: '' };
+      return { valid: false, to: '', diagnostic: 'VOICE-02' };
     }
   }
   if (
@@ -76,7 +77,7 @@ async function verifyTwilioRequest(request: NextRequest, token: string): Promise
       token, signature, callbackUrl, values
     )
   ) {
-    return { valid: false, to: '' };
+    return { valid: false, to: '', diagnostic: 'VOICE-02' };
   }
 
   console.info('[JAAD_VOICE] Signature and account verified');
@@ -93,6 +94,7 @@ async function verifyTwilioRequest(request: NextRequest, token: string): Promise
     valid: Boolean(binding),
     to: String(values.To ?? '').trim(),
     callerId: binding?.callerId,
+    diagnostic: binding ? undefined : 'VOICE-04',
   };
 }
 
@@ -106,7 +108,7 @@ export async function POST(request: NextRequest) {
 
   const verified = await verifyTwilioRequest(request, authToken);
   if (!verified.valid || !verified.callerId) {
-    return xml('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>', 403);
+    return xml('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>', 403, verified.diagnostic || 'VOICE-03');
   }
   const to = verified.to;
 
