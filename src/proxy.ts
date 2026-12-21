@@ -3,6 +3,15 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
+    // JAAD_SIGNED_PHONE_CALLBACK
+    // Authentication is enforced by the signed provider callback.
+    if (
+        request.method === 'POST' &&
+        request.nextUrl.pathname === '/api/twilio/phone-verification'
+    ) {
+        return NextResponse.next();
+    }
+
   // Keep customer workspaces locked until tenant isolation is verified.
   if (
     process.env.CUSTOMER_ERP_TENANT_MODE !== "enabled" &&
