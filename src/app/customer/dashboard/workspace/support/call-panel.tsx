@@ -1,4 +1,5 @@
 'use client';
+import PhoneVerification from './phone-verification';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -340,7 +341,13 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
     setNotice(null);
   }
 
+  const [phoneVerified, setPhoneVerified] = useState(false);
+
   function submitCall() {
+    if (!phoneVerified) {
+      window.alert('Verify your registered phone before calling.');
+      return;
+    }
     const destination = number.trim().replace(/[\s().-]/g, '');
     if (!destination) {
       setError('Enter a phone number before placing a call.');
@@ -615,7 +622,12 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
     document.addEventListener('pointerdown', dismiss);
     return () => document.removeEventListener('pointerdown', dismiss);
   }, [crmNumber, onCrmClose, activeCall, isPending, incomingCall]);
-  if (crmNumber) return sharedDialer;
+  if (crmNumber) return (
+    <div className="space-y-2">
+      <PhoneVerification onVerified={setPhoneVerified} />
+      {sharedDialer}
+    </div>
+  );
   return (
     <section className="space-y-4">
        <div className="flex flex-wrap items-center justify-between gap-3">
@@ -694,6 +706,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
             )}
           </div>
 
+          <PhoneVerification onVerified={setPhoneVerified} />
           {sharedDialer}
         </div>
     </section>

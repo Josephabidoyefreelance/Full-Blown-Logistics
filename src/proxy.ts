@@ -58,6 +58,7 @@ export async function proxy(request: NextRequest) {
     pathname === "/api/security/turnstile" ||
     pathname === "/api/turnstile" ||
     pathname.startsWith("/api/inbound-email") ||
+    (request.method === "POST" && pathname === "/api/twilio/phone-verification") ||
     pathname === "/api/twilio/voice" ||
     pathname === "/api/twilio/status" ||
     (request.method === "POST" &&
