@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import JaadCallHistoryCards from '@/components/jaad-call-history-cards';
 import { logSupportCall, updateSupportCallStatus } from './actions';
 import type { Device as TwilioDeviceType, Call as TwilioCallType } from '@twilio/voice-sdk';
 
@@ -740,27 +741,10 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
               </div>
               <button type="button" onClick={() => router.refresh()} className="text-xs font-semibold text-red-600 hover:text-red-700">Refresh</button>
             </div>
-            {recentCalls.length ? (
-              <div className="min-h-0 flex-1 divide-y divide-neutral-100 overscroll-contain dark:divide-neutral-800" style={{ minHeight: 0, overflowY: "scroll", overflowX: "hidden", flex: "1 1 0%", scrollbarGutter: "stable", overscrollBehavior: "contain" }}>
-                {recentCalls.map((call) => (
-                  <div key={call.id} className="flex items-center gap-3 px-4 py-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">☎</div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-neutral-800 dark:text-neutral-100">{call.number}</p>
-                      <p className="mt-0.5 text-[11px] text-neutral-500">{new Date(call.created_at).toISOString().slice(0, 16).replace('T', ' ')}</p>
-                    </div>
-                    <span className="rounded-full bg-neutral-100 px-2 py-1 text-[10px] font-medium text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">{call.status === "Initiated via Twilio" ? "Initiated" : call.status}</span>
-                    <button type="button" onClick={() => { setNumber(call.number); }} title="Dial this number again" aria-label={`Dial ${call.number} again`} className="rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs font-semibold text-neutral-600 hover:border-red-300 hover:text-red-600 dark:border-neutral-700 dark:text-neutral-300">Redial</button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-12 text-center">
-                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100 text-xl text-neutral-500 dark:bg-neutral-800">☎</div>
-                <p className="mt-3 text-sm font-medium text-neutral-700 dark:text-neutral-200">No calls yet</p>
-                <p className="mt-1 text-xs text-neutral-400">Your call activity will appear here.</p>
-              </div>
-            )}
+            <JaadCallHistoryCards
+              history={recentCalls}
+              onRedial={(number) => setNumber(number)}
+            />
           </div>
 
           {sharedDialer}

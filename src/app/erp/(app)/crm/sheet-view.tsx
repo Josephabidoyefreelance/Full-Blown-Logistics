@@ -270,7 +270,7 @@ export default function SheetView() {
           <label className="flex h-7 items-center gap-1 rounded border border-neutral-300 bg-white px-1.5 text-[10px] dark:border-neutral-700 dark:bg-neutral-900">Fill<input aria-label="Cell fill color" type="color" value={fillColor} onChange={(e) => { setFillColor(e.target.value); applyStyle({ backgroundColor: e.target.value }); }} className="h-5 w-5 cursor-pointer border-0 p-0" /></label>
           <select value={align} onChange={(e) => { const v = e.target.value as CellStyle['textAlign']; setAlign(v); applyStyle({ textAlign: v }); }} className="h-7 rounded border border-neutral-300 bg-white px-2 text-xs dark:border-neutral-700 dark:bg-neutral-900"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
           <span className="mx-1 h-5 w-px bg-neutral-300" />
-          <button type="button" className={toolbarButton} onClick={() => applyStyle({ fontFamily: 'Arial', fontSize: 11, bold: false, italic: false, underline: false, color: '#111827', backgroundColor: '#ffffff', textAlign: 'left' })}>Clear format</button>
+          <button type="button" className={toolbarButton} onClick={() => applyStyle({ fontFamily: 'Arial', fontSize: 11, bold: false, italic: false, underline: false, color: undefined, backgroundColor: undefined, textAlign: 'left' })}>Clear format</button>
           <button type="button" onClick={saveSheet} disabled={saving} className="rounded bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60">{saving ? 'Saving…' : 'Save sheet'}</button>
           <span className="text-[10px] text-neutral-500">Drag column/row borders to resize</span>
         </div>
@@ -283,7 +283,7 @@ export default function SheetView() {
       </div>
 
       <div className="overflow-auto" style={{ maxHeight: '62vh' }} onPointerMove={moveResize} onPointerUp={finishResize} onPointerCancel={finishResize}>
-        <table className="border-collapse text-sm" style={{ tableLayout: 'fixed' }}>
+        <table className="border-collapse bg-white text-sm text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100" style={{ tableLayout: 'fixed' }}>
           <colgroup>
             <col style={{ width: 42 }} />
             {Array.from({ length: COLS }).map((_, c) => <col key={c} style={{ width: colWidths[c] ?? DEFAULT_COL_WIDTH }} />)}
@@ -310,7 +310,7 @@ export default function SheetView() {
                   const isSelected = r >= range.r1 && r <= range.r2 && c >= range.c1 && c <= range.c2;
                   return (
                     <td key={c} className={`border border-neutral-200 p-0 dark:border-neutral-800 ${isSelected ? 'ring-2 ring-inset ring-red-500' : ''}`} style={{ height: rowHeights[r] ?? DEFAULT_ROW_HEIGHT }} onClick={(e) => selectCell(r, c, e.shiftKey)}>
-                      <input value={displayValue(cells[key] ?? '', cells)} onFocus={() => setSelected({ row: r, col: c })} onChange={(e) => saveValue(r, c, e.target.value)} className="h-full w-full min-w-0 border-0 px-2 outline-none" style={{ fontFamily: style.fontFamily ?? 'Arial', fontSize: `${style.fontSize ?? 11}px`, fontWeight: style.bold ? 700 : 400, fontStyle: style.italic ? 'italic' : 'normal', textDecoration: style.underline ? 'underline' : 'none', color: style.color ?? '#111827', backgroundColor: style.backgroundColor ?? '#ffffff', textAlign: style.textAlign ?? 'left' }} />
+                      <input value={displayValue(cells[key] ?? '', cells)} onFocus={() => setSelected({ row: r, col: c })} onChange={(e) => saveValue(r, c, e.target.value)} className="h-full w-full min-w-0 border-0 bg-transparent px-2 text-neutral-900 outline-none dark:text-neutral-100" style={{ fontFamily: style.fontFamily ?? 'Arial', fontSize: `${style.fontSize ?? 11}px`, fontWeight: style.bold ? 700 : 400, fontStyle: style.italic ? 'italic' : 'normal', textDecoration: style.underline ? 'underline' : 'none', color: style.color, backgroundColor: style.backgroundColor ?? 'transparent', textAlign: style.textAlign ?? 'left' }} />
                     </td>
                   );
                 })}
