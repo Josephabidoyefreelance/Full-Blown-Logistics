@@ -15,9 +15,10 @@ function statusLabel(raw: string) {
       return 'Declined / Busy';
     case 'no-answer':
       return 'Unanswered';
-    case 'failed':
     case 'canceled':
     case 'cancelled':
+      return 'Canceled';
+    case 'failed':
       return 'Failed';
     case 'ringing':
       return 'Ringing';
@@ -139,7 +140,7 @@ export async function POST(request: NextRequest) {
       return new NextResponse('<Response/>', { status: 200, headers: { 'Content-Type': 'text/xml; charset=utf-8' } });
     }
 
-    const finalStatuses = ['Answered', 'Declined / Busy', 'Unanswered', 'Failed'];
+    const finalStatuses = ['Answered', 'Declined / Busy', 'Unanswered', 'Failed', 'Canceled'];
 
     if (finalStatuses.includes(target.status)) {
       return new NextResponse('<Response/>', { status: 200, headers: { 'Content-Type': 'text/xml; charset=utf-8' } });
@@ -150,7 +151,7 @@ export async function POST(request: NextRequest) {
       .eq('id', target.id)
       .eq('company_id', target.company_id)
       .eq('twilio_call_sid', callSid)
-      .not('status', 'in', '(Answered,Declined / Busy,Unanswered,Failed)');
+      .not('status', 'in', '(Answered,Declined / Busy,Unanswered,Failed,Canceled)');
 
     if (updateError) {
       console.error('Twilio call status update failed:', updateError.message);
