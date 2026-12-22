@@ -127,6 +127,250 @@ function Avatar({ call, large = false }: {
   );
 }
 
+function printCallHistory(number: string, records: CallRecord[]) {
+  const preview = window.open("", "_blank");
+
+  if (!preview) {
+    window.alert("Please allow pop-ups to print call history.");
+    return;
+  }
+
+  preview.opener = null;
+
+  const doc = preview.document;
+  doc.title = `Call history - ${number}`;
+
+  const style = doc.createElement("style");
+
+  style.textContent = `
+    @page { size: A4; margin: 16mm; }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: Arial, sans-serif;
+      color: #111827;
+      background: #ffffff;
+      margin: 24px;
+      font-size: 12px;
+    }
+
+    h1 {
+      font-size: 24px;
+      margin: 0 0 12px;
+    }
+
+    .meta {
+      color: #475569;
+      margin: 5px 0;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 24px 0;
+    }
+
+    .metric {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 12px;
+    }
+
+    .metric strong {
+      display: block;
+      font-size: 22px;
+      margin-bottom: 5px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 18px;
+    }
+
+    th, td {
+      padding: 10px 8px;
+      border-bottom: 1px solid #cbd5e1;
+      text-align: left;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+
+    th {
+      background: #e2e8f0;
+      font-weight: bold;
+    }
+
+    thead {
+      display: table-header-group;
+    }
+
+    tr {
+      break-inside: avoid;
+    }
+
+    .day {
+      font-weight: bold;
+      background: #f1f5f9;
+    }
+
+    .footer {
+      margin-top: 24px;
+      color: #64748b;
+      font-size: 10px;
+    }
+
+    .print-button {
+      border: 0;
+      border-radius: 6px;
+      background: #dc2626;
+      color: white;
+      padding: 12px 20px;
+      cursor: pointer;
+      margin-bottom: 20px;
+    }
+
+    @media print {
+      body { margin: 0; }
+      .print-button { display: none; }
+      * {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+    }
+  `;
+
+  doc.head.appendChild(style);
+
+  function add(
+    tag: string,
+    text: string,
+    parent: HTMLElement = doc.body,
+    className = ""
+  ) {
+    const element = doc.createElement(tag);
+    element.textContent = text;
+    if (className) element.className = className;
+    parent.appendChild(element);
+    return element;
+  }
+
+  const printButton = add(
+    "button",
+    "Print / Save as PDF",
+    doc.body,
+    "print-button"
+  );
+
+  printButton.addEventListener("click", () => preview.print());
+
+  add("h1", "Call History Report");
+
+  add("p", `Phone number: ${number}`, doc.body, "meta");
+
+  add(
+    "p",
+    `Generated: ${new Date().toLocaleString()}`,
+    doc.body,
+    "meta"
+  );
+
+  const ordered = [...records].sort(
+    (a, b) =>
+      new Date(b.created_at).getTime() -
+      new Date(a.created_at).getTime()
+  );
+
+  const answered = ordered.filter(
+    (call) => /^(answered|completed)$/i.test(call.status)
+  ).length;
+
+  const unsuccessful = ordered.filter(
+    (call) =>
+      /unanswered|no.answer|missed|declined|busy|rejected|failed|cancel/i.test(call.status)
+  ).length;
+
+  const summary = add("div", "", doc.body, "summary");
+
+  for (const metric of [
+    { label: "Recorded calls", value: ordered.length },
+    { label: "Answered / completed", value: answered },
+    { label: "Unsuccessful calls", value: unsuccessful },
+  ]) {
+    const box = add("div", "", summary, "metric");
+    add("strong", String(metric.value), box);
+    add("span", metric.label, box);
+  }
+
+  const table = doc.createElement("table");
+  doc.body.appendChild(table);
+
+  const head = table.createTHead();
+  const header = head.insertRow();
+
+  for (const label of [
+    "S/N",
+    "Date",
+    "Time",
+    "Direction",
+    "Call status",
+  ]) {
+    const cell = doc.createElement("th");
+    cell.textContent = label;
+    header.appendChild(cell);
+  }
+
+  const body = table.createTBody();
+  let previousDay = "";
+
+  ordered.forEach((call, index) => {
+    const day = dateLabel(call.created_at);
+
+    if (day !== previousDay) {
+      const dayRow = body.insertRow();
+      dayRow.className = "day";
+
+      const cell = dayRow.insertCell();
+      cell.colSpan = 5;
+      cell.textContent = day;
+
+      previousDay = day;
+    }
+
+    const row = body.insertRow();
+
+    const values = [
+      String(index + 1),
+      day,
+      new Date(call.created_at).toLocaleTimeString(
+        undefined,
+        {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        }
+      ),
+      call.direction || "Not recorded",
+      statusLabel(call.status),
+    ];
+
+    for (const value of values) {
+      row.insertCell().textContent = value;
+    }
+  });
+
+  add(
+    "p",
+    "Confidential call activity report. Includes records currently available in the selected workspace history. Unknown call outcomes and directions have not been inferred.",
+    doc.body,
+    "footer"
+  );
+
+  preview.focus();
+}
+
 export default function JaadCallHistoryCards({
   history,
   onRedial,
@@ -334,6 +578,35 @@ export default function JaadCallHistoryCards({
                     {active.records.length} recorded calls
                   </p>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    printCallHistory(
+                      active.latest.number,
+                      active.records
+                    )
+                  }
+                  title="Print call history or save as PDF"
+                  className="flex shrink-0 items-center gap-1.5 self-start rounded-md border border-slate-300 px-2 py-1.5 text-[11px] font-semibold hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-700"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 9V3h12v6" />
+                    <path d="M6 18H3V9h18v9h-3" />
+                    <path d="M6 14h12v7H6z" />
+                  </svg>
+                  Print PDF
+                </button>
 
                 <button
                   type="button"
