@@ -38,13 +38,18 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
   const serverCallId = useRef<string | null>(null);
   const ending = useRef(false);
   const [endingCall, setEndingCall] = useState(false);
+  const [terminationPending, setTerminationPending] = useState(false);
   const pendingInit = useRef<Promise<any> | null>(null);
   async function endCrmCall() {
     if (ending.current) return;
     ending.current = true; setEndingCall(true);
     intentionalHangupRef.current = true; ++callAttemptRef.current;
-    setCallState('Ending call...'); setError(null); activeCallRef.current?.disconnect(); device?.disconnectAll();
+    setConnectedAt(null); setElapsed(0);
+    setTerminationPending(true);
+    setCallState('Ending call...'); setError(null); setNotice(null);
     try {
+      activeCallRef.current?.disconnect();
+      device?.disconnectAll();
       const initialized = await pendingInit.current;
       const id = serverCallId.current || initialized?.callId;
       if (id) {
@@ -56,10 +61,29 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
         await readApiJson(response);
       }
       activeCallRef.current?.disconnect(); device?.disconnectAll();
-      activeCallRef.current = null; setActiveCall(null); setConnectedAt(null); dialingRef.current = false; setCallState('Ready for outbound calls');
+      activeCallRef.current = null;
+      setActiveCall(null);
+      setConnectedAt(null);
+      setElapsed(0);
+      setCallMuted(false);
+      setSpeakerOn(false);
+      setSentDigits('');
+      setShowKeypad(false);
+      dialingRef.current = false;
+      serverCallId.current = null;
+      pendingInit.current = null;
+      setTerminationPending(false);
+      setError(null);
+      setNotice(null);
+      setCallState('Call ended');
+      router.refresh();
       onCrmClose?.();
     } catch (err) {
       activeCallRef.current?.disconnect(); device?.disconnectAll();
+      setConnectedAt(null);
+      setElapsed(0);
+      setTerminationPending(true);
+      setCallState('Termination unconfirmed');
       setError('Remote termination could not be confirmed. Press End call to retry.');
     } finally { ending.current = false; setEndingCall(false); }
   }
@@ -254,6 +278,14 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
             recoverPhone();
             return;
           }
+          if (intentionalHangupRef.current || ending.current) return;
+
+          if (code === '31486' || /BusyHere|Busy Here/i.test(message)) {
+            setError(null);
+            setCallState('Declined / Busy');
+            return;
+          }
+
           const normalCallLifecycle =
             code === '31005' ||
             code === '31000' ||
@@ -354,8 +386,12 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
       setError('Phone is not connected yet. Reload this page and try again.');
       return;
     }
-    if (dialingRef.current || activeCallRef.current || activeCall) return;
+    if (ending.current || terminationPending || dialingRef.current || activeCallRef.current || activeCall) return;
     signalingErrorRef.current = null;
+    serverCallId.current = null;
+    pendingInit.current = null;
+    setConnectedAt(null);
+    setElapsed(0);
     const attempt = ++callAttemptRef.current;
     dialingRef.current = true;
 
@@ -449,102 +485,103 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           }
         };
 
+        let lifecycleFinished = false;
+
+        const finishCall = (label: string, failure?: string) => {
+          if (lifecycleFinished) return;
+          lifecycleFinished = true;
+          window.clearInterval(lifecycleTimer);
+
+          // Manual termination is controlled by endCrmCall.
+          // Ignore late events from an older call.
+          if (attempt !== callAttemptRef.current || ending.current) return;
+
+          activeCallRef.current = null;
+          setActiveCall(null);
+          setConnectedAt(null);
+          setElapsed(0);
+          setCallMuted(false);
+          setSpeakerOn(false);
+          setSentDigits('');
+          setShowKeypad(false);
+          dialingRef.current = false;
+          setNotice(null);
+          setError(failure || null);
+          setCallState(label);
+
+          if (crmNumber) onCrmClose?.();
+          router.refresh();
+        };
+
         const lifecycleTimer = window.setInterval(() => {
-          if (call.status() === 'closed' || activeCallRef.current !== call) {
+          if (attempt !== callAttemptRef.current ||
+              activeCallRef.current !== call) {
             window.clearInterval(lifecycleTimer);
-            if (activeCallRef.current === call) {
-              activeCallRef.current = null; setActiveCall(null); setConnectedAt(null);
-              setCallState('Ready for outbound calls'); if (crmNumber && !ending.current) onCrmClose?.();
-            }
+            return;
+          }
+
+          if (call.status() === 'closed') {
+            finishCall(wasAccepted ? 'Call ended' : 'Call closed');
           }
         }, 500);
-        for (const event of ['disconnect', 'cancel', 'reject', 'error'] as const) {
-          call.on(event, () => window.clearInterval(lifecycleTimer));
-        }
+
         call.on('ringing', () => {
+          if (lifecycleFinished || ending.current ||
+              attempt !== callAttemptRef.current) return;
+
           setCallState(`Ringing ${destination}…`);
         });
+
         call.on('accept', () => {
+          if (lifecycleFinished || ending.current ||
+              attempt !== callAttemptRef.current) return;
+
           wasAccepted = true;
+          setElapsed(0);
           setConnectedAt(Date.now());
+          setError(null);
           setCallState(`Connected to ${destination}`);
         });
+
         call.on('reject', () => {
-          if (crmNumber && !ending.current) onCrmClose?.();
-          dialingRef.current = false;
-          terminalStatus = 'Declined / Busy';
-          activeCallRef.current = null;
-          activeCallRef.current = null;
-          setActiveCall(null);
-          setCallMuted(false);
-          setSpeakerOn(false);
-          setCallState('Ready for outbound calls');
-          setNotice(null);
-          router.refresh();
+          finishCall('Declined / Busy');
         });
+
         call.on('cancel', () => {
-          if (crmNumber && !ending.current) onCrmClose?.();
-          dialingRef.current = false;
-          const wasUserHangup = intentionalHangupRef.current;
-          intentionalHangupRef.current = false;
-          activeCallRef.current = null;
-          activeCallRef.current = null;
-          setActiveCall(null);
-          setCallMuted(false);
-          setSpeakerOn(false);
-          setCallState('Ready for outbound calls');
-          if (!wasAccepted) {
-            terminalStatus = wasUserHangup ? 'Declined / Busy' : (terminalStatus || 'Unanswered');
-          }
-          router.refresh();
+          finishCall(wasAccepted ? 'Call ended' : 'Call canceled');
         });
+
         call.on('disconnect', () => {
-          if (crmNumber && !ending.current) onCrmClose?.();
-          dialingRef.current = false;
-          const wasUserHangup = intentionalHangupRef.current;
-          intentionalHangupRef.current = false;
-          activeCallRef.current = null;
-          activeCallRef.current = null;
-          setActiveCall(null);
-          setCallMuted(false);
-          setSpeakerOn(false);
-          setCallState('Ready for outbound calls');
-          setNotice(null);
-          const finalStatus = wasAccepted ? 'Answered' : (terminalStatus || (wasUserHangup ? 'Declined / Busy' : 'Unanswered'));
-          router.refresh();
+          finishCall(wasAccepted ? 'Call ended' : 'Call closed');
         });
+
         call.on('error', (err) => {
-          setConnectedAt(null);
-          if (crmNumber) { call.disconnect(); if (!ending.current) onCrmClose?.(); }
-          dialingRef.current = false;
+          if (lifecycleFinished || ending.current ||
+              attempt !== callAttemptRef.current) return;
+
           const message = String(err?.message ?? '');
           const code = String((err as any)?.code ?? '');
-          const isExpectedCallEnd =
-            code === '31005' ||
-            code === '31000' ||
-            /31000|31005/.test(String(err)) ||
-            /gateway.*HANGUP|HANGUP.*gateway/i.test(message) ||
-            /UnknownError.*General Error|General Error/i.test(message);
-          const wasUserHangup = intentionalHangupRef.current;
-          activeCallRef.current = null;
-          activeCallRef.current = null;
-          setActiveCall(null);
-          setCallMuted(false);
-          setSpeakerOn(false);
-          setCallState('Ready for outbound calls');
-          if (isExpectedCallEnd) {
-            if (!wasUserHangup) {
-              setCallState('Call connection failed');
-              setError(`Phone connection failed (${code || 'gateway'}).`);
-            }
-            setNotice(null);
-            terminalStatus = wasAccepted ? 'Answered' : (wasUserHangup ? 'Declined / Busy' : 'Failed');
-          } else {
-            setError(message || 'The call could not be connected.');
-            terminalStatus = 'Failed';
+
+          if (intentionalHangupRef.current) {
+            finishCall('Call ended');
+            return;
           }
-          intentionalHangupRef.current = false;
-          router.refresh();
+
+          if (code === '31486' ||
+              /BusyHere|Busy Here/i.test(message)) {
+            finishCall('Declined / Busy');
+            return;
+          }
+
+          if (/No Answer/i.test(message)) {
+            finishCall('Unanswered');
+            return;
+          }
+
+          finishCall(
+            'Call connection failed',
+            message || 'The call could not be connected.'
+          );
         });
 
         router.refresh();
@@ -558,6 +595,18 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
           String((err as any)?.message ?? err ?? '');
         const code = signaling?.code ||
           String((err as any)?.code ?? '');
+        setConnectedAt(null);
+        setElapsed(0);
+
+        if (code === '31486' ||
+            /BusyHere|Busy Here/i.test(message)) {
+          setError(null);
+          setNotice(null);
+          setCallState('Declined / Busy');
+          router.refresh();
+          return;
+        }
+
         setCallState('Call failed');
         setError(code ? `Call failed (${code}). ${message || 'Unable to connect.'}` : (message || 'Unable to start the call.'));
         setNotice(null);
@@ -598,8 +647,8 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
 
       <div className={`mt-2 flex min-h-0 flex-1 flex-col ${(showKeypad || (!activeCall && !isPending)) ? "" : "invisible"}`}>{activeCall && sentDigits && <p className="truncate text-xs">{sentDigits}</p>}<div className="grid w-full flex-1 grid-cols-3 grid-rows-4 gap-2">{keypadRows.flat().map(({digit,letters})=><button key={digit} type="button" disabled={!!activeCall && connectedAt === null} onClick={()=>{if(!activeCall){addDigit(digit);return;}try{activeCall.sendDigits(digit);setSentDigits(v=>(v+digit).slice(-32));}catch{setNotice('Unable to send keypad tone.');}}} className="flex min-h-0 flex-col items-center justify-center rounded-xl border border-slate-600/50 bg-slate-700 leading-none transition hover:bg-slate-600 active:bg-slate-500 disabled:opacity-40"><span className="block text-2xl font-semibold leading-none">{digit}</span><span className="block mt-1 text-[10px] leading-none tracking-widest">{letters || ' '}</span></button>)}</div></div>
       <div className="mt-auto flex h-[76px] shrink-0 items-center justify-center gap-4 pt-2">
-        {!(activeCall || isPending || endingCall) && <button type="button" aria-label="Start call" disabled={!voiceReady} onClick={submitCall} className="flex flex-col items-center gap-1 text-xs disabled:opacity-50"><span className="flex h-12 w-32 items-center justify-center rounded-xl bg-green-600"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.6 3a2 2 0 0 1-.6 2l-1.3 1.3a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2-.6l3 .6a2 2 0 0 1 1.9 2.2Z"/></svg></span>Call</button>}
-        <button hidden={!(activeCall || isPending || endingCall)} type="button" aria-label={activeCall || isPending ? 'End call' : 'Cancel'} disabled={endingCall} onClick={()=>{if(activeCall || isPending || dialingRef.current || activeCallRef.current){void endCrmCall();}else if(crmNumber){onCrmClose?.();}else{setNumber('');setError(null);setNotice(null);}}} className="flex flex-col items-center gap-1 text-xs [&[hidden]]:!hidden"><span className="flex h-12 w-32 items-center justify-center rounded-xl bg-red-600"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 16v-3a15 15 0 0 1 18 0v3l-5 1-2-4h-4l-2 4-5-1Z"/></svg></span>{activeCall || isPending ? 'End call' : 'Cancel'}</button>
+        {!(activeCall || isPending || endingCall || terminationPending) && <button type="button" aria-label="Start call" disabled={!voiceReady} onClick={submitCall} className="flex flex-col items-center gap-1 text-xs disabled:opacity-50"><span className="flex h-12 w-32 items-center justify-center rounded-xl bg-green-600"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.6 3a2 2 0 0 1-.6 2l-1.3 1.3a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2-.6l3 .6a2 2 0 0 1 1.9 2.2Z"/></svg></span>Call</button>}
+        <button hidden={!(activeCall || isPending || endingCall || terminationPending)} type="button" aria-label={endingCall ? 'Ending call' : terminationPending ? 'Retry end call' : activeCall || isPending ? 'End call' : 'Cancel'} disabled={endingCall} onClick={()=>{if(terminationPending || activeCall || isPending || dialingRef.current || activeCallRef.current){void endCrmCall();}else if(crmNumber){onCrmClose?.();}else{setNumber('');setError(null);setNotice(null);}}} className="flex flex-col items-center gap-1 text-xs [&[hidden]]:!hidden"><span className="flex h-12 w-32 items-center justify-center rounded-xl bg-red-600"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 16v-3a15 15 0 0 1 18 0v3l-5 1-2-4h-4l-2 4-5-1Z"/></svg></span>{endingCall ? 'Ending call' : terminationPending ? 'Retry end call' : activeCall || isPending ? 'End call' : 'Cancel'}</button>
       </div>
     </div>
   );

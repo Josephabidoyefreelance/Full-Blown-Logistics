@@ -64,7 +64,7 @@ export async function POST(request: Request) {
 
     if (!allowed) return reply('Permission denied', 403);
 
-    const access = await resolveEmailTenant(context);
+    const access = await resolveEmailTenant(context, 'calling');
 
     if (!access || access.userId !== user.id) {
       return reply('Workspace access denied', 403);
