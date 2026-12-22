@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const endpoint =
-  '/customer/dashboard/workspace/support/api/phone-verification';
+  '/api/customer/phone-verification';
 
 type PhoneStatus = {
   verified: boolean;
@@ -36,7 +36,7 @@ export default function PhoneVerification({
       }
 
       if (!response.headers.get('content-type')?.includes('application/json')) {
-        throw new Error('Verification service unavailable. Refresh your session and retry.');
+        throw new Error(`Verification API returned an unexpected response (HTTP ${response.status}).`);
       }
 
       const result = await response.json();
@@ -50,6 +50,7 @@ export default function PhoneVerification({
       }
 
     } catch {
+      setStatus(null);
       onVerified(false);
       setError('Unable to check phone verification status.');
     }
@@ -86,12 +87,17 @@ export default function PhoneVerification({
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({}),
         credentials: 'same-origin',
         redirect: 'error',
       });
 
       if (!response.headers.get('content-type')?.includes('application/json')) {
-        throw new Error('Verification service unavailable. Refresh your session and retry.');
+        throw new Error(`Verification API returned an unexpected response (HTTP ${response.status}).`);
       }
 
       const result = await response.json();
