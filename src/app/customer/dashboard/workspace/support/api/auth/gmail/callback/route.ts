@@ -77,6 +77,38 @@ export async function GET(request: Request) {
       ));
     }
     const admin = adminClient();
+
+    const { data: company, error: companyError } = await admin
+      .from('companies')
+      .select('owner_user_id')
+      .eq('id', tenant.companyId)
+      .maybeSingle();
+
+    if (companyError || company?.owner_user_id !== tenant.userId) {
+      return NextResponse.json(
+        { error: 'Registered company mailbox owner required.' },
+        { status: 403 }
+      );
+    }
+
+    const { data: registration, error: registrationError } = await admin
+      .from('customers')
+      .select('email')
+      .eq('company_id', tenant.companyId)
+      .eq('user_id', tenant.userId)
+      .maybeSingle();
+
+    if (
+      registrationError ||
+      registration?.email?.trim().toLowerCase() !==
+        profile.email.trim().toLowerCase()
+    ) {
+      return NextResponse.json(
+        { error: 'Registered company mailbox mismatch.' },
+        { status: 403 }
+      );
+    }
+
     const refreshToken = tokens.refresh_token;
     if (!refreshToken) {
       throw new Error('A new Gmail refresh token is required.');

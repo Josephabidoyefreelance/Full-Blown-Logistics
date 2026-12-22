@@ -1,4 +1,5 @@
 import 'server-only';
+import { sendCustomerGmail } from '@/lib/security/customer-gmail-send';
 import { Resend } from 'resend';
 import { createClient } from '@/lib/supabase/server';
 import { createClient as createServiceClient } from '@supabase/supabase-js';
@@ -128,12 +129,18 @@ export async function transmitSupportEmail(
 
       sender = registeredEmail;
 
-      // Never use the platform's Resend credentials to impersonate
-      // an arbitrary registered customer mailbox.
+      if (company.owner_user_id !== context.userId) {
+        return { error: 'Registered company mailbox owner required.' };
+      }
+
+      if (formData.get('scheduled_at')) {
+        return { error: 'Customer scheduled sending is not yet available.' };
+      }
+
       if (!draft) {
-        return {
-          error: 'Connect an authorized company mailbox before sending. Shared platform sending is disabled for customer accounts.'
-        };
+        return sendCustomerGmail(context, registeredEmail, {
+          to, cc, bcc, subject, body, files
+        });
       }
     }
 

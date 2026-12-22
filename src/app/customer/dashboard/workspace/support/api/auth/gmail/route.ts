@@ -52,7 +52,7 @@ export async function GET(request: Request) {
   url.searchParams.set('access_type', 'offline');
   url.searchParams.set('prompt', 'consent');
   url.searchParams.set('include_granted_scopes', 'false');
-  url.searchParams.set('scope', 'openid email https://www.googleapis.com/auth/gmail.readonly');
+  url.searchParams.set('scope', 'openid email https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send');
   url.searchParams.set('login_hint', user.email);
   url.searchParams.set('state', state);
   return NextResponse.redirect(url);

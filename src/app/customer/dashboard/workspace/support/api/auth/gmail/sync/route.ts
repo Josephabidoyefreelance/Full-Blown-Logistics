@@ -1,3 +1,4 @@
+import { createClient } from '@/lib/supabase/server';
 import { readBoundedJson } from '@/lib/security/bounded-json';
 import { randomUUID } from 'node:crypto';
 import { cleanEmailHtml } from '@/lib/security/email-payload';
@@ -59,6 +60,44 @@ export async function POST() {
     if (!connection) return NextResponse.json({ error: 'Gmail is not connected.', connect: true }, { status: 409 });
 
     const assertActiveConnection = async () => {
+      const supabase = await createClient();
+      const { data: { user: authenticated }, error: authError } =
+        await supabase.auth.getUser();
+
+      if (
+        authError ||
+        authenticated?.id !== user.id ||
+        !authenticated.email_confirmed_at ||
+        authenticated.email?.trim().toLowerCase() !==
+          connection.gmail_address.trim().toLowerCase()
+      ) {
+        throw new GmailSyncStopped(403);
+      }
+
+      const { data: company, error: companyError } = await admin
+        .from('companies')
+        .select('owner_user_id')
+        .eq('id', companyId)
+        .maybeSingle();
+
+      if (companyError || company?.owner_user_id !== user.id) {
+        throw new GmailSyncStopped(403);
+      }
+
+      const { data: registration, error: registrationError } =
+        await admin.from('customers')
+          .select('email')
+          .eq('company_id', companyId)
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+      if (
+        registrationError ||
+        registration?.email?.trim().toLowerCase() !==
+          connection.gmail_address.trim().toLowerCase()
+      ) {
+        throw new GmailSyncStopped(403);
+      }
       const current = await resolveEmailTenant('customer');
       if (!current || current.companyId !== companyId || current.userId !== user.id) {
         throw new GmailSyncStopped(403);
