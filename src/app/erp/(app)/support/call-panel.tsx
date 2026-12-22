@@ -574,7 +574,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
   }, [crmNumber, device, voiceReady]);
 
   const sharedDialer = (
-    <div className="mx-auto flex w-full min-w-0 flex-col rounded-2xl border border-slate-700 bg-slate-900 p-3 text-center text-white shadow-lg" style={{ height: "540px", minHeight: "540px", flexShrink: 0 }}>
+    <div className="mx-auto flex w-full min-w-0 flex-col rounded-2xl border border-slate-700 bg-slate-900 p-3 text-center text-white shadow-lg" style={{ height: "clamp(640px, calc(100dvh - 380px), 760px)", minHeight: "640px", flexShrink: 0 }}>
       <p className="shrink-0 rounded-xl bg-slate-800 py-2.5 text-center text-base font-semibold tracking-wide text-white">Phone</p>
       <div className="mt-2 flex shrink-0 items-center rounded-lg bg-white px-2 text-black" style={{backgroundColor:'#fff'}}><input aria-label="Phone number" type="tel" value={number} disabled={!!activeCall || isPending} onChange={e=>{setNumber(e.target.value);setError(null);}} className="w-full min-w-0 bg-white py-2 text-center text-lg font-semibold outline-none" style={{backgroundColor:'#fff',color:'#171717',WebkitTextFillColor:'#171717',colorScheme:'light'}}/><button type="button" aria-label="Backspace" disabled={!!activeCall || isPending} onClick={()=>setNumber(v=>v.slice(0,-1))}>⌫</button></div>
               {incomingCall && (
@@ -676,7 +676,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
                       <p className="truncate text-sm font-medium text-neutral-800 dark:text-neutral-100">{call.number}</p>
                       <p className="mt-0.5 text-[11px] text-neutral-500">{new Date(call.created_at).toISOString().slice(0, 16).replace('T', ' ')}</p>
                     </div>
-                    <span className="rounded-full bg-neutral-100 px-2 py-1 text-[10px] font-medium text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">{call.status}</span>
+                    <span className="rounded-full bg-neutral-100 px-2 py-1 text-[10px] font-medium text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">{call.status === "Initiated via Twilio" ? "Initiated" : call.status}</span>
                     <button type="button" onClick={() => { setNumber(call.number); }} title="Dial this number again" aria-label={`Dial ${call.number} again`} className="rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs font-semibold text-neutral-600 hover:border-red-300 hover:text-red-600 dark:border-neutral-700 dark:text-neutral-300">Redial</button>
                   </div>
                 ))}
