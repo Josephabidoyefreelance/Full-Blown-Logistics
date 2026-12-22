@@ -135,7 +135,7 @@ export default function PhoneVerification({
   return (
     <section className="rounded-lg border border-amber-500/40 bg-white p-3 text-sm text-neutral-900 shadow-lg dark:bg-neutral-900 dark:text-white">
       <p className="font-semibold">
-        Verify your registered phone
+        Activate your registered phone
       </p>
 
       {status?.maskedPhone && (
@@ -143,7 +143,7 @@ export default function PhoneVerification({
       )}
 
       {!status && !error && (
-        <p className="mt-1">Checking verification status...</p>
+        <p className="mt-1">Checking phone authorization...</p>
       )}
 
       {status && !status.owner && (
