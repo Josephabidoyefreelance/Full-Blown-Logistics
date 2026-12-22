@@ -36,7 +36,7 @@ function publicBaseUrl(_request: NextRequest) {
 
 
 /** Twilio voice TwiML must never be generated for unsigned web requests. */
-async function verifyTwilioRequest(request: NextRequest, token: string): Promise<{ valid: boolean; to: string; callerId?: string; diagnostic?: string }> {
+async function verifyTwilioRequest(request: NextRequest, token: string): Promise<{ valid: boolean; to: string; callerId?: string; customer?: boolean; diagnostic?: string }> {
   const signature = request.headers.get('x-twilio-signature') ?? '';
   if (!signature || !publicBaseUrl(request)) {
     console.warn('[JAAD_VOICE] Missing signature or invalid public origin');
@@ -102,6 +102,7 @@ async function verifyTwilioRequest(request: NextRequest, token: string): Promise
     valid: Boolean(binding),
     to: String(values.To ?? '').trim(),
     callerId: binding?.callerId,
+    customer: binding?.customer,
     diagnostic: binding ? undefined : 'VOICE-04',
   };
 }
@@ -132,6 +133,7 @@ export async function POST(request: NextRequest) {
   const response = new twilio.twiml.VoiceResponse();
   const dial = response.dial({
     callerId: verified.callerId,
+    ...(verified.customer ? { timeLimit: 300 } : {}),
     answerOnBridge: true,
     timeout: 30,
     action: `${baseUrl}/api/twilio/status`,

@@ -5,7 +5,7 @@ import { buildCallIdentity } from '@/lib/security/call-identity';
 
 export async function bindVerifiedCall(
   params: Record<string, string>
-): Promise<{ callId: string; callerId: string } | null> {
+): Promise<{ callId: string; callerId: string; customer: boolean } | null> {
   const intentId = params.CallIntent ?? '';
   const sid = params.CallSid ?? '';
   const number = params.To ?? '';
@@ -113,60 +113,76 @@ export async function bindVerifiedCall(
       console.warn('[JAAD_CALL_BIND] Rejected check 6'); return null;
     }
   } else {
+    const platformNumber = process.env.TWILIO_CALLER_ID ?? '';
+
+    if (!/^\+1\d{10}$/.test(platformNumber)) {
+      return null;
+    }
+
+    const { data: controls, error: controlsError } = await db
+      .from('jaad_customer_calling_controls')
+      .select('suspended')
+      .eq('company_id', intent.company_id)
+      .maybeSingle();
+
+    if (controlsError || controls?.suspended) {
+      return null;
+    }
+
     const { data: company, error: companyError } = await db
       .from('companies')
       .select('owner_user_id')
       .eq('id', intent.company_id)
-      .maybeSingle();
+      .eq('company_kind', 'customer')
+      .single();
 
     if (companyError || !company?.owner_user_id) {
-      console.warn('[JAAD_CALL_BIND] Rejected check 7'); return null;
+      return null;
     }
 
-    const { data: registrations, error: registrationError } =
-      await db
-        .from('customers')
+    callerId = platformNumber;
+
+    const { data: registration, error: registrationError } =
+      await db.from('customers')
         .select('phone')
         .eq('company_id', intent.company_id)
         .eq('user_id', company.owner_user_id)
-        .limit(2);
+        .eq('status', 'Active')
+        .single();
+
+    if (registrationError) return null;
+
+    const registeredPhone = String(registration?.phone ?? '')
+      .replace(/[\s()-]/g, '');
 
     if (
-      registrationError ||
-      registrations?.length !== 1
+      /^\+[1-9]\d{7,14}$/.test(registeredPhone) &&
+      registeredPhone !== platformNumber
     ) {
-      console.warn('[JAAD_CALL_BIND] Rejected check 8'); return null;
-    }
+      const { data: approved, error: approvedError } = await db
+        .from('support_phone_numbers')
+        .select('phone_number')
+        .eq('company_id', intent.company_id)
+        .eq('phone_number', registeredPhone)
+        .eq('provider', 'twilio')
+        .eq('is_active', true)
+        .not('verified_at', 'is', null)
+        .maybeSingle();
 
-    const registeredPhone =
-      String(registrations[0].phone ?? '')
-        .replace(/[\s()-]/g, '');
+      if (approvedError) return null;
 
-    if (!/^\+[1-9]\d{7,14}$/.test(registeredPhone)) {
-      console.warn('[JAAD_CALL_BIND] Rejected check 9'); return null;
-    }
+      if (approved) {
+        const verified = await provider.outgoingCallerIds.list({
+          phoneNumber: registeredPhone,
+          limit: 2
+        });
 
-    const { data: numbers, error: numberError } = await db
-      .from('support_phone_numbers')
-      .select('phone_number')
-      .eq('company_id', intent.company_id)
-      .eq('phone_number', registeredPhone)
-      .eq('provider', 'twilio')
-      .eq('is_active', true)
-      .not('verified_at', 'is', null)
-      .limit(2);
-
-    if (numberError || numbers?.length !== 1) {
-      console.warn('[JAAD_CALL_BIND] Rejected check 10'); return null;
-    }
-
-    callerId = numbers[0].phone_number;
-
-    if (
-      callerId === process.env.TWILIO_CALLER_ID ||
-      !/^\+[1-9]\d{7,14}$/.test(callerId)
-    ) {
-      console.warn('[JAAD_CALL_BIND] Rejected check 11'); return null;
+        if (verified.some(
+          item => item.phoneNumber === registeredPhone
+        )) {
+          callerId = registeredPhone;
+        }
+      }
     }
 
     const [verifiedIds, ownedNumbers] = await Promise.all([
@@ -181,14 +197,10 @@ export async function bindVerifiedCall(
     ]);
 
     if (
-      !verifiedIds.some(
-        item => item.phoneNumber === callerId
-      ) &&
-      !ownedNumbers.some(
-        item => item.phoneNumber === callerId
-      )
+      !verifiedIds.some(item => item.phoneNumber === callerId) &&
+      !ownedNumbers.some(item => item.phoneNumber === callerId)
     ) {
-      console.warn('[JAAD_CALL_BIND] Rejected check 12'); return null;
+      return null;
     }
   }
 
@@ -207,5 +219,5 @@ export async function bindVerifiedCall(
     throw new Error('Verified call binding failed.');
   }
 
-  return typeof callId === 'string' ? { callId, callerId } : null;
+  return typeof callId === 'string' ? { callId, callerId, customer: intent.initiating_portal === 'customer' } : null;
 }

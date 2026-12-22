@@ -118,55 +118,25 @@ export async function POST(request: Request) {
     }
 
     if (context === 'customer') {
-      const { data: company, error: companyError } = await service
-        .from('companies')
-        .select('owner_user_id')
-        .eq('id', access.companyId)
-        .eq('company_kind', 'customer')
-        .single();
+      const callerId = process.env.TWILIO_CALLER_ID ?? '';
 
-      if (companyError || !company) {
+      if (!/^\+1\d{10}$/.test(callerId)) {
         return NextResponse.json(
-          { error: 'Customer workspace unavailable' },
-          { status: 403 }
+          { error: 'Customer calling temporarily unavailable' },
+          { status: 503 }
         );
       }
 
-      const { data: registration, error: registrationError } =
-        await service.from('customers')
-          .select('phone')
+      const { data: controls, error: controlsError } =
+        await service
+          .from('jaad_customer_calling_controls')
+          .select('suspended')
           .eq('company_id', access.companyId)
-          .eq('user_id', company.owner_user_id)
-          .eq('status', 'Active')
-          .single();
-
-      const phone = String(registration?.phone ?? '')
-        .replace(/[\s()-]/g, '');
-
-      if (
-        registrationError ||
-        !/^\+[1-9]\d{7,14}$/.test(phone) ||
-        phone === process.env.TWILIO_CALLER_ID
-      ) {
-        return NextResponse.json(
-          { error: 'Valid registered phone required' },
-          { status: 403 }
-        );
-      }
-
-      const { data: verifiedPhone, error: phoneError } =
-        await service.from('support_phone_numbers')
-          .select('id')
-          .eq('company_id', access.companyId)
-          .eq('phone_number', phone)
-          .eq('provider', 'twilio')
-          .eq('is_active', true)
-          .not('verified_at', 'is', null)
           .maybeSingle();
 
-      if (phoneError || !verifiedPhone) {
+      if (controlsError || controls?.suspended) {
         return NextResponse.json(
-          { error: 'Verify your registered phone before calling.' },
+          { error: 'Customer calling unavailable or suspended' },
           { status: 403 }
         );
       }
