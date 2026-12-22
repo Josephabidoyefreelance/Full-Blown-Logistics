@@ -28,10 +28,15 @@ export default function PhoneVerification({
       const response = await fetch(endpoint, {
         cache: 'no-store',
         credentials: 'same-origin',
+        redirect: 'error',
       });
 
       if (!response.ok) {
         throw new Error('Phone verification status unavailable.');
+      }
+
+      if (!response.headers.get('content-type')?.includes('application/json')) {
+        throw new Error('Verification service unavailable. Refresh your session and retry.');
       }
 
       const result = await response.json();
@@ -82,7 +87,12 @@ export default function PhoneVerification({
       const response = await fetch(endpoint, {
         method: 'POST',
         credentials: 'same-origin',
+        redirect: 'error',
       });
+
+      if (!response.headers.get('content-type')?.includes('application/json')) {
+        throw new Error('Verification service unavailable. Refresh your session and retry.');
+      }
 
       const result = await response.json();
 
@@ -117,7 +127,7 @@ export default function PhoneVerification({
   if (status?.verified) return null;
 
   return (
-    <section className="rounded-lg border border-amber-500/40 p-3 text-sm">
+    <section className="rounded-lg border border-amber-500/40 bg-white p-3 text-sm text-neutral-900 shadow-lg dark:bg-neutral-900 dark:text-white">
       <p className="font-semibold">
         Verify your registered phone
       </p>
