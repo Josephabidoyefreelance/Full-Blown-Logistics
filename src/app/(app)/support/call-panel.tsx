@@ -75,10 +75,10 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
       })();
 
       stopLocal();
-      await remote;
-      stopLocal();
+
       activeCallRef.current = null;
       setActiveCall(null);
+      setLocallyEnded(true);
       setConnectedAt(null);
       setElapsed(0);
       setCallMuted(false);
@@ -86,6 +86,11 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
       setSentDigits('');
       setShowKeypad(false);
       dialingRef.current = false;
+      setCallState('Call ended');
+
+      // Preserve the existing server confirmation.
+      await remote;
+      stopLocal();
       serverCallId.current = null;
       pendingInit.current = null;
       setTerminationPending(false);
@@ -104,7 +109,9 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
     } finally { ending.current = false; setEndingCall(false); }
   }
   const [number, setNumber] = useState(crmNumber ?? '');
-  const [isPending, startTransition] = useTransition();
+  const [transitionPending, startTransition] = useTransition();
+  const [locallyEnded, setLocallyEnded] = useState(false);
+  const isPending = transitionPending && !locallyEnded;
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -409,6 +416,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
     setConnectedAt(null);
     setElapsed(0);
     const attempt = ++callAttemptRef.current;
+    setLocallyEnded(false);
     dialingRef.current = true;
 
     setError(null);
@@ -651,8 +659,8 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
                   </div>
                 </div>
               )}
-      <div role="status" className={`mt-2 flex h-5 shrink-0 items-center justify-center gap-2 text-xs font-semibold ${error ? 'text-red-400' : !voiceReady || isPending || endingCall || (activeCall && !connectedAt) ? 'text-yellow-400' : 'text-emerald-400'}`}>
-  <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${error ? 'bg-red-500' : !voiceReady || isPending || endingCall || (activeCall && !connectedAt) ? 'animate-pulse bg-yellow-400' : 'bg-emerald-400'}`} />
+      <div role="status" className={`mt-2 flex h-5 shrink-0 items-center justify-center gap-2 text-xs font-semibold ${error ? 'text-red-400' : !voiceReady || isPending || (endingCall && !locallyEnded) || (activeCall && !connectedAt) ? 'text-yellow-400' : 'text-emerald-400'}`}>
+  <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${error ? 'bg-red-500' : !voiceReady || isPending || (endingCall && !locallyEnded) || (activeCall && !connectedAt) ? 'animate-pulse bg-yellow-400' : 'bg-emerald-400'}`} />
   {error ? 'Call or connection failed' : callState}
 </div>
       <div className="h-12 shrink-0 overflow-y-auto text-center" aria-live="polite">{connectedAt !== null && <p className="mt-1 tabular-nums text-lg">{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}</p>}{error && <p role="alert" className="mt-1 break-words text-xs leading-tight text-red-300">{error}</p>}{notice && <p role="status" className="mt-1 truncate text-xs text-neutral-300">{notice}</p>}</div>
@@ -663,8 +671,8 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
 
       <div className={`mt-2 flex min-h-0 flex-1 flex-col ${(showKeypad || (!activeCall && !isPending)) ? "" : "invisible"}`}>{activeCall && sentDigits && <p className="truncate text-xs">{sentDigits}</p>}<div className="grid w-full flex-1 grid-cols-3 grid-rows-4 gap-2">{keypadRows.flat().map(({digit,letters})=><button key={digit} type="button" disabled={!!activeCall && connectedAt === null} onClick={()=>{if(!activeCall){addDigit(digit);return;}try{activeCall.sendDigits(digit);setSentDigits(v=>(v+digit).slice(-32));}catch{setNotice('Unable to send keypad tone.');}}} className="flex min-h-0 flex-col items-center justify-center rounded-xl border border-slate-600/50 bg-slate-700 leading-none transition hover:bg-slate-600 active:bg-slate-500 disabled:opacity-40"><span className="block text-2xl font-semibold leading-none">{digit}</span><span className="block mt-1 text-[10px] leading-none tracking-widest">{letters || ' '}</span></button>)}</div></div>
       <div className="mt-auto flex h-[76px] shrink-0 items-center justify-center gap-4 pt-2">
-        {!(activeCall || isPending || endingCall || terminationPending) && <button type="button" aria-label="Start call" disabled={!voiceReady} onClick={submitCall} className="flex flex-col items-center gap-1 text-xs disabled:opacity-50"><span className="flex h-12 w-32 items-center justify-center rounded-xl bg-green-600"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.6 3a2 2 0 0 1-.6 2l-1.3 1.3a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2-.6l3 .6a2 2 0 0 1 1.9 2.2Z"/></svg></span>Call</button>}
-        <button hidden={!(activeCall || isPending || endingCall || terminationPending)} type="button" aria-label={endingCall ? 'Ending call' : terminationPending ? 'Retry end call' : activeCall || isPending ? 'End call' : 'Cancel'} disabled={endingCall} onClick={()=>{if(terminationPending || activeCall || isPending || dialingRef.current || activeCallRef.current){void endCrmCall();}else if(crmNumber){onCrmClose?.();}else{setNumber('');setError(null);setNotice(null);}}} className="flex flex-col items-center gap-1 text-xs [&[hidden]]:!hidden"><span className="flex h-12 w-32 items-center justify-center rounded-xl bg-red-600"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 16v-3a15 15 0 0 1 18 0v3l-5 1-2-4h-4l-2 4-5-1Z"/></svg></span>{endingCall ? 'Ending call' : terminationPending ? 'Retry end call' : activeCall || isPending ? 'End call' : 'Cancel'}</button>
+        {!(activeCall || isPending || (endingCall && !locallyEnded) || (terminationPending && (!locallyEnded || !!error))) && <button type="button" aria-label="Start call" disabled={!voiceReady || endingCall || terminationPending} onClick={submitCall} className="flex flex-col items-center gap-1 text-xs disabled:opacity-50"><span className="flex h-12 w-32 items-center justify-center rounded-xl bg-green-600"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.6 3a2 2 0 0 1-.6 2l-1.3 1.3a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2-.6l3 .6a2 2 0 0 1 1.9 2.2Z"/></svg></span>Call</button>}
+        <button hidden={!(activeCall || isPending || (endingCall && !locallyEnded) || (terminationPending && (!locallyEnded || !!error)))} type="button" aria-label={endingCall ? 'Ending call' : terminationPending ? 'Retry end call' : activeCall || isPending ? 'End call' : 'Cancel'} disabled={endingCall} onClick={()=>{if(terminationPending || activeCall || isPending || dialingRef.current || activeCallRef.current){void endCrmCall();}else if(crmNumber){onCrmClose?.();}else{setNumber('');setError(null);setNotice(null);}}} className="flex flex-col items-center gap-1 text-xs [&[hidden]]:!hidden"><span className="flex h-12 w-32 items-center justify-center rounded-xl bg-red-600"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 16v-3a15 15 0 0 1 18 0v3l-5 1-2-4h-4l-2 4-5-1Z"/></svg></span>{endingCall ? 'Ending call' : terminationPending ? 'Retry end call' : activeCall || isPending ? 'End call' : 'Cancel'}</button>
       </div>
     </div>
   );
