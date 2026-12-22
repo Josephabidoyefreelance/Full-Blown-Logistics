@@ -10,6 +10,8 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith('/api/inbound-email') ||
     pathname === '/api/twilio/voice' ||
     pathname === '/api/twilio/status' ||
+    (request.method === 'POST' &&
+      pathname === '/api/twilio/phone-verification') ||
     pathname === '/api/billing/webhook' ||
     pathname === '/api/billing/callback';
 

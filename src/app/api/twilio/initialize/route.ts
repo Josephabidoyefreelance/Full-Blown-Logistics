@@ -67,7 +67,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const access = await resolveEmailTenant(context);
+    const access = await resolveEmailTenant(context, 'calling');
 
     if (!access || access.userId !== user.id) {
       return NextResponse.json(
@@ -115,6 +115,61 @@ export async function POST(request: Request) {
         { error: 'Session authorization denied' },
         { status: 403 }
       );
+    }
+
+    if (context === 'customer') {
+      const { data: company, error: companyError } = await service
+        .from('companies')
+        .select('owner_user_id')
+        .eq('id', access.companyId)
+        .eq('company_kind', 'customer')
+        .single();
+
+      if (companyError || !company) {
+        return NextResponse.json(
+          { error: 'Customer workspace unavailable' },
+          { status: 403 }
+        );
+      }
+
+      const { data: registration, error: registrationError } =
+        await service.from('customers')
+          .select('phone')
+          .eq('company_id', access.companyId)
+          .eq('user_id', company.owner_user_id)
+          .eq('status', 'Active')
+          .single();
+
+      const phone = String(registration?.phone ?? '')
+        .replace(/[\s()-]/g, '');
+
+      if (
+        registrationError ||
+        !/^\+[1-9]\d{7,14}$/.test(phone) ||
+        phone === process.env.TWILIO_CALLER_ID
+      ) {
+        return NextResponse.json(
+          { error: 'Valid registered phone required' },
+          { status: 403 }
+        );
+      }
+
+      const { data: verifiedPhone, error: phoneError } =
+        await service.from('support_phone_numbers')
+          .select('id')
+          .eq('company_id', access.companyId)
+          .eq('phone_number', phone)
+          .eq('provider', 'twilio')
+          .eq('is_active', true)
+          .not('verified_at', 'is', null)
+          .maybeSingle();
+
+      if (phoneError || !verifiedPhone) {
+        return NextResponse.json(
+          { error: 'Verify your registered phone before calling.' },
+          { status: 403 }
+        );
+      }
     }
 
     const intent = createCallIntent();

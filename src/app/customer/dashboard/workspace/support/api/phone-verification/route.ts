@@ -1,4 +1,4 @@
-﻿import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { resolveEmailTenant } from '@/lib/security/email-tenant';
 import { mayIssueCallingToken } from '@/lib/security/calling-access';
@@ -16,7 +16,7 @@ function reply(body: object, status = 200) {
 async function context() {
   if (!(await mayIssueCallingToken('customer'))) return null;
 
-  const access = await resolveEmailTenant('customer');
+  const access = await resolveEmailTenant('customer', 'calling');
   if (!access) return null;
 
   const db = createClient(
@@ -165,6 +165,30 @@ export async function POST(request: Request) {
     }
 
     requestId = id;
+
+    const { data: reserved, error: reservedError } =
+      await db.from('jaad_phone_verifications')
+        .select('phone_number')
+        .eq('id', id)
+        .eq('company_id', access.companyId)
+        .eq('requested_by', access.userId)
+        .eq('status', 'pending')
+        .single();
+
+    if (reservedError || reserved?.phone_number !== phone) {
+      await db.from('jaad_phone_verifications')
+        .update({
+          status: 'failed',
+          completed_at: new Date().toISOString()
+        })
+        .eq('id', id)
+        .eq('company_id', access.companyId)
+        .eq('status', 'pending');
+
+      return reply({
+        error: 'Registered phone changed. Refresh and retry.'
+      }, 409);
+    }
 
     try {
       const result = await provider.validationRequests.create({

@@ -8,7 +8,7 @@ export type EmailTenantContext = {
 };
 
 export async function resolveEmailTenant(
-  scope: 'internal' | 'customer'
+  scope: 'internal' | 'customer', customerModule: 'support' | 'calling' = 'support'
 ): Promise<EmailTenantContext | null> {
   const supabase = await createClient();
 
@@ -23,7 +23,7 @@ export async function resolveEmailTenant(
   if (verifyError || verified !== true) return null;
 
   if (scope === 'customer') {
-    const access = await requireCustomerModule('support');
+    const access = await requireCustomerModule(customerModule);
 
     if (
       !access.ok ||
