@@ -191,6 +191,10 @@ export async function POST(request: Request) {
     }
 
     try {
+      console.info('[JAAD_PHONE_VERIFICATION_DIAGNOSTIC]', {
+        stage: 'provider-request-started'
+      });
+
       const result = await provider.validationRequests.create({
         phoneNumber: phone,
         friendlyName: 'JAAD-' + id,
@@ -206,6 +210,13 @@ export async function POST(request: Request) {
           result.phoneNumber !== phone ||
           !/^CA[a-f0-9]{32}$/i.test(result.callSid) ||
           !/^\d{6}$/.test(result.validationCode)) {
+        console.error('[JAAD_PHONE_VERIFICATION_DIAGNOSTIC]', {
+          stage: 'provider-response-validation',
+          accountMatches: result.accountSid === accountSid,
+          phoneMatches: result.phoneNumber === phone,
+          validCallSid: /^CA[a-f0-9]{32}$/i.test(result.callSid),
+          validCode: /^\d{6}$/.test(result.validationCode)
+        });
         throw new Error('Invalid provider response');
       }
 
@@ -221,6 +232,11 @@ export async function POST(request: Request) {
         .single();
 
       if (bindError || !bound) {
+        console.error('[JAAD_PHONE_VERIFICATION_DIAGNOSTIC]', {
+          stage: 'database-binding',
+          databaseCode: bindError?.code ?? null,
+          rowBound: Boolean(bound)
+        });
         throw new Error('Verification binding failed');
       }
 
@@ -230,7 +246,23 @@ export async function POST(request: Request) {
         message: 'Answer the verification call and enter this code.',
       });
 
-    } catch {
+    } catch (failure) {
+      const detail = failure as {
+        code?: unknown;
+        status?: unknown;
+        name?: unknown;
+      } | null;
+
+      console.error('[JAAD_PHONE_VERIFICATION_DIAGNOSTIC]', {
+        stage: 'verification-failed',
+        providerCode: typeof detail?.code === 'number'
+          ? detail.code : null,
+        providerStatus: typeof detail?.status === 'number'
+          ? detail.status : null,
+        errorType: detail?.name === 'RestException'
+          ? 'RestException' : 'OtherError'
+      });
+
       await db.from('jaad_phone_verifications')
         .update({
           status: 'failed',
