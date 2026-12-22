@@ -48,19 +48,35 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
     setTerminationPending(true);
     setCallState('Ending call...'); setError(null); setNotice(null);
     try {
-      activeCallRef.current?.disconnect();
-      device?.disconnectAll();
-      const initialized = await pendingInit.current;
-      const id = serverCallId.current || initialized?.callId;
+      const localCall = activeCallRef.current;
+      const initialization = pendingInit.current;
+      const knownId = serverCallId.current;
+
+      const stopLocal = () => {
+        try { localCall?.disconnect(); } catch {}
+        try { device?.disconnectAll(); } catch {}
+      };
+
+      autoStarted.current = true;
+
+      const remote = (async () => {
+        const id = knownId || (await initialization)?.callId;
       if (id) {
         const response = await fetch('/api/twilio/end-call', {
-          method: 'POST', credentials: 'same-origin',
+          method: 'POST', credentials: 'same-origin', keepalive: true, signal: AbortSignal.timeout(10000),
           headers: {'Content-Type':'application/json'},
           body: JSON.stringify({callId:id, context: 'internal'})
         });
-        await readApiJson(response);
-      }
-      activeCallRef.current?.disconnect(); device?.disconnectAll();
+        const result = await readApiJson(response);
+        if (result?.success !== true) {
+          throw new Error('Termination not confirmed');
+        }
+        }
+      })();
+
+      stopLocal();
+      await remote;
+      stopLocal();
       activeCallRef.current = null;
       setActiveCall(null);
       setConnectedAt(null);
@@ -79,7 +95,7 @@ export default function CallPanel({ history, crmNumber, onCrmClose }: { history:
       router.refresh();
       onCrmClose?.();
     } catch (err) {
-      activeCallRef.current?.disconnect(); device?.disconnectAll();
+      try { activeCallRef.current?.disconnect(); } catch {} try { device?.disconnectAll(); } catch {}
       setConnectedAt(null);
       setElapsed(0);
       setTerminationPending(true);
