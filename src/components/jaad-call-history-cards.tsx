@@ -128,79 +128,257 @@ function Avatar({ call, large = false }: {
 }
 
 function printCallHistory(number: string, records: CallRecord[]) {
-  const preview = window.open("", "_blank");
+  const existing = document.getElementById("jaad-call-print-modal");
+  if (existing) return;
 
-  if (!preview) {
-    window.alert("Please allow pop-ups to print call history.");
+  const previousFocus = document.activeElement as HTMLElement | null;
+
+  const dialog = document.createElement("dialog");
+  dialog.id = "jaad-call-print-modal";
+  dialog.setAttribute("aria-label", "Call history report preview");
+
+  Object.assign(dialog.style, {
+    width: "min(920px, 94vw)",
+    maxWidth: "94vw",
+    height: "min(850px, 90vh)",
+    maxHeight: "90vh",
+    margin: "auto",
+    padding: "0",
+    border: "1px solid #64748b",
+    borderRadius: "14px",
+    overflow: "hidden",
+    boxShadow: "0 24px 80px rgba(0,0,0,.45)",
+  });
+
+  const modalStyle = document.createElement("style");
+  modalStyle.textContent = `
+    #jaad-call-print-modal::backdrop {
+      background: rgba(0,0,0,.72);
+      backdrop-filter: blur(3px);
+    }
+  `;
+  dialog.appendChild(modalStyle);
+
+  const dark = document.documentElement.classList.contains("dark")
+    || document.body.classList.contains("dark")
+    || document.documentElement.getAttribute("data-theme") === "dark";
+
+  const shell = document.createElement("div");
+
+  Object.assign(shell.style, {
+    display: "flex",
+    flexDirection: "column",
+    height: "100%",
+    background: dark ? "#111827" : "#f1f5f9",
+    color: dark ? "#f8fafc" : "#111827",
+  });
+
+  const toolbar = document.createElement("div");
+
+  Object.assign(toolbar.style, {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: "12px",
+    padding: "16px 20px",
+    borderBottom: dark
+      ? "1px solid #334155"
+      : "1px solid #cbd5e1",
+  });
+
+  const heading = document.createElement("div");
+  heading.textContent = "Call History Report";
+
+  Object.assign(heading.style, {
+    fontSize: "16px",
+    fontWeight: "700",
+  });
+
+  const actions = document.createElement("div");
+
+  Object.assign(actions.style, {
+    display: "flex",
+    alignItems: "center",
+    gap: "10px",
+  });
+
+  function toolbarButton(label: string, primary: boolean) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+
+    Object.assign(button.style, {
+      padding: "9px 14px",
+      borderRadius: "7px",
+      border: primary
+        ? "1px solid #dc2626"
+        : "1px solid #64748b",
+      background: primary ? "#dc2626" : "transparent",
+      color: primary ? "#ffffff" : "inherit",
+      fontSize: "12px",
+      fontWeight: "600",
+      cursor: "pointer",
+    });
+
+    return button;
+  }
+
+  const printAction = toolbarButton("Print / Save as PDF", true);
+  const closeAction = toolbarButton("Close", false);
+
+  printAction.disabled = true;
+
+  actions.append(printAction, closeAction);
+  toolbar.append(heading, actions);
+
+  const frame = document.createElement("iframe");
+  frame.title = "Printable call history document";
+
+  Object.assign(frame.style, {
+    display: "block",
+    width: "100%",
+    flex: "1",
+    minHeight: "0",
+    border: "0",
+    background: "#e2e8f0",
+  });
+
+  shell.append(toolbar, frame);
+  dialog.appendChild(shell);
+  document.body.appendChild(dialog);
+
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    previousFocus?.focus();
+  }, { once: true });
+
+  closeAction.addEventListener("click", () => dialog.close());
+
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+
+  dialog.showModal();
+
+  const preview = frame.contentWindow;
+  const frameDocument = frame.contentDocument;
+
+  if (!preview || !frameDocument) {
+    dialog.close();
+    window.alert("Unable to open the report preview.");
     return;
   }
 
-  preview.opener = null;
+  const doc: Document = frameDocument;
 
-  const doc = preview.document;
+  printAction.addEventListener("click", () => {
+    preview.focus();
+    preview.print();
+  });
   doc.title = `Call history - ${number}`;
 
   const style = doc.createElement("style");
 
   style.textContent = `
-    @page { size: A4; margin: 16mm; }
+    @page {
+      size: A4 portrait;
+      margin: 14mm;
+    }
 
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: #e2e8f0;
+    }
 
     body {
-      font-family: Arial, sans-serif;
-      color: #111827;
+      width: calc(100% - 32px);
+      max-width: 210mm;
+      min-height: 270mm;
+      margin: 16px auto;
+      padding: 14mm;
       background: #ffffff;
-      margin: 24px;
-      font-size: 12px;
+      color: #111827;
+      font-family: Arial, sans-serif;
+      font-size: 11px;
+      line-height: 1.5;
+      box-shadow: 0 3px 16px rgba(0,0,0,.10);
     }
 
     h1 {
-      font-size: 24px;
-      margin: 0 0 12px;
+      font-size: 22px;
+      line-height: 1.3;
+      margin: 0 0 14px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #dc2626;
     }
 
     .meta {
       color: #475569;
-      margin: 5px 0;
+      margin: 4px 0;
+      font-size: 11px;
     }
 
     .summary {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;
-      margin: 24px 0;
+      margin: 20px 0;
     }
 
     .metric {
-      border: 1px solid #cbd5e1;
+      border: 1px solid #d1d5db;
       border-radius: 6px;
+      background: #f8fafc;
       padding: 12px;
     }
 
     .metric strong {
       display: block;
-      font-size: 22px;
+      font-size: 23px;
+      line-height: 1.2;
       margin-bottom: 5px;
+    }
+
+    .metric span {
+      font-size: 10px;
+      color: #475569;
     }
 
     table {
       width: 100%;
+      table-layout: fixed;
       border-collapse: collapse;
-      margin-top: 18px;
+      margin: 18px 0 0;
+      font-size: 10.5px;
     }
 
     th, td {
-      padding: 10px 8px;
-      border-bottom: 1px solid #cbd5e1;
+      padding: 9px 8px;
+      border-bottom: 1px solid #dbe2ea;
       text-align: left;
-      vertical-align: top;
+      vertical-align: middle;
       overflow-wrap: anywhere;
     }
 
     th {
       background: #e2e8f0;
-      font-weight: bold;
+      color: #111827;
+      font-weight: 700;
+    }
+
+    th:nth-child(1) { width: 7%; }
+    th:nth-child(2) { width: 26%; }
+    th:nth-child(3) { width: 20%; }
+    th:nth-child(4) { width: 20%; }
+    th:nth-child(5) { width: 27%; }
+
+    th:first-child,
+    tr:not(.day) td:first-child {
+      text-align: center;
     }
 
     thead {
@@ -212,29 +390,62 @@ function printCallHistory(number: string, records: CallRecord[]) {
     }
 
     .day {
-      font-weight: bold;
+      font-weight: 700;
       background: #f1f5f9;
+      color: #334155;
+      break-after: avoid;
+    }
+
+    .day td {
+      padding: 8px;
+    }
+
+    tbody tr:not(.day):nth-child(even) {
+      background: #fafafa;
     }
 
     .footer {
-      margin-top: 24px;
+      margin-top: 22px;
+      padding-top: 10px;
+      border-top: 1px solid #cbd5e1;
       color: #64748b;
-      font-size: 10px;
+      font-size: 9px;
     }
 
-    .print-button {
-      border: 0;
-      border-radius: 6px;
-      background: #dc2626;
-      color: white;
-      padding: 12px 20px;
-      cursor: pointer;
-      margin-bottom: 20px;
+    @media screen and (max-width: 600px) {
+      body {
+        width: calc(100% - 12px);
+        margin: 6px auto;
+        padding: 12px;
+      }
+
+      table {
+        font-size: 9px;
+      }
+
+      th, td {
+        padding: 7px 4px;
+      }
+
+      .metric {
+        padding: 8px;
+      }
     }
 
     @media print {
-      body { margin: 0; }
-      .print-button { display: none; }
+      html {
+        background: #ffffff;
+      }
+
+      body {
+        width: auto;
+        max-width: none;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+      }
+
       * {
         print-color-adjust: exact;
         -webkit-print-color-adjust: exact;
@@ -257,14 +468,7 @@ function printCallHistory(number: string, records: CallRecord[]) {
     return element;
   }
 
-  const printButton = add(
-    "button",
-    "Print / Save as PDF",
-    doc.body,
-    "print-button"
-  );
 
-  printButton.addEventListener("click", () => preview.print());
 
   add("h1", "Call History Report");
 
@@ -368,7 +572,8 @@ function printCallHistory(number: string, records: CallRecord[]) {
     "footer"
   );
 
-  preview.focus();
+  printAction.disabled = false;
+  closeAction.focus();
 }
 
 export default function JaadCallHistoryCards({
