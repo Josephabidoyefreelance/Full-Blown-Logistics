@@ -2,6 +2,14 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 export async function proxy(request: NextRequest) {
+    // Signed provider callback: authorization is enforced in its route.
+    if (
+        request.method === 'POST' &&
+        request.nextUrl.pathname === '/api/twilio/phone-verification'
+    ) {
+        return NextResponse.next();
+    }
+
   // Webhook routes have no browser session (Resend, etc. call these directly),
   // so they must skip the auth redirect entirely.
   const isWebhookRoute = request.nextUrl.pathname.startsWith('/api/inbound-email');
