@@ -65,6 +65,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             .red-scrollbar { scrollbar-color: #dc2626 transparent; }
           `}</style>
           <NavMenu groups={filteredNav} />
+          { !isSuperAdmin && !permittedModules.includes('support') && <a href="/erp/support?view=teamchat" className="mx-2 mt-2 block rounded-md px-3 py-2 text-xs text-neutral-300 hover:bg-neutral-800">Teams Chat</a> }
         </nav>
         <div className="border-t border-neutral-800 px-4 py-3 text-[11px] text-neutral-500">
           {profile?.full_name}

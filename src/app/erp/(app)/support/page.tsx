@@ -6,7 +6,7 @@ import SmsPanel from './sms-panel';
 import CallPanel from './call-panel';
 import WhatsappPanel from './whatsapp-panel';
 import NewTicketForm from './new-ticket-form';
-import TeamChatPanel from './team-chat-panel';
+import JaadTeamsChat from '@/components/jaad-teams-chat';
 import NewKbForm from './new-kb-form';
 import EditKbForm from './edit-kb-form';
 
@@ -18,11 +18,16 @@ export default async function SupportPage({
   const { view = 'tickets' } = await searchParams;
   const supabase = await createClient();
 
-  const { data: { user } } = await supabase.auth.getUser();
-  let currentUserName = 'You';
-  if (user) {
-    const { data: profile } = await supabase.from('profiles').select('full_name').eq('id', user.id).single();
-    currentUserName = profile?.full_name || user.email || 'You';
+  // Teams Chat is rendered through a single verified company context.
+  if (view === 'teamchat') {
+    const { data: verified, error: verificationError } = await supabase.rpc('jaad_admin_session_is_verified');
+    const { data: companyId, error: companyError } = await supabase.rpc('jaad_current_company_id');
+    if (verificationError || verified !== true || companyError || typeof companyId !== 'string') {
+      return <p className="p-4 text-sm text-red-600">Verified internal company account required.</p>;
+    }
+    const { data: allowed, error: accessError } = await supabase.rpc('jaad_team_chat_can_access_company', { p_company_id: companyId });
+    if (accessError || allowed !== true) return <p className="p-4 text-sm text-red-600">Teams Chat access denied.</p>;
+    return <div className="flex h-full min-h-0 flex-col"><div className="mb-4 shrink-0"><h1 className="text-xl font-semibold">Teams Chat</h1><p className="text-sm text-neutral-500">Communicate securely with your company.</p><a href="/erp/support?view=tickets" className="text-sm text-red-600">Back to Support</a></div><JaadTeamsChat key={companyId} companyId={companyId}/></div>;
   }
 
   const tickets = view === 'tickets'
@@ -55,12 +60,6 @@ export default async function SupportPage({
     ? await supabase.from('support_whatsapp').select('id, to_number, message, direction, created_at').order('created_at', { ascending: true })
     : null;
 
-  const teamChat = view === 'teamchat'
-    ? await supabase.from('team_chat_messages').select('id, sender_name, message, created_at').order('created_at', { ascending: true })
-    : null;
-  const staffList = view === 'teamchat'
-    ? await supabase.from('employees').select('name').not('name', 'is', null)
-    : null;
 
   const open = (tickets?.data ?? []).filter((t) => t.status === 'Open');
   const resolved = (tickets?.data ?? []).filter((t) => t.status === 'Resolved');
@@ -80,7 +79,7 @@ export default async function SupportPage({
         <div className="mb-4 flex shrink-0 gap-5 border-b border-neutral-200 text-sm font-semibold dark:border-neutral-800">
           <a href="/support?view=tickets" className={`pb-2 ${view === 'tickets' ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}>Tickets</a>
           <a href="/support?view=livechat" className={`pb-2 ${view === 'livechat' ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}>Live chat</a>
-          <a href="/support?view=teamchat" className={`pb-2 ${view === 'teamchat' ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}>Team chat</a>
+          <a href="/support?view=teamchat" className={`pb-2 text-neutral-500 dark:text-neutral-400`}>Team chat</a>
           <a href="/support?view=kb" className={`pb-2 ${view === 'kb' ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}>Knowledge base</a>
         </div>
       )}
@@ -132,13 +131,6 @@ export default async function SupportPage({
 
       {view === 'whatsapp' && <WhatsappPanel history={whatsapp?.data ?? []} />}
 
-      {view === 'teamchat' && (
-        <TeamChatPanel
-          messages={teamChat?.data ?? []}
-          currentUserName={currentUserName}
-          staffNames={(staffList?.data ?? []).map((p) => p.name).filter(Boolean)}
-        />
-      )}
 
       {view === 'kb' && (
         <div className="space-y-3">

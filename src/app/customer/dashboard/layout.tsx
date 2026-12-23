@@ -41,11 +41,9 @@ const GROUPS: Group[] = [
  ]},
 ];
 const SUPPORT_ITEMS: Item[] = [
- {label:'Live Chat',href:'/customer/dashboard/workspace/support?view=livechat',icon:'chat'},
- {label:'Email',href:'/customer/dashboard/workspace/support?view=email',icon:'email'},
- {label:'SMS',href:'/customer/dashboard/workspace/support?view=sms',icon:'sms'},
- {label:'Call',href:'/customer/dashboard/workspace/support?view=call',icon:'call'},
- {label:'WhatsApp',href:'/customer/dashboard/workspace/support?view=whatsapp',icon:'whatsapp'},
+ {label:'Contact Chat Support',href:'/customer/dashboard/workspace/support?view=jaad-support',icon:'chat'},
+ {label:'Tickets',href:'/customer/dashboard/workspace/support?view=tickets',icon:'support'},
+ {label:'Teams Chat',href:'/customer/dashboard/workspace/support?view=teamchat',icon:'chat'},
 ];
 function Icon({ name }: { name: string }) {
  const paths: Record<string, React.ReactNode> = {

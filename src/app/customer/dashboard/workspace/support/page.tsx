@@ -1,69 +1,35 @@
 import JaadSupportPanel from './jaad-support-panel';
+import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { redirectIfNotCustomerModule } from '@/lib/customer-tenant';
+import { redirectIfNotCustomerModule, getCustomerTenantContext } from '@/lib/customer-tenant';
 import { PrioritySwitch, TicketStatusSwitch } from './switches';
-import LiveChatPanel from './live-chat-panel';
-import EmailPanel from './email-panel';
-import SmsPanel from './sms-panel';
-import CallPanel from './call-panel';
-import WhatsappPanel from './whatsapp-panel';
 import NewTicketForm from './new-ticket-form';
-import TeamChatPanel from './team-chat-panel';
-import NewKbForm from './new-kb-form';
-import EditKbForm from './edit-kb-form';
+import JaadTeamsChat from '@/components/jaad-teams-chat';
 
 export default async function SupportPage({
   searchParams,
 }: {
   searchParams: Promise<{ view?: string }>;
 }) {
-  const { view = 'tickets' } = await searchParams;
-  const tenant = await redirectIfNotCustomerModule('support');
+  const { view: requestedView = 'tickets' } = await searchParams;
+  const allowedViews = new Set(['jaad-support', 'tickets', 'teamchat']);
+  if (!allowedViews.has(requestedView)) redirect('/customer/dashboard/workspace/support?view=tickets');
+  const view = requestedView;
+  // Company-wide chat does not confer ticket or other Support privileges.
+  const tenant = view === 'teamchat'
+    ? await getCustomerTenantContext()
+    : await redirectIfNotCustomerModule('support');
+  if (!tenant) redirect('/customer/dashboard?subscription=required');
   const supabase = await createClient();
-
-  const { data: { user } } = await supabase.auth.getUser();
-  let currentUserName = 'You';
-  if (user) {
-    const { data: profile } = await supabase.from('profiles').select('full_name').eq('id', user.id).single();
-    currentUserName = profile?.full_name || user.email || 'You';
-  }
 
   const tickets = view === 'tickets'
     ? await supabase.from('tickets').select('id, ticket_no, customer_name, subject, message, priority, status, channel, opened_at, closed_at').eq('company_id', tenant.companyId).order('opened_at', { ascending: false })
     : null;
-  const kb = view === 'kb'
-    ? await supabase.from('kb_articles').select('id, question, answer').eq('company_id', tenant.companyId).order('created_at', { ascending: false })
-    : null;
 
-  const chats = view === 'livechat'
-    ? await supabase.from('live_chats').select('id, customer_name, customer_email, customer_phone, status').eq('company_id', tenant.companyId).order('created_at', { ascending: false })
-    : null;
-  const chatMessages = view === 'livechat'
-    ? await supabase.from('live_chat_messages').select('id, chat_id, sender, message, created_at').eq('company_id', tenant.companyId).order('created_at', { ascending: true })
-    : null;
-
-  const emails = view === 'email'
-    ? await supabase.from('support_emails').select('id, to_address, from_address, subject, body, status, direction, read, created_at, scheduled_at, attachments').eq('company_id', tenant.companyId).order('created_at', { ascending: false })
-    : null;
-
-  const sms = view === 'sms'
-    ? await supabase.from('support_sms').select('id, to_number, message, status, created_at').eq('company_id', tenant.companyId).order('created_at', { ascending: false })
-    : null;
-
-  const calls = view === 'call'
-    ? await supabase.from('support_calls').select('id, number, status, created_at').eq('company_id', tenant.companyId).order('created_at', { ascending: false })
-    : null;
-
-  const whatsapp = view === 'whatsapp'
-    ? await supabase.from('support_whatsapp').select('id, to_number, message, direction, created_at').eq('company_id', tenant.companyId).order('created_at', { ascending: true })
-    : null;
-
-  const teamChat = view === 'teamchat'
-    ? await supabase.from('team_chat_messages').select('id, sender_name, message, created_at').eq('company_id', tenant.companyId).order('created_at', { ascending: true })
-    : null;
-  const staffList = view === 'teamchat'
-    ? await supabase.from('employees').select('name').eq('company_id', tenant.companyId).not('name', 'is', null)
-    : null;
+  if (view === 'teamchat') {
+    const { data: allowed, error } = await supabase.rpc('jaad_team_chat_can_access_company', { p_company_id: tenant.companyId });
+    if (error || allowed !== true) return <p className="p-4 text-sm text-red-600">Teams Chat is unavailable for this account or subscription.</p>;
+  }
 
   const open = (tickets?.data ?? []).filter((t) => t.status === 'Open');
   const resolved = (tickets?.data ?? []).filter((t) => t.status === 'Resolved');
@@ -76,16 +42,14 @@ export default async function SupportPage({
     <div className="flex h-full flex-col overflow-hidden">
       <div className="mb-5 shrink-0">
         <h1 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">Support</h1>
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">Tickets, live chat and knowledge base.</p>
+        <p className="text-sm text-neutral-500 dark:text-neutral-400">Contact JAAD Support, manage tickets and communicate with your team.</p>
       </div>
 
-      {['tickets', 'livechat', 'teamchat', 'kb'].includes(view) && (
+      {(['tickets', 'jaad-support', 'teamchat'] as string[]).includes(view) && (
         <div className="mb-4 flex shrink-0 gap-5 border-b border-neutral-200 text-sm font-semibold dark:border-neutral-800">
-          <a href="/customer/dashboard/workspace/support?view=jaad-support" className={`pb-2 ${view === 'jaad-support' ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}>Contact JAAD Support</a>
+          <a href="/customer/dashboard/workspace/support?view=jaad-support" className={`pb-2 ${view === 'jaad-support' ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}>Contact Chat Support</a>
           <a href="/customer/dashboard/workspace/support?view=tickets" className={`pb-2 ${view === 'tickets' ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}>Tickets</a>
-          <a href="/customer/dashboard/workspace/support?view=livechat" className={`pb-2 ${view === 'livechat' ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}>Live chat</a>
-          <a href="/customer/dashboard/workspace/support?view=teamchat" className={`pb-2 ${view === 'teamchat' ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}>Team chat</a>
-          <a href="/customer/dashboard/workspace/support?view=kb" className={`pb-2 ${view === 'kb' ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}>Knowledge base</a>
+          <a href="/customer/dashboard/workspace/support?view=teamchat" className={`pb-2 ${view === 'teamchat' ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}>Teams Chat</a>
         </div>
       )}
 
@@ -124,48 +88,11 @@ export default async function SupportPage({
         </>
       )}
 
-      {view === 'livechat' && (
-        <LiveChatPanel chats={chats?.data ?? []} messages={chatMessages?.data ?? []} />
-      )}
-
       {view === 'jaad-support' && <JaadSupportPanel />}
-      {view === 'email' && <EmailPanel emails={emails?.data ?? []} />}
-
-      {view === 'sms' && <SmsPanel history={sms?.data ?? []} />}
-
-      {view === 'call' && <CallPanel history={calls?.data ?? []} />}
-
-      {view === 'whatsapp' && <WhatsappPanel history={whatsapp?.data ?? []} />}
-
       {view === 'teamchat' && (
-        <TeamChatPanel
-          messages={teamChat?.data ?? []}
-          currentUserName={currentUserName}
-          staffNames={(staffList?.data ?? []).map((p) => p.name).filter(Boolean)}
-        />
+        <JaadTeamsChat key={tenant.companyId} companyId={tenant.companyId} />
       )}
 
-      {view === 'kb' && (
-        <div className="space-y-3">
-          <div className="flex justify-end">
-            <NewKbForm />
-          </div>
-          {(kb?.data ?? []).map((k) => (
-            <div key={k.id} className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
-              <div className="mb-1 flex items-start justify-between gap-3">
-                <div className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{k.question}</div>
-                <EditKbForm id={k.id} question={k.question} answer={k.answer} />
-              </div>
-              <p className="text-sm text-neutral-600 dark:text-neutral-400">{k.answer}</p>
-            </div>
-          ))}
-          {!kb?.data?.length && (
-            <div className="rounded-xl border border-neutral-200 bg-white px-5 py-8 text-center text-neutral-400 dark:border-neutral-800 dark:bg-neutral-900">
-              No knowledge base articles yet.
-            </div>
-          )}
-        </div>
-      )}
       </div>
     </div>
   );

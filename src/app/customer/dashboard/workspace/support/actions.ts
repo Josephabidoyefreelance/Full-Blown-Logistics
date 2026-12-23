@@ -1,4 +1,5 @@
 'use server';
+import { requireCustomerModule } from '@/lib/customer-tenant';
 import { transmitSupportEmail } from '@/lib/security/support-email-send';
 import { transmitSupportSms } from '@/lib/security/support-sms-send';
 import { saveRegisteredSupportVoice } from '@/lib/security/registered-support-voice';
@@ -24,7 +25,8 @@ async function requireWorkspacePermission(moduleKey: 'support' | 'team_chat') {
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 
 export async function updateTicket(id: string, field: 'priority' | 'status', value: string) {
-  const access = await requireWorkspacePermission('support');
+  const permission = await requireCustomerModule('support');
+  const access = permission.ok ? permission.context : null;
   if (!access) return { error: 'Unauthorized or subscription inactive.' };
   if (!id) return { error: 'Ticket ID is missing.' };
 
@@ -63,26 +65,11 @@ export async function updateTicket(id: string, field: 'priority' | 'status', val
 // ---------- Live chat ----------
 
 export async function createLiveChat(formData: FormData) {
-  const access = await requireWorkspacePermission('support');
-  if (!access) return { error: 'Unauthorized or subscription inactive.' };
-  const supabase = await createClient();
-  const customer_name = String(formData.get('customer_name') ?? '').trim();
-  if (!customer_name) return { error: 'Customer name is required.' };
-
-  const { error } = await supabase.from('live_chats').insert({ customer_name, status: 'Open', company_id: access.companyId });
-  if (error) return { error: error.message };
-  revalidatePath('/customer/dashboard/workspace/support');
-  return { error: null };
+  return { error: 'This feature is available only to JAAD administrators.' };
 }
 
 export async function updateLiveChatStatus(id: string, status: string) {
-  const access = await requireWorkspacePermission('support');
-  if (!access) return { error: 'Unauthorized or subscription inactive.' };
-  const supabase = await createClient();
-  const { error } = await supabase.from('live_chats').update({ status }).eq('id', id).eq('company_id', access.companyId);
-  if (error) return { error: error.message };
-  revalidatePath('/customer/dashboard/workspace/support');
-  return { error: null };
+  return { error: 'This feature is available only to JAAD administrators.' };
 }
 
 export async function markEmailRead(id: string) {
@@ -96,22 +83,7 @@ export async function markEmailRead(id: string) {
 }
 
 export async function sendLiveChatMessage(chatId: string, message: string) {
-  const access = await requireWorkspacePermission('support');
-  if (!access) return { error: 'Unauthorized or subscription inactive.' };
-  if (!message.trim()) return { error: 'Message is empty.' };
-  const supabase = await createClient();
-  const { data: ownedChat, error: ownershipError } = await supabase.from('live_chats')
-    .select('id').eq('id', chatId).eq('company_id', access.companyId).maybeSingle();
-  if (ownershipError || !ownedChat) return { error: 'Conversation not found or unauthorized.' };
-  const { error } = await supabase.from('live_chat_messages').insert({
-    company_id: access.companyId,
-    chat_id: chatId,
-    sender: 'agent',
-    message,
-  });
-  if (error) return { error: error.message };
-  revalidatePath('/customer/dashboard/workspace/support');
-  return { error: null };
+  return { error: 'This feature is available only to JAAD administrators.' };
 }
 
 // ---------- Email ----------
@@ -251,7 +223,8 @@ async function nextTicketNo(supabase: Awaited<ReturnType<typeof createClient>>, 
 }
 
 export async function createTicket(formData: FormData) {
-  const access = await requireWorkspacePermission('support');
+  const permission = await requireCustomerModule('support');
+  const access = permission.ok ? permission.context : null;
   if (!access) return { error: 'Unauthorized or subscription inactive.' };
   const supabase = await createClient();
 
@@ -263,7 +236,7 @@ export async function createTicket(formData: FormData) {
 
   if (!customer_name || !subject || !message) return { error: 'Customer, subject and message are required.' };
 
-  const ticket_no = await nextTicketNo(supabase, access.companyId);
+  const ticket_no = 'TCK-C-' + crypto.randomUUID().replace(/-/g, '').slice(0, 16).toUpperCase() + '-C';
 
   const { error } = await supabase.from('tickets').insert({
     company_id: access.companyId,
@@ -321,46 +294,12 @@ export async function markTeamChatRead(currentUserName: string, senderName: stri
 // ---------- Chat file attachments ----------
 
 export async function uploadLiveChatFile(chatId: string, formData: FormData) {
-  const access = await requireWorkspacePermission('support');
-  if (!access) return { error: 'Unauthorized or subscription inactive.' };
-  if (!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(chatId)) return { error: 'Invalid chat ID.' };
-  const supabase = await createClient();
-  const { data: chat, error: chatError } = await supabase.from('live_chats')
-    .select('id,company_id').eq('id', chatId).eq('company_id', access.companyId).maybeSingle();
-  if (chatError || !chat) return { error: 'Chat not found in your company.' };
-  const file = formData.get('file');
-  if (!(file instanceof File) || file.size === 0) return { error: 'No file selected.' };
-  const types: Record<string, string> = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'application/pdf':'pdf' };
-  const ext = types[file.type];
-  if (!ext || file.size > 5 * 1024 * 1024) return { error: 'Only JPG, PNG, WebP or PDF up to 5 MB is allowed.' };
-  const path = `${access.companyId}/${chatId}/${crypto.randomUUID()}.${ext}`;
-  const { error: uploadError } = await supabase.storage.from('chat-attachments').upload(path, file, { contentType: file.type, upsert: false });
-  if (uploadError) return { error: uploadError.message };
-  const { error: messageError } = await supabase.from('live_chat_messages').insert({
-    chat_id: chatId, company_id: access.companyId, sender: 'agent', message: `📎 ${file.name}|chat-attachment:${path}`
-  });
-  if (messageError) {
-    await supabase.storage.from('chat-attachments').remove([path]);
-    return { error: messageError.message };
-  }
-  revalidatePath('/customer/dashboard/workspace/support');
-  return { error: null };
+  return { error: 'This feature is available only to JAAD administrators.' };
 }
 
 /** Returns a temporary download link only for a chat in the active company. */
 export async function getLiveChatAttachmentUrl(chatId: string, path: string) {
-  const access = await requireWorkspacePermission('support');
-  if (!access) return { error: 'Unauthorized.', url: null };
-  if (!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(chatId) ||
-      !path.startsWith(`${access.companyId}/${chatId}/`) || path.includes('..')) {
-    return { error: 'Invalid attachment path.', url: null };
-  }
-  const supabase = await createClient();
-  const { data: chat } = await supabase.from('live_chats').select('id')
-    .eq('id', chatId).eq('company_id', access.companyId).maybeSingle();
-  if (!chat) return { error: 'Unauthorized chat.', url: null };
-  const { data, error } = await supabase.storage.from('chat-attachments').createSignedUrl(path, 60);
-  return error ? { error: error.message, url: null } : { error: null, url: data.signedUrl };
+  return { error: 'This feature is available only to JAAD administrators.', url: null as string | null };
 }
 
 export async function uploadTeamChatFile(senderName: string, formData: FormData, recipientName: string | null = null) {
@@ -380,50 +319,21 @@ export async function getStaffNames() {
 // ---------- Knowledge base ----------
 
 export async function createKbArticle(formData: FormData) {
-  const access = await requireWorkspacePermission('support');
-  if (!access) return { error: 'Unauthorized or subscription inactive.' };
-  const supabase = await createClient();
-
-  const question = String(formData.get('question') ?? '').trim();
-  const answer = String(formData.get('answer') ?? '').trim();
-
-  if (!question || !answer) return { error: 'Question and answer are required.' };
-
-  const { error } = await supabase.from('kb_articles').insert({ company_id: access.companyId, question, answer });
-  if (error) return { error: error.message };
-  revalidatePath('/customer/dashboard/workspace/support');
-  return { error: null };
+  return { error: 'This feature is available only to JAAD administrators.' };
 }
 
 export async function updateKbArticle(id: string, formData: FormData) {
-  const access = await requireWorkspacePermission('support');
-  if (!access) return { error: 'Unauthorized or subscription inactive.' };
-  const supabase = await createClient();
-
-  const question = String(formData.get('question') ?? '').trim();
-  const answer = String(formData.get('answer') ?? '').trim();
-
-  if (!question || !answer) return { error: 'Question and answer are required.' };
-
-  const { error } = await supabase.from('kb_articles').update({ question, answer }).eq('id', id).eq('company_id', access.companyId);
-  if (error) return { error: error.message };
-  revalidatePath('/customer/dashboard/workspace/support');
-  return { error: null };
+  return { error: 'This feature is available only to JAAD administrators.' };
 }
 
 export async function deleteKbArticle(id: string) {
-  const access = await requireWorkspacePermission('support');
-  if (!access) return { error: 'Unauthorized or subscription inactive.' };
-  const supabase = await createClient();
-  const { error } = await supabase.from('kb_articles').delete().eq('id', id).eq('company_id', access.companyId);
-  if (error) return { error: error.message };
-  revalidatePath('/customer/dashboard/workspace/support');
-  return { error: null };
+  return { error: 'This feature is available only to JAAD administrators.' };
 }
 
 
 export async function readJaadSupport() {
-  const access = await requireWorkspacePermission('support');
+  const permission = await requireCustomerModule('support');
+  const access = permission.ok ? permission.context : null;
 
   if (!access) {
     return { error: 'Support access denied.', chats: [] };
@@ -450,7 +360,8 @@ export async function readJaadSupport() {
 }
 
 export async function sendJaadSupport(message: string) {
-  const access = await requireWorkspacePermission('support');
+  const permission = await requireCustomerModule('support');
+  const access = permission.ok ? permission.context : null;
 
   if (!access) {
     return { error: 'Support access denied.' };
@@ -483,7 +394,8 @@ export async function sendJaadSupport(message: string) {
 }
 
 export async function sendJaadSupportVoice(formData: FormData) {
-  const access = await requireWorkspacePermission('support');
+  const permission = await requireCustomerModule('support');
+  const access = permission.ok ? permission.context : null;
   if (!access) return { error: 'Support access denied.' };
   return saveRegisteredSupportVoice({
     kind: 'customer', customerId: access.customerId,
@@ -492,7 +404,8 @@ export async function sendJaadSupportVoice(formData: FormData) {
 }
 
 export async function sendJaadSupportFile(formData: FormData) {
-  const access = await requireWorkspacePermission('support');
+  const permission = await requireCustomerModule('support');
+  const access = permission.ok ? permission.context : null;
   if (!access) return { error: 'Support access denied.' };
   return saveRegisteredSupportFile({kind:'customer',customerId:access.customerId,companyId:access.companyId,userId:access.userId},formData);
 }

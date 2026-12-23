@@ -100,6 +100,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             .red-scrollbar { scrollbar-color: #dc2626 transparent; }
           `}</style>
           <NavMenu groups={navToRender} />
+          { !isSuperAdmin && !permittedModules.includes('support') && <a href="/support?view=teamchat" className="mx-2 mt-2 block rounded-md px-3 py-2 text-xs text-neutral-300 hover:bg-neutral-800">Teams Chat</a> }
           {filteredNav.length === 0 && (
             <p className="mx-2 mt-4 rounded-md border border-red-900 bg-neutral-900 px-3 py-2 text-xs leading-5 text-neutral-200">
               Your account has no matching navigation permissions. Only Dashboard is shown until your role permissions are corrected.
