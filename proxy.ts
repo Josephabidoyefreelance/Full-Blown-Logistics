@@ -42,6 +42,8 @@ export async function proxy(request: NextRequest) {
     /^\/careers\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(pathname);
 
   const isPublicAsset =
+    ((request.method === "GET" || request.method === "HEAD") &&
+      pathname === "/.well-known/microsoft-identity-association.json") ||
     pathname.startsWith("/documents/") ||
     pathname.startsWith("/legal-pages/");
 
