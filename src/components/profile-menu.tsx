@@ -1,7 +1,7 @@
 'use client';
 import { validateImageUpload, IMAGE_ACCEPT } from '@/lib/security/image-upload';
 
-import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 
@@ -61,6 +61,14 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
   const [customerId, setCustomerId] = useState('');
   const [signedLogoUrl, setSignedLogoUrl] = useState('');
   const [settings, setSettings] = useState<Settings>(emptySettings(email));
+  const removeImageDialog = useRef<HTMLDialogElement>(null);
+  const keepImageButton = useRef<HTMLButtonElement>(null);
+
+  // Never leave a confirmation open after its workspace or image changes.
+  useEffect(() => {
+    if (removeImageDialog.current?.open) removeImageDialog.current.close();
+  }, [userId, portal, customerId, settings.logo_url, canEditWorkspace, busy]);
+
 
   useEffect(() => {
     let cancelled = false;
@@ -152,9 +160,26 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
     }
   }
 
+  function requestRemoveCustomerLogo() {
+    if (portal !== 'customer' || busy || !canEditWorkspace || !customerId || !settings.logo_url) return;
+    const dialog = removeImageDialog.current;
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    keepImageButton.current?.focus();
+  }
+
+  function cancelRemoveCustomerLogo() {
+    removeImageDialog.current?.close();
+  }
+
+  async function confirmRemoveCustomerLogo() {
+    if (!removeImageDialog.current?.open) return;
+    removeImageDialog.current.close();
+    await removeCustomerLogo();
+  }
+
   async function removeCustomerLogo() {
-    if (portal !== 'customer' || busy || !canEditWorkspace || !customerId) return;
-    if (!window.confirm('Remove the company image from your workspace and chats?')) return;
+    if (portal !== 'customer' || busy || !canEditWorkspace || !customerId || !settings.logo_url) return;
     setBusy(true); setError(''); setMessage('');
     try {
       const response = await fetch(settingsEndpoint, {
@@ -377,7 +402,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
             <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-red-50 text-sm font-bold text-red-700 dark:bg-red-950 dark:text-red-200"><SafeAvatar key={signedLogoUrl || "initials"} src={signedLogoUrl} initials={initials} contain /></div>
             <div className="min-w-0 flex-1"><div className="font-semibold">{settings.company_name || 'Your company / workspace'}</div><div className="truncate text-xs text-neutral-500">{email} · {role}</div></div>
             <label className="cursor-pointer rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800">Upload logo<input type="file" disabled={busy || !canEditWorkspace} accept={IMAGE_ACCEPT} className="hidden" onChange={uploadLogo} /></label>
-            {portal === 'customer' && canEditWorkspace && settings.logo_url && <button type="button" disabled={busy} onClick={removeCustomerLogo} className="rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-neutral-600 dark:hover:bg-neutral-800">Remove image</button>}
+            {portal === 'customer' && canEditWorkspace && settings.logo_url && <button type="button" disabled={busy} onClick={requestRemoveCustomerLogo} className="rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-neutral-600 dark:hover:bg-neutral-800">Remove image</button>}
           </div>
           <form onSubmit={save} className="space-y-5">
             <div><h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-neutral-500">Personal details</h3><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -399,6 +424,26 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
               <div className="flex gap-2"><button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm dark:border-neutral-600">Cancel</button><button type="submit" disabled={busy || !profileReady || !workspaceReady} className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">{busy ? 'Saving…' : 'Save changes'}</button></div>
             </div>
           </form>
+          {portal === 'customer' && canEditWorkspace && settings.logo_url && (
+            <dialog
+              ref={removeImageDialog}
+              aria-labelledby="remove-company-image-title"
+              aria-describedby="remove-company-image-description"
+              onCancel={(event) => { event.preventDefault(); cancelRemoveCustomerLogo(); }}
+              className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-neutral-200 bg-white p-6 text-neutral-900 shadow-2xl backdrop:bg-black/50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+            >
+              <h3 id="remove-company-image-title" className="text-lg font-bold">Remove image?</h3>
+              <p id="remove-company-image-description" className="mt-2 text-sm text-neutral-600 dark:text-neutral-300">
+                Do you want to remove this image from your workspace and chats?
+              </p>
+              <div className="mt-6 flex justify-end gap-2">
+                <button ref={keepImageButton} type="button" onClick={cancelRemoveCustomerLogo}
+                  className="min-w-20 rounded-lg border border-neutral-300 px-4 py-2.5 text-sm font-medium hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-500 dark:border-neutral-600 dark:hover:bg-neutral-800">No</button>
+                <button type="button" disabled={busy} onClick={confirmRemoveCustomerLogo}
+                  className="min-w-20 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 disabled:opacity-50">Yes</button>
+              </div>
+            </dialog>
+          )}
         </section>
       </div>}
     </>
