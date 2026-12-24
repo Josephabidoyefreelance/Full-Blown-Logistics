@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import Image from 'next/image';
 
 export type ChatBadge = 'blue' | 'pink' | 'purple' | 'gold' | 'registered' | 'official' | 'trial';
 
@@ -6,24 +7,43 @@ const badgeInfo: Record<ChatBadge, { color: string; title: string }> = {
   blue: { color: '#1d9bf0', title: 'Registered customer / Basic subscription' },
   pink: { color: '#ec4899', title: 'Standard subscription' },
   purple: { color: '#9333ea', title: 'Business subscription' },
-  gold: { color: '#eab308', title: 'Premium subscription' },
-  registered: { color: '#64748b', title: 'Registered customer (subscription badge unavailable)' },
+  gold: { color: '#ca8a04', title: 'Premium subscription — highest support priority' },
+  registered: { color: '#64748b', title: 'Registered company — no confirmed active paid plan' },
   official: { color: '#1d9bf0', title: 'Official JAAD Support' },
-  trial: { color: '#64748b', title: 'Registered customer — trial subscription' },
+  trial: { color: '#64748b', title: 'Registered company — trial subscription' },
 };
 
+export function chatBadgeLabel(badge?: ChatBadge | null) {
+  switch (badge) {
+    case 'gold': return 'Premium';
+    case 'purple': return 'Business';
+    case 'pink': return 'Standard';
+    case 'blue': return 'Basic';
+    case 'trial': return 'Trial';
+    case 'registered': return 'Registered';
+    default: return '';
+  }
+}
+
+export function chatBadgePriority(badge?: ChatBadge | null): number {
+  switch (badge) {
+    case 'gold': return 4;
+    case 'purple': return 3;
+    case 'pink': return 2;
+    case 'blue': return 1;
+    default: return 0;
+  }
+}
+
 export function ChatIdentityBadge({ badge }: { badge?: ChatBadge | null }) {
-  if (!badge || !Object.prototype.hasOwnProperty.call(badgeInfo, badge)) return null;
+  if (!badge || !Object.prototype.hasOwnProperty.call(badgeInfo, badge) || badge === 'registered' || badge === 'trial') return null;
   const info = badgeInfo[badge];
-  // Registration and trial indicators are deliberately distinct from verified plan badges.
-  const registrationOnly = badge === 'registered' || badge === 'trial';
+  // Only confirmed paid plans and official support receive check marks.
   return (
     <span className="inline-flex shrink-0 items-center align-middle" title={info.title} role="img" aria-label={info.title}>
-      <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
         <path fill={info.color} d="M12 1 15 3.5 19 3 20 7 23 10 21 13.5 22 17 18 19 15.5 22 12 20.5 8.5 22 6 19 2 17 3 13.5 1 10 4 7 5 3 9 3.5Z" />
-        {registrationOnly
-          ? <><circle cx="12" cy="9" r="2.6" fill="white"/><path d="M7 17a5 5 0 0 1 10 0" fill="white"/></>
-          : <path d="m7 12 3.3 3.3 6.7-7" fill="none" stroke="white" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>}
+        <path d="m7 12 3.3 3.3 6.7-7" fill="none" stroke="white" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>
       </svg>
     </span>
   );
@@ -35,18 +55,39 @@ export function chatInitials(name?: string | null) {
     .map(part => Array.from(part)[0]?.toUpperCase() ?? '').join('') || '?';
 }
 
-export function ChatAvatar({ name, size = 'message' }: { name?: string | null; size?: 'message' | 'header' }) {
-  return <span aria-hidden="true" title={name || undefined} className={`grid shrink-0 place-items-center rounded-full bg-red-100 font-semibold text-red-700 dark:bg-red-950 dark:text-red-300 ${size === 'header' ? 'h-10 w-10 text-xs' : 'h-9 w-9 text-xs'}`}>{chatInitials(name)}</span>;
+export function ChatAvatar({ name, size = 'message', officialSupport = false }: {
+  name?: string | null;
+  size?: 'message' | 'header';
+  officialSupport?: boolean;
+}) {
+  const dimensions = size === 'header' ? 'h-10 w-10 text-xs' : 'h-9 w-9 text-xs';
+  // The caller explicitly sets this only for JAAD Support, never because
+  // an ordinary customer or team member chooses a similar display name.
+  if (officialSupport) {
+    return (
+      <span title="JAAD Logistics" className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-black ring-1 ring-neutral-200 dark:ring-neutral-700 ${dimensions}`}>
+        <Image
+          src="/logo.png"
+          alt="JAAD Logistics"
+          width={40}
+          height={40}
+          unoptimized
+          className="h-full w-full object-contain p-1"
+        />
+      </span>
+    );
+  }
+  return <span aria-hidden="true" title={name || undefined} className={`grid shrink-0 place-items-center rounded-full bg-red-100 font-semibold text-red-700 dark:bg-red-950 dark:text-red-300 ${dimensions}`}>{chatInitials(name)}</span>;
 }
 
 export function ChatSendButton({ disabled, pending = false }: { disabled: boolean; pending?: boolean }) {
   return <button type="submit" disabled={disabled} className="inline-flex h-11 min-h-11 shrink-0 items-center justify-center rounded-xl bg-red-600 px-5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50">{pending ? 'Sending…' : 'Send'}</button>;
 }
 
-export function ChatMessage({ name, mine, badge, children }: { name: string; mine: boolean; badge?: ChatBadge | null; children: ReactNode }) {
+export function ChatMessage({ name, mine, badge, officialSupport = false, children }: { name: string; mine: boolean; badge?: ChatBadge | null; officialSupport?: boolean; children: ReactNode }) {
   return (
     <div className={`flex w-full items-end gap-2.5 ${mine ? 'flex-row-reverse' : ''}`}>
-      <ChatAvatar name={name}/>
+      <ChatAvatar name={name} officialSupport={officialSupport}/>
       <div className={`flex min-w-0 max-w-[calc(100%-2.75rem)] flex-col sm:max-w-[78%] ${mine ? 'items-end' : 'items-start'}`}>
         <div className="mb-1 flex max-w-full items-center gap-1 px-1 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
           <span className="truncate" title={name}>{name}</span><ChatIdentityBadge badge={badge}/>

@@ -154,7 +154,7 @@ export default function JaadSupportPanel({ companyName, companyBadge }: { compan
     <section className={`flex min-h-0 flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950 ${mode === 'maximized' ? 'fixed inset-4 z-[100] shadow-2xl' : mode === 'minimized' ? 'shrink-0' : 'flex-1'}`}>
       <header className="shrink-0 border-b border-neutral-200 p-4 dark:border-neutral-800">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2"><ChatAvatar name="JAAD Support" size="header"/><h2 className="flex min-w-0 items-center gap-1 text-sm font-semibold"><span className="truncate">JAAD Customer Support</span><ChatIdentityBadge badge="official"/></h2></div>
+          <div className="flex min-w-0 items-center gap-2"><ChatAvatar name="JAAD Support" size="header" officialSupport/><h2 className="flex min-w-0 items-center gap-1 text-sm font-semibold"><span className="truncate">JAAD Customer Support</span><ChatIdentityBadge badge="official"/></h2></div>
           <div className="flex gap-2">
             <button type="button" disabled={!!pending} onClick={() => setMode(mode === 'minimized' ? 'normal' : 'minimized')} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs dark:border-neutral-700" aria-expanded={mode !== 'minimized'}>{mode === 'minimized' ? 'Restore' : 'Minimize'}</button>
             <button type="button" onClick={() => setMode(mode === 'maximized' ? 'normal' : 'maximized')} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs dark:border-neutral-700">{mode === 'maximized' ? 'Restore' : 'Maximize'}</button>
@@ -183,7 +183,7 @@ export default function JaadSupportPanel({ companyName, companyBadge }: { compan
             {chat.messages.map(message => {
               const mine = message.sender === 'customer';
               const name = mine ? companyName : message.sender === 'bot' ? 'JAAD Virtual Assistant' : 'JAAD Support';
-              return <ChatMessage key={message.id} name={name} mine={mine} badge={mine ? companyBadge : message.sender === 'agent' ? 'official' : null}>
+              return <ChatMessage key={message.id} name={name} mine={mine} badge={mine ? companyBadge : message.sender === 'agent' ? 'official' : null} officialSupport={message.sender === 'agent'}>
                 <RegisteredSupportVoiceMessage messageId={message.id} message={message.message} />
                 <div className="mt-1 text-[10px] opacity-70">{new Date(message.created_at).toLocaleTimeString()}</div>
               </ChatMessage>;

@@ -1,6 +1,6 @@
 'use client';
 
-import { ChatAvatar, ChatMessage, ChatSendButton, ChatIdentityBadge } from '@/components/jaad-chat-presentation';
+import { ChatAvatar, ChatMessage, ChatSendButton, ChatIdentityBadge, chatBadgeLabel, chatBadgePriority } from '@/components/jaad-chat-presentation';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
@@ -17,6 +17,7 @@ type Chat = {
   badge_color?: import('@/components/jaad-chat-presentation').ChatBadge | null;
   id: string;
   customer_name: string;
+  company_name?: string | null;
   source?: string;
   customer_email?: string | null;
   customer_phone?: string | null;
@@ -33,6 +34,25 @@ const STATUS_COLORS: Record<string, string> = {
   Resolved: '#1f9d5c',
 };
 
+function displayName(chat?: Chat | null) {
+  if (!chat) return 'Customer Support';
+  return chat.source === 'Registered Customer'
+    ? chat.company_name?.trim() || 'Registered company'
+    : chat.customer_name?.trim() || 'Website visitor';
+}
+
+function activityTime(value?: string | null) {
+  const time = value ? Date.parse(value) : 0;
+  return Number.isFinite(time) ? time : 0;
+}
+
+function preview(text?: string) {
+  if (!text) return 'New conversation';
+  if (text.startsWith('JAAD_FILE:')) return 'Attachment';
+  if (text.includes('registered-support%2F') && /\.(webm|ogg|m4a)$/.test(text)) return 'Voice message';
+  return text;
+}
+
 function stamp(value?: string | null) {
   if (!value) return 'Date unavailable';
   const date = new Date(value);
@@ -41,7 +61,7 @@ function stamp(value?: string | null) {
 
 export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; messages: Message[] }) {
   const [filter, setFilter] = useState<ChatStatus>('Open');
-  const [selectedId, setSelectedId] = useState<string | null>(() => chats.find((c) => c.status === 'Open')?.id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [localMessages, setLocalMessages] = useState<Message[]>([]);
   const [sendingMessage, setSendingMessage] = useState(false);
@@ -63,13 +83,6 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
-
-  useEffect(() => {
-    if (!selectedId && chats.length) {
-      const first = chats.find((c) => c.status === filter);
-      if (first) setSelectedId(first.id);
-    }
-  }, [chats, filter, selectedId]);
 
   useEffect(() => {
     const channel = supabase
@@ -94,16 +107,33 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
     Resolved: chats.filter((c) => c.status === 'Resolved').length,
   };
 
-  const filtered = chats
-    .filter((c) => c.status === filter)
-    .filter((c) => `${c.customer_name} ${c.customer_email ?? ''} ${c.customer_phone ?? ''}`.toLowerCase().includes(search.toLowerCase().trim()));
-  const selected = chats.find((c) => c.id === selectedId && c.status === filter) ?? null;
   const confirmedIds = new Set(messages.map(m => m.id));
 
   const displayedMessages = [
     ...messages,
     ...localMessages.filter(m => !confirmedIds.has(m.id)),
   ];
+  const latest = new Map<string, Message>();
+  for (const message of displayedMessages) {
+    const old = latest.get(message.chat_id);
+    if (!old || activityTime(message.created_at) >= activityTime(old.created_at)) latest.set(message.chat_id, message);
+  }
+  const term = search.toLowerCase().trim();
+  const filtered = chats
+    .filter(c => c.status === filter)
+    .filter(c => `${displayName(c)} ${c.customer_name} ${c.customer_email ?? ''} ${c.customer_phone ?? ''} ${chatBadgeLabel(c.badge_color)}`.toLowerCase().includes(term))
+    .sort((a,b) => {
+      const priority = (c: Chat) => c.source === 'Registered Customer' ? chatBadgePriority(c.badge_color) : 0;
+      const tier = filter === 'Resolved' ? 0 : priority(b) - priority(a);
+      return tier || activityTime(latest.get(b.id)?.created_at ?? b.created_at) - activityTime(latest.get(a.id)?.created_at ?? a.created_at);
+    });
+  const selected = chats.find(c => c.id === selectedId && c.status === filter) ?? null;
+  // A newly opened or switched queue defaults to its highest-priority conversation.
+  // Keep the current conversation selected while new messages arrive.
+  const firstFilteredId = filtered[0]?.id ?? null;
+  useEffect(() => {
+    if (!selected) setSelectedId(firstFilteredId);
+  }, [selected, firstFilteredId]);
 
   const thread = displayedMessages
     .filter(m => m.chat_id === selectedId)
@@ -187,7 +217,7 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
     if (!selected) return;
     const lines = [
       'JAAD LOGISTICS — LIVE CHAT TRANSCRIPT',
-      `Customer: ${selected.customer_name || 'Website visitor'}`,
+      `Customer: ${displayName(selected)}`,
       `Email: ${selected.customer_email || 'Not provided'}`,
       `Phone: ${selected.customer_phone || 'Not provided'}`,
       `Conversation ID: ${selected.id}`,
@@ -196,7 +226,7 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
       `Exported: ${new Date().toLocaleString()}`,
       '',
       'MESSAGES',
-      ...thread.map((m) => `[${stamp(m.created_at)}] ${m.sender === 'bot' ? 'JAAD Virtual Assistant' : m.sender === 'agent' ? 'JAAD Support' : selected.customer_name}: ${m.message}`),
+      ...thread.map((m) => `[${stamp(m.created_at)}] ${m.sender === 'bot' ? 'JAAD Virtual Assistant' : m.sender === 'agent' ? 'JAAD Support' : displayName(selected)}: ${m.message}`),
       '',
       'End of transcript.',
     ];
@@ -204,7 +234,7 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `JAAD-chat-${(selected.customer_name || 'customer').replace(/[^a-z0-9-_]+/gi, '-')}-${selected.id.slice(0, 8)}.txt`;
+    a.download = `JAAD-chat-${displayName(selected).replace(/[^a-z0-9-_]+/gi, '-')}-${selected.id.slice(0, 8)}.txt`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -228,7 +258,7 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
           {(['Open', 'Pending', 'Resolved'] as const).map((s) => (
             <button key={s} type="button" onClick={() => {
               setFilter(s);
-              if (!chats.some((c) => c.id === selectedId && c.status === s)) setSelectedId(chats.find((c) => c.status === s)?.id ?? null);
+              if (!chats.some((c) => c.id === selectedId && c.status === s)) setSelectedId(null);
             }}
               className={`min-w-0 rounded-lg px-1.5 py-2.5 text-center text-xs font-semibold transition-colors ${filter === s ? 'bg-red-600 text-white shadow-sm' : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700'}`}>
               <span>{s} ({counts[s]})</span>
@@ -246,18 +276,25 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
         <div className="min-h-0 flex-1 overflow-y-auto">
           {filtered.length === 0 && <div className="p-6 text-center text-xs text-neutral-400">No {filter.toLowerCase()} chats</div>}
           {filtered.map((c) => {
-            const lastMessage = displayedMessages.filter((m) => m.chat_id === c.id).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
+            const lastMessage = latest.get(c.id);
+            const label = displayName(c);
+            const registered = c.source === 'Registered Customer';
             return <button key={c.id} type="button" onClick={() => { setSelectedId(c.id); setError(null); }}
               className={`block w-full border-b border-neutral-100 px-3.5 py-3 text-left transition-colors dark:border-neutral-800 ${selectedId === c.id ? 'border-l-[3px] border-l-red-600 bg-red-50/70 dark:bg-red-950/25' : 'hover:bg-neutral-50 dark:hover:bg-neutral-900'}`}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <ChatAvatar name={c.customer_name || 'Website visitor'}/>
-                  <span className="flex min-w-0 items-center gap-1 text-sm font-semibold text-neutral-900 dark:text-neutral-100"><span className="min-w-0 truncate" title={c.customer_name}>{c.customer_name || 'Website visitor'}</span>{c.source === 'Registered Customer' && <ChatIdentityBadge badge={c.badge_color}/>}</span>
+              <div className="flex items-start gap-3">
+                <ChatAvatar name={label} size="header"/>
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-center gap-1 text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                    <span className="truncate" title={label}>{label}</span>
+                    {registered && <ChatIdentityBadge badge={c.badge_color}/>}
+                  </div>
+                  <div className="mt-1 truncate text-xs text-neutral-500">{preview(lastMessage?.message)}</div>
+                  <div className="mt-1 flex min-w-0 flex-wrap items-center justify-between gap-x-2 text-[10px] text-neutral-400">
+                    <span className="font-medium">{registered ? chatBadgeLabel(c.badge_color) || 'Registered' : 'Website visitor'}</span>
+                    <span>{stamp(lastMessage?.created_at ?? c.created_at)}</span>
+                  </div>
                 </div>
-                <span className="shrink-0 text-[10px] text-neutral-400">{stamp(lastMessage?.created_at ?? c.created_at)}</span>
               </div>
-              <div className="mt-1 truncate text-xs text-neutral-500">{lastMessage?.message || c.customer_email || c.customer_phone || 'New conversation'}</div>
-              <div className="mt-1 truncate text-[10px] text-neutral-400">{c.customer_email || c.customer_phone || 'Website chat'} · Started {stamp(c.created_at)}</div>
             </button>;
           })}
         </div>
@@ -266,10 +303,10 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
       <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-white dark:bg-neutral-950">
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-neutral-200 px-3 py-2.5 dark:border-neutral-800">
           <div className="flex min-w-0 items-center gap-3">
-            {selected && <ChatAvatar name={selected.customer_name || 'Customer'} size="header"/>}
+            {selected && <ChatAvatar name={displayName(selected)} size="header"/>}
             <div className="min-w-0">
-              <div className="flex min-w-0 items-center gap-1 text-sm font-semibold text-neutral-900 dark:text-neutral-100"><span className="truncate" title={selected?.customer_name}>{selected?.customer_name || 'Customer Support'}</span>{selected?.source === 'Registered Customer' && <ChatIdentityBadge badge={selected.badge_color}/>}</div>
-              <div className="flex items-center gap-1.5 truncate text-xs text-neutral-500">{selected && <span className="h-2 w-2 rounded-full bg-emerald-500" />}<span className="truncate">{selected ? [selected.customer_email, selected.customer_phone].filter(Boolean).join(' · ') || 'Online' : 'Select a conversation from the list'}</span></div>
+              <div className="flex min-w-0 items-center gap-1 text-sm font-semibold text-neutral-900 dark:text-neutral-100"><span className="truncate" title={displayName(selected)}>{displayName(selected)}</span>{selected?.source === 'Registered Customer' && <ChatIdentityBadge badge={selected.badge_color}/>}</div>
+              <div className="flex items-center gap-1.5 truncate text-xs text-neutral-500">{selected && <span className="h-2 w-2 rounded-full bg-emerald-500" />}<span className="truncate">{selected ? selected.source === 'Registered Customer' ? chatBadgeLabel(selected.badge_color) || 'Registered company' : [selected.customer_email, selected.customer_phone].filter(Boolean).join(' · ') || 'Website visitor' : 'Select a conversation from the list'}</span></div>
             </div>
             {selected && <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-neutral-500"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: STATUS_COLORS[selected.status] ?? '#888' }} />{selected.status}</span>}
           </div>
@@ -292,9 +329,9 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
           {selected && <div className="flex min-h-full flex-col justify-end gap-3">
             {thread.map((m) => {
               const mine = m.sender === 'agent' || m.sender === 'bot';
-              const name = m.sender === 'bot' ? 'JAAD Virtual Assistant' : m.sender === 'agent' ? 'JAAD Support' : selected.customer_name || 'Website visitor';
+              const name = m.sender === 'bot' ? 'JAAD Virtual Assistant' : m.sender === 'agent' ? 'JAAD Support' : displayName(selected);
               const badge = m.sender === 'agent' && selected.source === 'Registered Customer' ? 'official' : !mine && selected.source === 'Registered Customer' ? selected.badge_color : null;
-              return <ChatMessage key={m.id} mine={mine} name={name} badge={badge}>
+              return <ChatMessage key={m.id} mine={mine} name={name} badge={badge} officialSupport={m.sender === 'agent'}>
                 {selected.source === 'Registered Customer' ? <RegisteredSupportVoiceMessage messageId={m.id} message={m.message} /> : <MessageContent message={m.message} />}
                 <div className={`mt-1.5 text-[10px] ${mine ? 'text-red-100' : 'text-neutral-500 dark:text-neutral-400'}`}>{m.id.startsWith('pending-') ? 'Sending...' : stamp(m.created_at)}</div>
               </ChatMessage>;
