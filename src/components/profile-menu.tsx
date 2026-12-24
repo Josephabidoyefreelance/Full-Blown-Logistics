@@ -152,6 +152,33 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
     }
   }
 
+  async function removeCustomerLogo() {
+    if (portal !== 'customer' || busy || !canEditWorkspace || !customerId) return;
+    if (!window.confirm('Remove the company image from your workspace and chats?')) return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await fetch(settingsEndpoint, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ company_id: customerId, logo_path: null }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.ok || result.company_id !== customerId || result.logo_url !== '') {
+        throw new Error('Company image removal could not be confirmed. Please reload and retry.');
+      }
+      update('logo_url', '');
+      setSignedLogoUrl('');
+      window.dispatchEvent(new CustomEvent('jaad:customer-logo-updated', {
+        detail: { companyId: customerId, logoUrl: '' },
+      }));
+      setMessage('Company image removed.');
+      router.refresh();
+    } catch {
+      setError('Company image removal could not be confirmed. Please reload and retry.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function uploadLogo(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = ''; // Selecting the same image twice should still trigger upload
@@ -350,6 +377,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl, work
             <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-red-50 text-sm font-bold text-red-700 dark:bg-red-950 dark:text-red-200"><SafeAvatar key={signedLogoUrl || "initials"} src={signedLogoUrl} initials={initials} contain /></div>
             <div className="min-w-0 flex-1"><div className="font-semibold">{settings.company_name || 'Your company / workspace'}</div><div className="truncate text-xs text-neutral-500">{email} · {role}</div></div>
             <label className="cursor-pointer rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800">Upload logo<input type="file" disabled={busy || !canEditWorkspace} accept={IMAGE_ACCEPT} className="hidden" onChange={uploadLogo} /></label>
+            {portal === 'customer' && canEditWorkspace && settings.logo_url && <button type="button" disabled={busy} onClick={removeCustomerLogo} className="rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-neutral-600 dark:hover:bg-neutral-800">Remove image</button>}
           </div>
           <form onSubmit={save} className="space-y-5">
             <div><h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-neutral-500">Personal details</h3><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

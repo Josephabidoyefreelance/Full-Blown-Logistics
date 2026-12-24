@@ -1,6 +1,6 @@
 'use client';
 
-import { ChatAvatar, ChatMessage, ChatSendButton, ChatIdentityBadge, chatBadgeLabel, chatBadgePriority } from '@/components/jaad-chat-presentation';
+import { ChatAvatar, ChatMessage, ChatSendButton, ChatIdentityBadge, chatBadgeLabel, chatBadgePriority, chatAvatarUrl, useChatAvatarRevision } from '@/components/jaad-chat-presentation';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
@@ -60,6 +60,9 @@ function stamp(value?: string | null) {
 }
 
 export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; messages: Message[] }) {
+  const avatarRevision = useChatAvatarRevision();
+  const avatar = (chat?: Chat | null) => chat?.source === 'Registered Customer'
+    ? chatAvatarUrl('internal', { kind: 'support', chat: chat.id }, avatarRevision) : null;
   const [filter, setFilter] = useState<ChatStatus>('Open');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -282,7 +285,7 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
             return <button key={c.id} type="button" onClick={() => { setSelectedId(c.id); setError(null); }}
               className={`block w-full border-b border-neutral-100 px-3.5 py-3 text-left transition-colors dark:border-neutral-800 ${selectedId === c.id ? 'border-l-[3px] border-l-red-600 bg-red-50/70 dark:bg-red-950/25' : 'hover:bg-neutral-50 dark:hover:bg-neutral-900'}`}>
               <div className="flex items-start gap-3">
-                <ChatAvatar name={label} size="header"/>
+                <ChatAvatar name={label} size="header" avatarUrl={avatar(c)}/>
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-1 text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                     <span className="truncate" title={label}>{label}</span>
@@ -303,7 +306,7 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
       <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-white dark:bg-neutral-950">
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-neutral-200 px-3 py-2.5 dark:border-neutral-800">
           <div className="flex min-w-0 items-center gap-3">
-            {selected && <ChatAvatar name={displayName(selected)} size="header"/>}
+            {selected && <ChatAvatar name={displayName(selected)} size="header" avatarUrl={avatar(selected)}/>}
             <div className="min-w-0">
               <div className="flex min-w-0 items-center gap-1 text-sm font-semibold text-neutral-900 dark:text-neutral-100"><span className="truncate" title={displayName(selected)}>{displayName(selected)}</span>{selected?.source === 'Registered Customer' && <ChatIdentityBadge badge={selected.badge_color}/>}</div>
               <div className="flex items-center gap-1.5 truncate text-xs text-neutral-500">{selected && <span className="h-2 w-2 rounded-full bg-emerald-500" />}<span className="truncate">{selected ? selected.source === 'Registered Customer' ? chatBadgeLabel(selected.badge_color) || 'Registered company' : [selected.customer_email, selected.customer_phone].filter(Boolean).join(' · ') || 'Website visitor' : 'Select a conversation from the list'}</span></div>
@@ -331,7 +334,7 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
               const mine = m.sender === 'agent' || m.sender === 'bot';
               const name = m.sender === 'bot' ? 'JAAD Virtual Assistant' : m.sender === 'agent' ? 'JAAD Support' : displayName(selected);
               const badge = m.sender === 'agent' && selected.source === 'Registered Customer' ? 'official' : !mine && selected.source === 'Registered Customer' ? selected.badge_color : null;
-              return <ChatMessage key={m.id} mine={mine} name={name} badge={badge} officialSupport={m.sender === 'agent'}>
+              return <ChatMessage key={m.id} mine={mine} name={name} badge={badge} officialSupport={m.sender === 'agent'} avatarUrl={mine ? null : avatar(selected)}>
                 {selected.source === 'Registered Customer' ? <RegisteredSupportVoiceMessage messageId={m.id} message={m.message} /> : <MessageContent message={m.message} />}
                 <div className={`mt-1.5 text-[10px] ${mine ? 'text-red-100' : 'text-neutral-500 dark:text-neutral-400'}`}>{m.id.startsWith('pending-') ? 'Sending...' : stamp(m.created_at)}</div>
               </ChatMessage>;

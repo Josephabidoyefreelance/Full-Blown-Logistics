@@ -1,6 +1,6 @@
 'use client';
 
-import { ChatAvatar, ChatMessage, ChatSendButton, ChatIdentityBadge } from '@/components/jaad-chat-presentation';
+import { ChatAvatar, ChatMessage, ChatSendButton, ChatIdentityBadge, chatAvatarUrl, useChatAvatarRevision } from '@/components/jaad-chat-presentation';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readJaadSupport, sendJaadSupport, sendJaadSupportVoice, sendJaadSupportFile } from './actions';
@@ -23,7 +23,9 @@ type Chat = {
 
 import type { ChatBadge } from '@/components/jaad-chat-presentation';
 
-export default function JaadSupportPanel({ companyName, companyBadge }: { companyName: string; companyBadge: ChatBadge }) {
+export default function JaadSupportPanel({ companyId, companyName, companyBadge }: { companyId: string; companyName: string; companyBadge: ChatBadge }) {
+  const avatarRevision = useChatAvatarRevision();
+  const avatarUrl = chatAvatarUrl('customer', { kind: 'support', company: companyId }, avatarRevision);
   const [chats, setChats] = useState<Chat[]>([]);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState<string | null>(null);
@@ -183,7 +185,7 @@ export default function JaadSupportPanel({ companyName, companyBadge }: { compan
             {chat.messages.map(message => {
               const mine = message.sender === 'customer';
               const name = mine ? companyName : message.sender === 'bot' ? 'JAAD Virtual Assistant' : 'JAAD Support';
-              return <ChatMessage key={message.id} name={name} mine={mine} badge={mine ? companyBadge : message.sender === 'agent' ? 'official' : null} officialSupport={message.sender === 'agent'}>
+              return <ChatMessage key={message.id} name={name} mine={mine} badge={mine ? companyBadge : message.sender === 'agent' ? 'official' : null} officialSupport={message.sender === 'agent'} avatarUrl={mine ? avatarUrl : null}>
                 <RegisteredSupportVoiceMessage messageId={message.id} message={message.message} />
                 <div className="mt-1 text-[10px] opacity-70">{new Date(message.created_at).toLocaleTimeString()}</div>
               </ChatMessage>;
@@ -192,7 +194,7 @@ export default function JaadSupportPanel({ companyName, companyBadge }: { compan
         ))}
 
         {pending && (
-          <ChatMessage name={companyName} mine badge={companyBadge}>
+          <ChatMessage name={companyName} mine badge={companyBadge} avatarUrl={avatarUrl}>
             {pending}
             <div className="mt-1 text-xs opacity-70">Sending...</div>
           </ChatMessage>

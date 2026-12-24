@@ -88,9 +88,9 @@ export default async function SupportPage({
         </>
       )}
 
-      {view === 'jaad-support' && <JaadSupportPanel key={tenant.companyId} companyName={tenant.companyName} companyBadge={tenant.isTrial ? 'trial' : ({basic: 'blue', standard: 'pink', business: 'purple', premium: 'gold'} as const)[tenant.planCode]} />}
+      {view === 'jaad-support' && <JaadSupportPanel key={tenant.companyId} companyId={tenant.companyId} companyName={tenant.companyName} companyBadge={tenant.isTrial ? 'trial' : ({basic: 'blue', standard: 'pink', business: 'purple', premium: 'gold'} as const)[tenant.planCode]} />}
       {view === 'teamchat' && (
-        <JaadTeamsChat key={tenant.companyId} companyId={tenant.companyId} />
+        <JaadTeamsChat key={tenant.companyId} companyId={tenant.companyId} portal="customer" />
       )}
 
       </div>

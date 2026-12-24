@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+'use client';
+
+import { useEffect, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 
 export type ChatBadge = 'blue' | 'pink' | 'purple' | 'gold' | 'registered' | 'official' | 'trial';
@@ -55,10 +57,44 @@ export function chatInitials(name?: string | null) {
     .map(part => Array.from(part)[0]?.toUpperCase() ?? '').join('') || '?';
 }
 
-export function ChatAvatar({ name, size = 'message', officialSupport = false }: {
+// Refresh once per visible panel, not once per message. A new URL resets
+// failed images and rechecks authorization and current storage metadata.
+export function useChatAvatarRevision() {
+  const [revision, setRevision] = useState('initial');
+  useEffect(() => {
+    const refresh = () => {
+      if (!document.hidden) setRevision(String(Date.now()));
+    };
+    const timer = window.setInterval(refresh, 60000);
+    const events = ['jaad:customer-logo-updated', 'jaad:workspace-preferences-updated', 'focus', 'pageshow'];
+    for (const event of events) window.addEventListener(event, refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      for (const event of events) window.removeEventListener(event, refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  return revision;
+}
+
+export function chatAvatarUrl(portal: 'internal' | 'customer', identity: Record<string, string>, revision: string) {
+  return `/api/${portal}/chat-avatar?${new URLSearchParams({ ...identity, rev: revision })}`;
+}
+
+function Photo({ src, name }: { src: string; name?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return <Image src={src} alt={name ? `${name} image` : ''} width={40} height={40}
+    unoptimized loading="lazy" onError={() => setFailed(true)}
+    className="absolute inset-0 h-full w-full rounded-full bg-white object-cover" />;
+}
+
+export function ChatAvatar({ name, size = 'message', officialSupport = false, avatarUrl }: {
   name?: string | null;
   size?: 'message' | 'header';
   officialSupport?: boolean;
+  avatarUrl?: string | null;
 }) {
   const dimensions = size === 'header' ? 'h-10 w-10 text-xs' : 'h-9 w-9 text-xs';
   // The caller explicitly sets this only for JAAD Support, never because
@@ -77,17 +113,21 @@ export function ChatAvatar({ name, size = 'message', officialSupport = false }: 
       </span>
     );
   }
-  return <span aria-hidden="true" title={name || undefined} className={`grid shrink-0 place-items-center rounded-full bg-red-100 font-semibold text-red-700 dark:bg-red-950 dark:text-red-300 ${dimensions}`}>{chatInitials(name)}</span>;
+  const safe = avatarUrl && /^\/api\/(internal|customer)\/chat-avatar\?/.test(avatarUrl) ? avatarUrl : null;
+  return <span title={name || undefined} className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-red-100 font-semibold text-red-700 dark:bg-red-950 dark:text-red-300 ${dimensions}`}>
+    <span aria-hidden="true">{chatInitials(name)}</span>
+    {safe && <Photo key={safe} src={safe} name={name}/>}
+  </span>;
 }
 
 export function ChatSendButton({ disabled, pending = false }: { disabled: boolean; pending?: boolean }) {
   return <button type="submit" disabled={disabled} className="inline-flex h-11 min-h-11 shrink-0 items-center justify-center rounded-xl bg-red-600 px-5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50">{pending ? 'Sending…' : 'Send'}</button>;
 }
 
-export function ChatMessage({ name, mine, badge, officialSupport = false, children }: { name: string; mine: boolean; badge?: ChatBadge | null; officialSupport?: boolean; children: ReactNode }) {
+export function ChatMessage({ name, mine, badge, officialSupport = false, avatarUrl, children }: { name: string; mine: boolean; badge?: ChatBadge | null; officialSupport?: boolean; avatarUrl?: string | null; children: ReactNode }) {
   return (
     <div className={`flex w-full items-end gap-2.5 ${mine ? 'flex-row-reverse' : ''}`}>
-      <ChatAvatar name={name} officialSupport={officialSupport}/>
+      <ChatAvatar name={name} officialSupport={officialSupport} avatarUrl={avatarUrl}/>
       <div className={`flex min-w-0 max-w-[calc(100%-2.75rem)] flex-col sm:max-w-[78%] ${mine ? 'items-end' : 'items-start'}`}>
         <div className="mb-1 flex max-w-full items-center gap-1 px-1 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
           <span className="truncate" title={name}>{name}</span><ChatIdentityBadge badge={badge}/>

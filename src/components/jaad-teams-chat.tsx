@@ -1,6 +1,6 @@
 'use client';
 
-import { ChatAvatar, ChatMessage, ChatSendButton } from '@/components/jaad-chat-presentation';
+import { ChatAvatar, ChatMessage, ChatSendButton, chatAvatarUrl, useChatAvatarRevision } from '@/components/jaad-chat-presentation';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -13,13 +13,14 @@ type Opened = { general_id: string; user_id: string; is_admin: boolean };
 type Db = ReturnType<typeof createClient>;
 const button = 'rounded-md border border-neutral-200 px-3 py-2 text-xs font-medium hover:bg-neutral-50 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-900';
 const field = 'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm outline-none focus:border-red-400 dark:border-neutral-700 dark:bg-neutral-900';
-const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(p => p[0]?.toUpperCase()).join('') || '?';
 const time = (s: string) => new Date(s).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
 const unique = <T extends { id: string }>(list: T[]) => [...new Map(list.map(x => [x.id, x])).values()];
 const memberLabel = (m: Member) => m.display_name + ' · ' + m.user_id.slice(0, 8);
 const failure = 'The request could not be completed. Refresh Teams Chat or sign in again if your access has changed.';
 
-export default function JaadTeamsChat({ companyId }: { companyId: string }) {
+export default function JaadTeamsChat({ companyId, portal = 'internal' }: { companyId: string; portal?: 'customer' | 'internal' }) {
+  const avatarRevision = useChatAvatarRevision();
+  const memberAvatar = (id?: string | null) => id ? chatAvatarUrl(portal, { kind: 'team', company: companyId, member: id }, avatarRevision) : null;
   // The parent keys this component to the selected company. All RPCs recheck
   // the signed-in user, company and conversation independently.
   const supabase = useMemo(() => createClient(), []);
@@ -164,7 +165,7 @@ export default function JaadTeamsChat({ companyId }: { companyId: string }) {
   const threadButton = (thread: Thread) => (
     <button type="button" key={thread.id} disabled={busy} onClick={() => selectThread(thread)}
       className={`mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left ${active?.id === thread.id ? 'bg-red-50 ring-1 ring-red-100 dark:bg-red-950/30 dark:ring-red-900' : 'hover:bg-neutral-50 dark:hover:bg-neutral-900'}`}>
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-red-100 text-xs font-semibold text-red-600">{thread.conversation_type === 'direct' ? initials(thread.name) : '#'}</span>
+      {thread.conversation_type === 'direct' ? <ChatAvatar name={thread.name} avatarUrl={memberAvatar(thread.peer_id)}/> : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-red-100 text-xs font-semibold text-red-600">#</span>}
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{thread.name}</span><span className="block truncate text-xs text-neutral-500">{thread.conversation_type === 'general' ? 'Message the whole team' : thread.conversation_type === 'group' ? 'Group conversation' : 'Direct message'}</span></span>
     </button>
   );
@@ -185,7 +186,7 @@ export default function JaadTeamsChat({ companyId }: { companyId: string }) {
           {visibleThreads.map(threadButton)}
           {moreThreads && <button disabled={busy} className={button} onClick={() => void perform(async () => {await loadThreads(threads.length);})}>More conversations</button>}
           <p className="px-3 py-2 text-[11px] font-bold uppercase text-neutral-500">Direct messages</p>
-          {members.map(m => <button type="button" disabled={busy} key={m.user_id} onClick={() => startDirect(m)} className="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left hover:bg-neutral-50 disabled:opacity-50 dark:hover:bg-neutral-900"><ChatAvatar name={m.display_name}/><span className="min-w-0"><span className="block truncate text-sm font-semibold">{m.display_name}</span><span className="block truncate text-xs text-neutral-500">{m.user_id.slice(0, 8)}</span></span></button>)}
+          {members.map(m => <button type="button" disabled={busy} key={m.user_id} onClick={() => startDirect(m)} className="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left hover:bg-neutral-50 disabled:opacity-50 dark:hover:bg-neutral-900"><ChatAvatar name={m.display_name} avatarUrl={memberAvatar(m.user_id)}/><span className="min-w-0"><span className="block truncate text-sm font-semibold">{m.display_name}</span><span className="block truncate text-xs text-neutral-500">{m.user_id.slice(0, 8)}</span></span></button>)}
           {!members.length && <p className="px-3 py-4 text-xs text-neutral-500">No active teammates match. Invited staff appear after accepting their account.</p>}
           {moreMembers && <button disabled={busy} className={button} onClick={() => void perform(async () => {
             const q = search; const rows = await directory(q, members.length);
@@ -198,7 +199,7 @@ export default function JaadTeamsChat({ companyId }: { companyId: string }) {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
-          <div className="min-w-0"><h2 className="truncate text-sm font-bold">{active?.name ?? 'Teams Chat'}</h2><p className="text-xs text-neutral-500">{active?.conversation_type === 'general' ? 'Message the whole team' : active?.conversation_type === 'group' ? 'Group conversation' : 'Direct message'}</p></div>
+          <div className="flex min-w-0 items-center gap-2">{active?.conversation_type === 'direct' && <ChatAvatar name={active.name} size="header" avatarUrl={memberAvatar(active.peer_id)}/>}<div className="min-w-0"><h2 className="truncate text-sm font-bold">{active?.name ?? 'Teams Chat'}</h2><p className="text-xs text-neutral-500">{active?.conversation_type === 'general' ? 'Message the whole team' : active?.conversation_type === 'group' ? 'Group conversation' : 'Direct message'}</p></div></div>
           <div className="flex flex-wrap gap-2">
             {opened.is_admin && active?.conversation_type === 'group' && <button disabled={busy} className={button} onClick={() => void perform(async () => {await readGroup(active.id); setGroupMode('manage');})}>Manage members</button>}
             <button className={button} disabled={busy} onClick={() => void perform(async () => {await loadThreads(); const rows = await directory(search); setMembers(rows); setMoreMembers(rows.length === 100);})}>Refresh list</button>
@@ -213,14 +214,14 @@ export default function JaadTeamsChat({ companyId }: { companyId: string }) {
             {members.map(m => <label key={m.user_id} className="flex items-center gap-2 border-b border-neutral-100 py-2 text-sm dark:border-neutral-800"><input type="checkbox" checked={selected.some(x => x.user_id === m.user_id)} disabled={busy} onChange={e => setSelected(old => e.target.checked ? [...old, m] : old.filter(x => x.user_id !== m.user_id))}/>{memberLabel(m)}</label>)}
             <button className="mt-4 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy || !groupName.trim()} onClick={createGroup}>Create group</button></>}
           {groupMode === 'manage' && <><p className="my-3 text-xs text-neutral-500">Current members</p>{groupMembers.map(m => <div key={m.user_id} className="flex items-center justify-between gap-2 border-b py-2 text-sm dark:border-neutral-800"><span>{memberLabel(m)}</span>{m.user_id !== opened.user_id && <button className={button} disabled={busy} onClick={() => changeGroup(m, false)}>Remove</button>}</div>)}<p className="my-3 text-xs text-neutral-500">Add from the staff list</p>{members.filter(m => !groupMembers.some(x => x.user_id===m.user_id)).map(m => <div key={m.user_id} className="flex items-center justify-between gap-2 border-b py-2 text-sm dark:border-neutral-800"><span>{memberLabel(m)}</span><button className={button} disabled={busy} onClick={() => changeGroup(m, true)}>Add</button></div>)}</>}
-        </div> : active ? <ChatHistory key={active.id} db={supabase} companyId={companyId} thread={active} userId={opened.user_id} members={members} /> : <p className="p-4 text-sm text-neutral-500">Choose a conversation.</p>}
+        </div> : active ? <ChatHistory key={active.id} db={supabase} companyId={companyId} thread={active} userId={opened.user_id} members={members} portal={portal} avatarRevision={avatarRevision} /> : <p className="p-4 text-sm text-neutral-500">Choose a conversation.</p>}
       </div>
     </section>
   );
   return floating && mounted ? createPortal(panel, document.body) : panel;
 }
 
-function ChatHistory({ db, companyId, thread, userId, members }: { db: Db; companyId: string; thread: Thread; userId: string; members: Member[] }) {
+function ChatHistory({ db, companyId, thread, userId, members, portal, avatarRevision }: { db: Db; companyId: string; thread: Thread; userId: string; members: Member[]; portal: 'customer' | 'internal'; avatarRevision: string }) {
   const [latest, setLatest] = useState<Message[]>([]);
   const [older, setOlder] = useState<Message[]>([]);
   const [legacy, setLegacy] = useState<Message[]>([]);
@@ -347,7 +348,7 @@ function ChatHistory({ db, companyId, thread, userId, members }: { db: Db; compa
       {!loading&&!denied&&messages.length===0&&<p className="mt-8 text-center text-sm text-neutral-500">No messages yet. Start the conversation.</p>}
       {!denied && <div className="space-y-4">{messages.map(m=>{
         const mine=m.sender_id===userId;
-        return <ChatMessage key={m.id} mine={mine} name={m.sender_name || 'Company member'}>
+        return <ChatMessage key={m.id} mine={mine} name={m.sender_name || 'Company member'} avatarUrl={m.sender_id ? chatAvatarUrl(portal, { kind: 'team', company: companyId, member: m.sender_id }, avatarRevision) : null}>
           <div className="whitespace-pre-wrap break-words">{m.body}</div>
           <div className="mt-1 text-[10px] opacity-70">{time(m.created_at)} {mine&&(peerRead&&Date.parse(peerRead)>=Date.parse(m.created_at)?'✓✓':'✓')}</div>
         </ChatMessage>;

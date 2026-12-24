@@ -48,6 +48,9 @@ export async function PATCH(request: Request) {
     input = parsed as Record<string, unknown>;
   } catch { return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400, headers: NO_CACHE }); }
   const { workspace, settings } = current;
+  if ('company_id' in input && input.company_id !== workspace.company.id) {
+    return NextResponse.json({ error: 'The selected workspace changed. Reload before editing its image.' }, { status: 409, headers: NO_CACHE });
+  }
   const companyName = String(input.company_name ?? settings.company_name).trim();
   const currency = String(input.currency ?? settings.currency ?? 'NGN').trim().toUpperCase();
   const taxRate = Number(input.tax_rate ?? settings.tax_rate ?? 7.5);
