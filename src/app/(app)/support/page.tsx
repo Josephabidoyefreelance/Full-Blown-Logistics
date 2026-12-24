@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { PrioritySwitch, TicketStatusSwitch } from './switches';
 import LiveChatPanel from './live-chat-panel';
 import { readPublicVisitorChats } from '@/lib/security/visitor-support';
+import { normalizeRegisteredBadge } from '@/lib/security/registered-support-chat-badges';
 import EmailPanel from './email-panel';
 import SmsPanel from './sms-panel';
 import CallPanel from './call-panel';
@@ -76,7 +77,8 @@ export default async function SupportPage({
 
       return {
         ...chat,
-        badge_color: error ? null : data
+        source: 'Registered Customer',
+        badge_color: normalizeRegisteredBadge(error ? null : data)
       };
     })
   );

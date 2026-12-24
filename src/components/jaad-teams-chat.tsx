@@ -1,5 +1,7 @@
 'use client';
 
+import { ChatAvatar, ChatMessage, ChatSendButton } from '@/components/jaad-chat-presentation';
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { createClient } from '@/lib/supabase/client';
@@ -183,7 +185,7 @@ export default function JaadTeamsChat({ companyId }: { companyId: string }) {
           {visibleThreads.map(threadButton)}
           {moreThreads && <button disabled={busy} className={button} onClick={() => void perform(async () => {await loadThreads(threads.length);})}>More conversations</button>}
           <p className="px-3 py-2 text-[11px] font-bold uppercase text-neutral-500">Direct messages</p>
-          {members.map(m => <button type="button" disabled={busy} key={m.user_id} onClick={() => startDirect(m)} className="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left hover:bg-neutral-50 disabled:opacity-50 dark:hover:bg-neutral-900"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-neutral-100 text-xs font-semibold dark:bg-neutral-800">{initials(m.display_name)}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{m.display_name}</span><span className="block truncate text-xs text-neutral-500">{m.user_id.slice(0, 8)}</span></span></button>)}
+          {members.map(m => <button type="button" disabled={busy} key={m.user_id} onClick={() => startDirect(m)} className="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left hover:bg-neutral-50 disabled:opacity-50 dark:hover:bg-neutral-900"><ChatAvatar name={m.display_name}/><span className="min-w-0"><span className="block truncate text-sm font-semibold">{m.display_name}</span><span className="block truncate text-xs text-neutral-500">{m.user_id.slice(0, 8)}</span></span></button>)}
           {!members.length && <p className="px-3 py-4 text-xs text-neutral-500">No active teammates match. Invited staff appear after accepting their account.</p>}
           {moreMembers && <button disabled={busy} className={button} onClick={() => void perform(async () => {
             const q = search; const rows = await directory(q, members.length);
@@ -345,11 +347,10 @@ function ChatHistory({ db, companyId, thread, userId, members }: { db: Db; compa
       {!loading&&!denied&&messages.length===0&&<p className="mt-8 text-center text-sm text-neutral-500">No messages yet. Start the conversation.</p>}
       {!denied && <div className="space-y-4">{messages.map(m=>{
         const mine=m.sender_id===userId;
-        return <div key={m.id} className={`flex ${mine?'justify-end':'justify-start'}`}><div className={`flex max-w-[min(78%,640px)] flex-col ${mine?'items-end':'items-start'}`}>
-          {!mine&&<span className="mb-1 px-1 text-xs font-semibold text-neutral-600 dark:text-neutral-300">{m.sender_name}</span>}
-          <div className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-6 shadow-sm ${mine?'rounded-br-md bg-red-600 text-white':'rounded-bl-md border border-neutral-200 bg-white text-neutral-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100'}`}>{m.body}</div>
-          <span className="mt-1 px-1 text-[10px] text-neutral-400">{time(m.created_at)} {mine&&(peerRead&&Date.parse(peerRead)>=Date.parse(m.created_at)?'✓✓':'✓')}</span>
-        </div></div>;
+        return <ChatMessage key={m.id} mine={mine} name={m.sender_name || 'Company member'}>
+          <div className="whitespace-pre-wrap break-words">{m.body}</div>
+          <div className="mt-1 text-[10px] opacity-70">{time(m.created_at)} {mine&&(peerRead&&Date.parse(peerRead)>=Date.parse(m.created_at)?'✓✓':'✓')}</div>
+        </ChatMessage>;
       })}</div>}
       <div ref={bottom}/>
     </div>
@@ -357,7 +358,7 @@ function ChatHistory({ db, companyId, thread, userId, members }: { db: Db; compa
       {mention!==null && <div className="absolute bottom-full left-3 z-10 max-h-40 w-60 overflow-auto rounded-lg border bg-white p-2 shadow dark:border-neutral-700 dark:bg-neutral-900">{members.filter(m=>m.display_name.toLowerCase().includes(mention.toLowerCase())).slice(0,6).map(m=><button key={m.user_id} className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800" onClick={()=>{setDraft(d=>d.slice(0,d.lastIndexOf('@'))+'@'+m.display_name+' ');setMention(null);input.current?.focus();}}>{m.display_name}</button>)}</div>}
       <form className="flex items-end gap-2" onSubmit={e=>{e.preventDefault();void send();}}>
         <textarea ref={input} value={draft} disabled={sending||denied||loading} maxLength={10000} rows={2} className={field+' resize-none'} placeholder="Type a message…" aria-label="Message" onChange={e=>{const value=e.target.value;setDraft(value);const match=value.match(/(?:^|\s)@([^\s]*)$/);setMention(match?match[1]:null);}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send();}}}/>
-        <button type="submit" disabled={sending||denied||loading||!draft.trim()} className="rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">{sending?'Working…':'Send'}</button>
+        <ChatSendButton disabled={sending||denied||loading||!draft.trim()} pending={sending}/>
       </form>
       <p className="mt-1 text-[10px] text-neutral-500">Text chat · private file attachments remain disabled.</p>
     </div>

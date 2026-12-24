@@ -1,6 +1,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { PrioritySwitch, TicketStatusSwitch } from './switches';
 import LiveChatPanel from './live-chat-panel';
+import { readPublicVisitorChats } from '@/lib/security/visitor-support';
+import { normalizeRegisteredBadge } from '@/lib/security/registered-support-chat-badges';
 import EmailPanel from './email-panel';
 import SmsPanel from './sms-panel';
 import CallPanel from './call-panel';
@@ -43,6 +45,45 @@ export default async function SupportPage({
   const chatMessages = view === 'livechat'
     ? await supabase.from('live_chat_messages').select('id, chat_id, sender, message, created_at').order('created_at', { ascending: true })
     : null;
+
+  const publicVisitors = view === 'livechat'
+    ? await readPublicVisitorChats()
+    : { chats: [], messages: [] };
+
+  const registeredSupport = view === 'livechat'
+    ? await supabase.rpc('jaad_registered_support_admin_read')
+    : null;
+
+  if (registeredSupport?.error) {
+    console.error('[REGISTERED-SUPPORT-INBOX]', registeredSupport.error.code);
+  }
+
+  const registeredChats = Array.isArray(registeredSupport?.data)
+    ? registeredSupport.data
+    : [];
+
+  const registeredChatsWithBadges = await Promise.all(
+    registeredChats.map(async (chat: any) => {
+      const { data, error } = await supabase.rpc(
+        'jaad_registered_support_badge',
+        { p_chat_id: chat.id }
+      );
+
+      if (error) {
+        console.error('[REGISTERED-BADGE]', error.code);
+      }
+
+      return {
+        ...chat,
+        source: 'Registered Customer',
+        badge_color: normalizeRegisteredBadge(error ? null : data)
+      };
+    })
+  );
+
+  const registeredMessages = registeredChats.flatMap(
+    (chat: any) => Array.isArray(chat.messages) ? chat.messages : []
+  );
 
   const emails = view === 'email'
     ? await supabase.from('support_emails').select('id, to_address, from_address, subject, body, status, direction, read, created_at, scheduled_at, attachments').order('created_at', { ascending: false })
@@ -120,7 +161,7 @@ export default async function SupportPage({
       )}
 
       {view === 'livechat' && (
-        <LiveChatPanel chats={chats?.data ?? []} messages={chatMessages?.data ?? []} />
+        <LiveChatPanel chats={[...registeredChatsWithBadges.map(({ messages: _messages, ...chat }: any) => chat), ...(publicVisitors.chats ?? []), ...(chats?.data ?? [])]} messages={[...registeredMessages, ...(publicVisitors.messages ?? []), ...(chatMessages?.data ?? [])]} />
       )}
 
       {view === 'email' && <EmailPanel emails={emails?.data ?? []} />}

@@ -1,5 +1,7 @@
 'use client';
 
+import { ChatAvatar, ChatMessage, ChatSendButton, ChatIdentityBadge } from '@/components/jaad-chat-presentation';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readJaadSupport, sendJaadSupport, sendJaadSupportVoice, sendJaadSupportFile } from './actions';
 import RegisteredSupportVoiceMessage from '@/app/registered-support-voice-message';
@@ -19,7 +21,9 @@ type Chat = {
   messages: Message[];
 };
 
-export default function JaadSupportPanel() {
+import type { ChatBadge } from '@/components/jaad-chat-presentation';
+
+export default function JaadSupportPanel({ companyName, companyBadge }: { companyName: string; companyBadge: ChatBadge }) {
   const [chats, setChats] = useState<Chat[]>([]);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState<string | null>(null);
@@ -150,7 +154,7 @@ export default function JaadSupportPanel() {
     <section className={`flex min-h-0 flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950 ${mode === 'maximized' ? 'fixed inset-4 z-[100] shadow-2xl' : mode === 'minimized' ? 'shrink-0' : 'flex-1'}`}>
       <header className="shrink-0 border-b border-neutral-200 p-4 dark:border-neutral-800">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">JAAD Customer Support</h2>
+          <div className="flex min-w-0 items-center gap-2"><ChatAvatar name="JAAD Support" size="header"/><h2 className="flex min-w-0 items-center gap-1 text-sm font-semibold"><span className="truncate">JAAD Customer Support</span><ChatIdentityBadge badge="official"/></h2></div>
           <div className="flex gap-2">
             <button type="button" disabled={!!pending} onClick={() => setMode(mode === 'minimized' ? 'normal' : 'minimized')} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs dark:border-neutral-700" aria-expanded={mode !== 'minimized'}>{mode === 'minimized' ? 'Restore' : 'Minimize'}</button>
             <button type="button" onClick={() => setMode(mode === 'maximized' ? 'normal' : 'maximized')} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs dark:border-neutral-700">{mode === 'maximized' ? 'Restore' : 'Maximize'}</button>
@@ -176,30 +180,22 @@ export default function JaadSupportPanel() {
               {new Date(chat.created_at).toLocaleString()} · {chat.status}
             </div>
 
-            {chat.messages.map(message => (
-              <div key={message.id}
-                className={`w-fit max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-sm ${
-                  message.sender === 'customer'
-                    ? 'ml-auto bg-red-600 text-white'
-                    : 'mr-auto bg-neutral-100 dark:bg-neutral-800'
-                }`}>
-                {message.sender !== 'customer' && (
-                  <div className="mb-1 text-xs font-semibold">JAAD Support</div>
-                )}
+            {chat.messages.map(message => {
+              const mine = message.sender === 'customer';
+              const name = mine ? companyName : message.sender === 'bot' ? 'JAAD Virtual Assistant' : 'JAAD Support';
+              return <ChatMessage key={message.id} name={name} mine={mine} badge={mine ? companyBadge : message.sender === 'agent' ? 'official' : null}>
                 <RegisteredSupportVoiceMessage messageId={message.id} message={message.message} />
-                <div className="mt-1 text-[10px] opacity-70">
-                  {new Date(message.created_at).toLocaleTimeString()}
-                </div>
-              </div>
-            ))}
+                <div className="mt-1 text-[10px] opacity-70">{new Date(message.created_at).toLocaleTimeString()}</div>
+              </ChatMessage>;
+            })}
           </div>
         ))}
 
         {pending && (
-          <div className="ml-auto w-fit max-w-[80%] whitespace-pre-wrap rounded-2xl bg-red-600 px-4 py-3 text-sm text-white">
+          <ChatMessage name={companyName} mine badge={companyBadge}>
             {pending}
             <div className="mt-1 text-xs opacity-70">Sending...</div>
-          </div>
+          </ChatMessage>
         )}
 
         <div ref={bottom} />
@@ -229,13 +225,7 @@ export default function JaadSupportPanel() {
           className="min-w-0 flex-1 rounded-xl border border-neutral-200 bg-transparent px-4 py-3 text-sm outline-none focus:border-red-600 dark:border-neutral-700"
         />
 
-        <button
-          type="submit"
-          disabled={loading || !!pending || !draft.trim()}
-          className="rounded-xl bg-red-600 px-5 text-sm font-semibold text-white disabled:opacity-50"
-        >
-          Send
-        </button>
+        <ChatSendButton disabled={loading || !!pending || !draft.trim()} pending={!!pending}/>
       </form>
     </section>
   );

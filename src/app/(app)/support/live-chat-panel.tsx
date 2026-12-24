@@ -1,5 +1,7 @@
 'use client';
 
+import { ChatAvatar, ChatMessage, ChatSendButton, ChatIdentityBadge } from '@/components/jaad-chat-presentation';
+
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
@@ -12,7 +14,7 @@ import VoiceNoteRecorder from '@/app/voice-note-recorder';
 import NewTicketForm from './new-ticket-form';
 
 type Chat = {
-  badge_color?: string | null;
+  badge_color?: import('@/components/jaad-chat-presentation').ChatBadge | null;
   id: string;
   customer_name: string;
   source?: string;
@@ -22,53 +24,6 @@ type Chat = {
   created_at?: string | null;
 };
 type Message = { id: string; chat_id: string; sender: string; message: string; created_at: string };
-function RegisteredBadge({ color }: { color?: string | null }) {
-  if (!color || !['blue', 'pink', 'purple', 'gold'].includes(color)) return null;
-  const colors: Record<string, string> = {
-    blue: '#1d9bf0',
-    pink: '#ec4899',
-    purple: '#9333ea',
-    gold: '#eab308'
-  };
-
-  const labels: Record<string, string> = {
-    blue: 'Registered customer / Basic',
-    pink: 'Standard subscription',
-    purple: 'Business subscription',
-    gold: 'Premium subscription'
-  };
-
-  const key = color || '';
-
-  if (!Object.prototype.hasOwnProperty.call(colors, key)) {
-    return null;
-  }
-
-  return (
-    <span
-      className="ml-1 inline-flex shrink-0 align-middle"
-      title={labels[key]}
-      aria-label={labels[key]}
-      role="img"
-    >
-      <svg width="17" height="17" viewBox="0 0 24 24">
-        <path
-          fill={colors[key]}
-          d="M12 1 15 3.5 19 3 20 7 23 10 21 13.5 22 17 18 19 15.5 22 12 20.5 8.5 22 6 19 2 17 3 13.5 1 10 4 7 5 3 9 3.5Z"
-        />
-        <path
-          d="m7 12 3.3 3.3 6.7-7"
-          fill="none"
-          stroke="white"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </span>
-  );
-}
-
 type ChatStatus = 'Open' | 'Pending' | 'Resolved';
 type WindowMode = 'normal' | 'minimized';
 
@@ -295,7 +250,10 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
             return <button key={c.id} type="button" onClick={() => { setSelectedId(c.id); setError(null); }}
               className={`block w-full border-b border-neutral-100 px-3.5 py-3 text-left transition-colors dark:border-neutral-800 ${selectedId === c.id ? 'border-l-[3px] border-l-red-600 bg-red-50/70 dark:bg-red-950/25' : 'hover:bg-neutral-50 dark:hover:bg-neutral-900'}`}>
               <div className="flex items-start justify-between gap-2">
-                <span className="truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">{c.customer_name || 'Website visitor'}{c.source === 'Registered Customer' && <RegisteredBadge color={c.badge_color} />}</span>
+                <div className="flex min-w-0 items-center gap-2">
+                  <ChatAvatar name={c.customer_name || 'Website visitor'}/>
+                  <span className="flex min-w-0 items-center gap-1 text-sm font-semibold text-neutral-900 dark:text-neutral-100"><span className="min-w-0 truncate" title={c.customer_name}>{c.customer_name || 'Website visitor'}</span>{c.source === 'Registered Customer' && <ChatIdentityBadge badge={c.badge_color}/>}</span>
+                </div>
                 <span className="shrink-0 text-[10px] text-neutral-400">{stamp(lastMessage?.created_at ?? c.created_at)}</span>
               </div>
               <div className="mt-1 truncate text-xs text-neutral-500">{lastMessage?.message || c.customer_email || c.customer_phone || 'New conversation'}</div>
@@ -308,9 +266,9 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
       <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-white dark:bg-neutral-950">
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-neutral-200 px-3 py-2.5 dark:border-neutral-800">
           <div className="flex min-w-0 items-center gap-3">
-            {selected && <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-xs font-bold text-red-700 dark:bg-red-950 dark:text-red-300">{(selected.customer_name || 'C').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()}</div>}
+            {selected && <ChatAvatar name={selected.customer_name || 'Customer'} size="header"/>}
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">{selected?.customer_name || 'Customer Support'}{selected?.source === 'Registered Customer' && <RegisteredBadge color={selected.badge_color} />}</div>
+              <div className="flex min-w-0 items-center gap-1 text-sm font-semibold text-neutral-900 dark:text-neutral-100"><span className="truncate" title={selected?.customer_name}>{selected?.customer_name || 'Customer Support'}</span>{selected?.source === 'Registered Customer' && <ChatIdentityBadge badge={selected.badge_color}/>}</div>
               <div className="flex items-center gap-1.5 truncate text-xs text-neutral-500">{selected && <span className="h-2 w-2 rounded-full bg-emerald-500" />}<span className="truncate">{selected ? [selected.customer_email, selected.customer_phone].filter(Boolean).join(' · ') || 'Online' : 'Select a conversation from the list'}</span></div>
             </div>
             {selected && <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-neutral-500"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: STATUS_COLORS[selected.status] ?? '#888' }} />{selected.status}</span>}
@@ -332,15 +290,15 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
           {!selected && <div className="flex h-full items-center justify-center text-center text-sm text-neutral-400">Select a chat on the left to view the conversation.</div>}
           {selected && thread.length === 0 && <div className="flex h-full items-center justify-center text-center text-sm text-neutral-400">No messages yet. Send a reply below to begin.</div>}
           {selected && <div className="flex min-h-full flex-col justify-end gap-3">
-            {thread.map((m) => <div key={m.id} className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-sm leading-5 shadow-sm ${(m.sender === 'agent' || m.sender === 'bot') ? 'ml-auto rounded-br-md bg-red-600 text-white' : 'mr-auto rounded-bl-md bg-white text-neutral-900 ring-1 ring-neutral-200 dark:bg-neutral-800 dark:text-neutral-100 dark:ring-neutral-700'}`}>
-              {m.sender === 'bot' && (
-                <div className="mb-1 text-[10px] font-semibold opacity-80">
-                  JAAD Virtual Assistant
-                </div>
-              )}
-              {selected?.source === 'Registered Customer' ? <RegisteredSupportVoiceMessage messageId={m.id} message={m.message} /> : <MessageContent message={m.message} />}
-              <div className={`mt-1.5 text-[10px] ${(m.sender === 'agent' || m.sender === 'bot') ? 'text-red-100' : 'text-neutral-500 dark:text-neutral-400'}`}>{m.id.startsWith('pending-') ? 'Sending...' : stamp(m.created_at)}</div>
-            </div>)}
+            {thread.map((m) => {
+              const mine = m.sender === 'agent' || m.sender === 'bot';
+              const name = m.sender === 'bot' ? 'JAAD Virtual Assistant' : m.sender === 'agent' ? 'JAAD Support' : selected.customer_name || 'Website visitor';
+              const badge = m.sender === 'agent' && selected.source === 'Registered Customer' ? 'official' : !mine && selected.source === 'Registered Customer' ? selected.badge_color : null;
+              return <ChatMessage key={m.id} mine={mine} name={name} badge={badge}>
+                {selected.source === 'Registered Customer' ? <RegisteredSupportVoiceMessage messageId={m.id} message={m.message} /> : <MessageContent message={m.message} />}
+                <div className={`mt-1.5 text-[10px] ${mine ? 'text-red-100' : 'text-neutral-500 dark:text-neutral-400'}`}>{m.id.startsWith('pending-') ? 'Sending...' : stamp(m.created_at)}</div>
+              </ChatMessage>;
+            })}
           </div>}
         </div>
 
@@ -382,7 +340,7 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
               />
           )}
           <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} disabled={!selected || isPending} placeholder={selected ? 'Type a message...' : 'Select a chat to reply'} aria-label="Type a chat message" className="h-11 min-w-0 flex-1 rounded-xl border border-neutral-200 bg-white px-3.5 text-sm text-neutral-900 outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100 disabled:cursor-not-allowed disabled:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:disabled:bg-neutral-900" />
-          <button type="submit" disabled={!selected || !draft.trim() || isPending || sendingMessage} className="h-11 shrink-0 rounded-xl bg-red-600 px-5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50">{isPending ? 'Sending…' : 'Send'}</button>
+          <ChatSendButton disabled={!selected || !draft.trim() || isPending || sendingMessage} pending={isPending || sendingMessage}/>
         </form>
       </section>
     </div>
