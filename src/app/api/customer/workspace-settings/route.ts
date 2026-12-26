@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCustomerBillingWorkspace } from '@/lib/customer-billing-workspace';
+import { createServiceRoleClient } from '@/lib/admin-security';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -19,16 +20,25 @@ async function readAuthorizedSettings() {
   if (error || !Array.isArray(data) || data.length !== 1) return null;
   const settings = data[0];
   if (settings.company_id !== workspace.company.id) return null;
-  return { workspace, settings };
+  // The verified workspace RPC above establishes access. Resolve the permanent
+  // name from its canonical company row, not an editable customer/branding alias.
+  // No browser-supplied identifier is used with the service role.
+  const db = createServiceRoleClient();
+  const { data: company, error: companyError } = await db.from('companies')
+    .select('name').eq('id', workspace.company.id)
+    .eq('company_kind', 'customer').eq('owner_user_id', workspace.company.owner_user_id)
+    .maybeSingle();
+  if (companyError || typeof company?.name !== 'string' || !company.name.trim()) return null;
+  return { workspace, settings, companyName: company.name };
 }
 
 export async function GET() {
   const current = await readAuthorizedSettings();
   if (!current) return NextResponse.json({ error: 'No authorized customer workspace was resolved. Sign in to your own workspace or select one.' }, { status: 403, headers: NO_CACHE });
-  const { workspace, settings } = current;
+  const { workspace, settings, companyName } = current;
   return NextResponse.json({
     company_id: workspace.company.id,
-    company_name: settings.company_name,
+    company_name: companyName,
     is_owner: workspace.isBillingOwner,
     currency: settings.currency ?? 'NGN',
     tax_rate: Number(settings.tax_rate ?? 7.5),
@@ -47,11 +57,16 @@ export async function PATCH(request: Request) {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid JSON');
     input = parsed as Record<string, unknown>;
   } catch { return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400, headers: NO_CACHE }); }
-  const { workspace, settings } = current;
+  const { workspace, settings, companyName } = current;
   if ('company_id' in input && input.company_id !== workspace.company.id) {
     return NextResponse.json({ error: 'The selected workspace changed. Reload before editing its image.' }, { status: 409, headers: NO_CACHE });
   }
-  const companyName = String(input.company_name ?? settings.company_name).trim();
+  // Older tabs may still send the current name; accept only an exact match.
+  // All preference writes use the stored registered name independently.
+  if (Object.prototype.hasOwnProperty.call(input, 'company_name') &&
+      input.company_name !== companyName) {
+    return NextResponse.json({ error: 'The registered company name cannot be changed.' }, { status: 403, headers: NO_CACHE });
+  }
   const currency = String(input.currency ?? settings.currency ?? 'NGN').trim().toUpperCase();
   const taxRate = Number(input.tax_rate ?? settings.tax_rate ?? 7.5);
   const address = String(input.business_address ?? settings.business_address ?? '').trim();
@@ -86,9 +101,9 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Invalid logo object key' }, { status: 400, headers: NO_CACHE });
     }
   }
-  if (!companyName || companyName.length > 160 || address.length > 1000 ||
+  if (address.length > 1000 ||
     !ALLOWED_CURRENCIES.has(currency) || !Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
-    return NextResponse.json({ error: 'Invalid company name, currency, business address or tax rate' }, { status: 400, headers: NO_CACHE });
+    return NextResponse.json({ error: 'Invalid currency, business address or tax rate' }, { status: 400, headers: NO_CACHE });
   }
   // The RPC independently checks auth.uid(), ownership, an active subscription,
   // and the storage object: the authenticated caller cannot switch company IDs.
@@ -110,7 +125,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'Workspace save could not be verified. Please reload before making further changes.' }, { status: 500, headers: NO_CACHE });
   }
   return NextResponse.json({
-    ok: true, company_id: workspace.company.id, company_name: check[0].company_name,
+    ok: true, company_id: workspace.company.id, company_name: companyName,
     currency: check[0].currency, tax_rate: Number(check[0].tax_rate),
     business_address: check[0].business_address ?? '', logo_url: check[0].logo_url ?? '',
   }, { headers: NO_CACHE });

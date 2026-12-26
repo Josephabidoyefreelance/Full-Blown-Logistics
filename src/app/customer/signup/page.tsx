@@ -366,6 +366,7 @@ export default function CustomerSignupPage() {
                       maxLength={150}
                       className="w-full rounded-[9px] border border-[#d8dbe2] bg-[#eaf1ff] px-5 py-3.5 text-sm outline-none ring-1 ring-transparent transition focus:ring-[#e5231b]"
                     />
+                    <p className="mt-1.5 text-xs text-neutral-600">Your registered company name cannot be changed after registration.</p>
                   </div>
                   <div>
                     <label className="mb-2 block text-[13px] font-semibold text-[#0b0b0d]">Email</label>

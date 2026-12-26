@@ -35,7 +35,7 @@ export default function InvoiceBrandingForm({ companyId, initial, logoUrl }: { c
         }
         const { error: saveError } = await supabase.from('invoice_branding').upsert({
           company_id: companyId,
-          legal_name: values.legal_name.trim(),
+          legal_name: initial.legal_name,
           address: values.address.trim(),
           phone: values.phone.trim(),
           email: values.email.trim(),
@@ -61,7 +61,7 @@ export default function InvoiceBrandingForm({ companyId, initial, logoUrl }: { c
   return <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900 sm:p-6">
     <div className="mb-5 flex flex-wrap items-center gap-4">{currentLogo ? <img src={currentLogo} alt="Company invoice logo" className="h-16 w-16 rounded-lg border border-neutral-200 bg-white object-contain p-1 dark:border-neutral-700" /> : <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-dashed border-neutral-300 text-2xl text-neutral-400 dark:border-neutral-700">＋</div>}<div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">Company invoice logo</h3><p className="mt-1 text-xs text-neutral-500">PNG, JPG or WEBP · maximum 3 MB</p><input type="file" accept={IMAGE_ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="mt-2 block w-full text-xs" /></div></div>
     <div className="grid gap-4 sm:grid-cols-2">
-      <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Registered company name<input className={`${field} mt-1.5`} value={values.legal_name} onChange={(e) => update('legal_name', e.target.value)} maxLength={160} /></label>
+      <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Registered company name (permanent)<input className={`${field} mt-1.5`} value={initial.legal_name} readOnly /></label>
       <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Business phone<input className={`${field} mt-1.5`} value={values.phone} onChange={(e) => update('phone', e.target.value)} maxLength={60} /></label>
       <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Invoice email<input type="email" className={`${field} mt-1.5`} value={values.email} onChange={(e) => update('email', e.target.value)} maxLength={160} /></label>
       <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Website<input className={`${field} mt-1.5`} value={values.website} onChange={(e) => update('website', e.target.value)} maxLength={160} /></label>

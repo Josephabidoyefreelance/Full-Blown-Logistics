@@ -153,7 +153,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl }: Pr
     }
     if (customerId && isOwner) {
       const { error: tenantError } = await supabase.from('customers').update({
-        company_name: settings.company_name.trim(), business_address: settings.business_address.trim(),
+        business_address: settings.business_address.trim(),
         currency: settings.currency, tax_rate: tax, logo_url: settings.logo_url || null,
         email: settings.email.trim(), phone: settings.phone.trim(),
       }).eq('id', customerId);
@@ -209,7 +209,7 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl }: Pr
               <Field label="Phone number" value={settings.phone} onChange={(v) => update('phone', v)} />
             </div></div>
             <div><h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-neutral-500">Company / tenant workspace</h3><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="Company name" value={settings.company_name} onChange={(v) => update('company_name', v)} />
+              <Field label="Company name (permanent)" value={settings.company_name} readOnly onChange={() => {}} />
               <Field label="Business address" value={settings.business_address} onChange={(v) => update('business_address', v)} />
               <label className="block text-sm"><span className="mb-1.5 block font-medium">Workspace currency</span><select value={settings.currency} onChange={(e) => update('currency', e.target.value)} className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 outline-none focus:border-red-500 dark:border-neutral-600 dark:bg-neutral-800">{CURRENCIES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
               <Field label="Tax rate (%) — default 7.5" type="number" value={settings.tax_rate} onChange={(v) => update('tax_rate', v)} min="0" max="100" step="0.01" />
@@ -227,9 +227,9 @@ export default function ProfileMenu({ userId, name, role, email, avatarUrl }: Pr
   );
 }
 
-function Field({ label, value, onChange, type = 'text', required, min, max, step }: {
+function Field({ label, value, onChange, type = 'text', required, readOnly, min, max, step }: {
   label: string; value: string; onChange: (value: string) => void; type?: string;
-  required?: boolean; min?: string; max?: string; step?: string;
+  required?: boolean; readOnly?: boolean; min?: string; max?: string; step?: string;
 }) {
-  return <label className="block text-sm"><span className="mb-1.5 block font-medium">{label}</span><input type={type} value={value} onChange={(e) => onChange(e.target.value)} required={required} min={min} max={max} step={step} className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/10 dark:border-neutral-600 dark:bg-neutral-800" /></label>;
+  return <label className="block text-sm"><span className="mb-1.5 block font-medium">{label}</span><input type={type} value={value} onChange={(e) => onChange(e.target.value)} required={required} readOnly={readOnly} min={min} max={max} step={step} className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/10 dark:border-neutral-600 dark:bg-neutral-800" /></label>;
 }
