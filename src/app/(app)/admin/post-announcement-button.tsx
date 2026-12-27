@@ -7,6 +7,7 @@ import { postAnnouncement } from './actions';
 const fieldClass = 'mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-500/10 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100';
 
 type PublishMode = 'now' | 'schedule';
+type Audience = 'internal' | 'external';
 
 function localDateTimeMin() {
   const date = new Date(Date.now() + 2 * 60_000);
@@ -18,6 +19,7 @@ export default function PostAnnouncementButton() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [audience, setAudience] = useState<Audience>('internal');
   const [publishMode, setPublishMode] = useState<PublishMode>('now');
   const [autoExpire, setAutoExpire] = useState(true);
   const [expiresInHours, setExpiresInHours] = useState('5');
@@ -30,6 +32,7 @@ export default function PostAnnouncementButton() {
     setError('');
     setFeedback('');
     setPublishMode(mode);
+    setAudience('internal');
     setAutoExpire(true);
     setExpiresInHours('5');
     setMinScheduleTime(localDateTimeMin());
@@ -71,6 +74,7 @@ export default function PostAnnouncementButton() {
           title: String(fd.get('title') ?? ''),
           body: String(fd.get('body') ?? ''),
           publishAt,
+          audience,
           expiresInHours: expiryDuration,
         });
         if (result?.error) {
@@ -106,12 +110,26 @@ export default function PostAnnouncementButton() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-red-600">Company communications</p>
                 <h2 id="post-announcement-title" className="mt-1 text-lg font-semibold text-neutral-900 dark:text-neutral-100">Post an announcement</h2>
-                <p className="mt-1 text-sm leading-5 text-neutral-500 dark:text-neutral-400">Publish now or schedule a future notice. The notice will automatically disappear from the dashboard when its expiry time passes.</p>
+                <p className="mt-1 text-sm leading-5 text-neutral-500 dark:text-neutral-400">Publish now or schedule a future notice. The notice will automatically disappear from the ERP banner when its expiry time passes.</p>
               </div>
               <button type="button" onClick={closeDialog} disabled={isPending} aria-label="Close announcement dialog" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-neutral-800">✕</button>
             </header>
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">Who should receive this announcement?</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <button type="button" aria-pressed={audience === 'internal'} onClick={() => setAudience('internal')} className={`rounded-lg border p-3 text-left text-sm ${audience === 'internal' ? 'border-red-600 bg-red-50 ring-1 ring-red-600 dark:bg-red-950/30' : 'border-neutral-300 dark:border-neutral-700'}`}>
+                    <span className="block font-semibold">Internal</span>
+                    <span className="block text-xs text-neutral-600 dark:text-neutral-400">JAAD administrator and internal staff only.</span>
+                  </button>
+                  <button type="button" aria-pressed={audience === 'external'} onClick={() => setAudience('external')} className={`rounded-lg border p-3 text-left text-sm ${audience === 'external' ? 'border-red-600 bg-red-50 ring-1 ring-red-600 dark:bg-red-950/30' : 'border-neutral-300 dark:border-neutral-700'}`}>
+                    <span className="block font-semibold">External</span>
+                    <span className="block text-xs text-neutral-600 dark:text-neutral-400">All verified ERP accounts, including every customer company.</span>
+                  </button>
+                </div>
+                {audience === 'external' && <p className="rounded-lg bg-amber-50 p-2 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">Everyone across JAAD ERP will see this notice. Do not include internal or customer-specific information.</p>}
+              </fieldset>
               <div>
                 <label htmlFor="announcement-title" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Announcement title</label>
                 <input id="announcement-title" name="title" required minLength={3} maxLength={120} placeholder="e.g. Updated warehouse operating hours" className={fieldClass} />
@@ -129,7 +147,7 @@ export default function PostAnnouncementButton() {
                     <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-lg text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">⏱</span>
                     <div className="min-w-0">
                       <h3 id="announcement-expiry-heading" className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">Schedule automatic expiry</h3>
-                      <p className="mt-0.5 max-w-lg text-xs leading-5 text-neutral-600 dark:text-neutral-400">Choose how long this notice stays on the main Dashboard. It will disappear automatically when the timer ends.</p>
+                      <p className="mt-0.5 max-w-lg text-xs leading-5 text-neutral-600 dark:text-neutral-400">Choose how long this notice stays on the ERP banner. It will disappear automatically when the timer ends.</p>
                     </div>
                   </div>
                   <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-amber-200 bg-white px-2.5 py-2 text-xs font-semibold text-neutral-700 dark:border-amber-900/60 dark:bg-neutral-900 dark:text-neutral-200">
@@ -139,7 +157,7 @@ export default function PostAnnouncementButton() {
                 </div>
                 <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:items-end">
                   <div>
-                    <label htmlFor="announcement-expiry" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Remove from Dashboard after</label>
+                    <label htmlFor="announcement-expiry" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Remove from ERP after</label>
                     <select id="announcement-expiry" value={expiresInHours} onChange={(event) => setExpiresInHours(event.target.value)} disabled={!autoExpire} className={`${fieldClass} disabled:cursor-not-allowed disabled:opacity-50`}>
                       <option value="1">1 hour</option>
                       <option value="2">2 hours</option>
@@ -157,7 +175,7 @@ export default function PostAnnouncementButton() {
                   <p className="pb-0.5 text-xs leading-5 text-neutral-600 dark:text-neutral-400">
                     {autoExpire
                       ? `Selected: this announcement will disappear ${expiresInHours} hour${expiresInHours === '1' ? '' : 's'} after it goes live.`
-                      : 'Automatic expiry is off. The announcement stays on the Dashboard until a Super Admin deletes it.'}
+                      : 'Automatic expiry is off. The announcement stays in the ERP banner until a Super Admin deletes it.'}
                   </p>
                 </div>
               </section>
@@ -181,7 +199,7 @@ export default function PostAnnouncementButton() {
                     required
                     className={fieldClass}
                   />
-                  <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Uses your computer's local time. Scheduled notices stay hidden from the dashboard until this time.</p>
+                  <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Uses your computer's local time. Scheduled notices stay hidden from the ERP banner until this time.</p>
                 </div>
               )}
 

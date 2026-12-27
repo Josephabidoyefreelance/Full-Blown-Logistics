@@ -14,7 +14,7 @@ export default async function AdminPage({
   const roles = view === 'roles' ? await supabase.from('roles').select('id, name, description, permitted_modules') : null;
   const users = view === 'users' ? await supabase.from('profiles').select('id, full_name, email, status, created_at, roles(name)') : null;
   const audit = view === 'audit' ? await supabase.from('audit_log').select('id, actor_name, action, created_at').order('created_at', { ascending: false }).limit(50) : null;
-  const announcements = view === 'announcements' ? await supabase.from('announcements').select('id, title, body, created_at').order('created_at', { ascending: false }) : null;
+  const announcements = view === 'announcements' ? await supabase.rpc('jaad_read_platform_announcements', { p_portal: 'internal' }) : null;
 
   return (
     <div>
@@ -133,7 +133,7 @@ export default async function AdminPage({
               No announcements yet. Post one to show updates on the dashboard.
             </div>
           )}
-          {(announcements?.data ?? []).map((a) => (
+          {(announcements?.data ?? []).map((a: { id: string; title: string; body: string; created_at: string; audience: string }) => (
             <div key={a.id} className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
               <div className="mb-1 flex items-center justify-between">
                 <span className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{a.title}</span>

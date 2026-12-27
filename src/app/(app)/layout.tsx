@@ -1,3 +1,4 @@
+import PlatformAnnouncements from '@/components/platform-announcements';
 import LiveClock from '@/components/live-clock';
 import { redirect } from 'next/navigation';
 import Image from 'next/image';
@@ -135,6 +136,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </header>
         <main className="red-scrollbar min-h-0 flex-1 overflow-y-auto p-7 dark:bg-neutral-950 print:p-0">
+          <PlatformAnnouncements portal="internal"/>
           {children}
         </main>
       </div>

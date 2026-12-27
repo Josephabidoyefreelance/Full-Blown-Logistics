@@ -72,7 +72,7 @@ export default async function AdminPage({
       ? db.from('audit_log').select('id, actor_name, action, entity_type, entity_id, details, created_at').order('created_at', { ascending: false }).limit(100)
       : Promise.resolve(null),
     view === 'announcements'
-      ? db.from('announcements').select('id, title, body, created_at, publish_at, expires_at').order('created_at', { ascending: false })
+      ? db.from('announcements').select('id, title, body, created_at, publish_at, expires_at, audience').order('created_at', { ascending: false })
       : Promise.resolve(null),
   ]);
 
@@ -233,7 +233,7 @@ export default async function AdminPage({
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-50 text-sm font-bold text-red-600 dark:bg-red-950/40 dark:text-red-300">!</div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700 dark:bg-red-950/40 dark:text-red-300">Company update</span>
+                    <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700 dark:bg-red-950/40 dark:text-red-300">{announcement.audience === 'external' ? 'External · All ERP accounts' : 'Internal · JAAD staff only'}</span>
                     <time dateTime={announcement.created_at} className="text-xs text-neutral-500 dark:text-neutral-400">{formatDate(announcement.publish_at ?? announcement.created_at, true)}</time>
                     <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs dark:bg-neutral-800">{announcement.expires_at && Date.parse(announcement.expires_at) <= Date.now() ? 'Expired' : Date.parse(announcement.publish_at ?? announcement.created_at) > Date.now() ? 'Scheduled' : 'Published'}</span>
                   </div>

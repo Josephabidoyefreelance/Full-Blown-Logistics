@@ -213,6 +213,7 @@ export async function postAnnouncement({
   body,
   publishAt,
   expiresInHours,
+  audience = 'internal',
 }: {
   title: string;
   body: string;
@@ -220,9 +221,12 @@ export async function postAnnouncement({
   publishAt?: string | null;
   /** null means no automatic expiry; valid durations are intentionally constrained. */
   expiresInHours?: number | null;
+  audience?: 'internal' | 'external';
 }): Promise<ActionResult> {
   const access = await requireAdminContext(['Super Admin']);
   if (!access.ok) return { error: access.error };
+
+  if (audience !== 'internal' && audience !== 'external') return { error: 'Select Internal or External.' };
 
   const cleanTitle = String(title ?? '').trim();
   const cleanBody = String(body ?? '').trim();
@@ -255,11 +259,12 @@ export async function postAnnouncement({
     .from('announcements')
     .insert({
       title: cleanTitle,
+      audience,
       body: cleanBody,
       publish_at: publishAtIso,
       expires_at: expiresAtIso,
     })
-    .select('id, title, publish_at, expires_at')
+    .select('id, title, publish_at, expires_at, audience')
     .maybeSingle();
 
   if (error) return { error: `The announcement could not be ${isScheduled ? 'scheduled' : 'published'}: ${error.message}` };
@@ -275,6 +280,7 @@ export async function postAnnouncement({
         ? `Scheduled announcement: ${announcement.title} for ${scheduledFor}.`
         : `Published announcement: ${announcement.title}.`,
       title: announcement.title,
+      audience,
       publishAt: publishAtIso,
       expiresAt: expiresAtIso,
     },
@@ -282,6 +288,9 @@ export async function postAnnouncement({
 
   revalidatePath('/admin');
   revalidatePath('/dashboard');
+  revalidatePath('/erp/dashboard');
+  revalidatePath('/erp/admin');
+  revalidatePath('/customer/dashboard', 'layout');
   return { ...auditWarning(warning), message: isScheduled ? 'Announcement scheduled.' : 'Announcement published.' };
 }
 
@@ -294,7 +303,7 @@ export async function deleteAnnouncement(announcementId: string): Promise<Action
 
   const { data: announcement, error: lookupError } = await access.context.admin
     .from('announcements')
-    .select('id, title')
+    .select('id, title, audience')
     .eq('id', cleanId)
     .maybeSingle();
 
@@ -312,11 +321,14 @@ export async function deleteAnnouncement(announcementId: string): Promise<Action
     action: 'Announcement deleted',
     entityType: 'announcement',
     entityId: cleanId,
-    details: { summary: `Deleted announcement: ${announcement.title}.`, title: announcement.title },
+    details: { summary: `Deleted announcement: ${announcement.title}.`, title: announcement.title, audience: announcement.audience },
   });
 
   revalidatePath('/admin');
   revalidatePath('/dashboard');
+  revalidatePath('/erp/dashboard');
+  revalidatePath('/erp/admin');
+  revalidatePath('/customer/dashboard', 'layout');
   return { ...auditWarning(warning), message: 'Announcement deleted.' };
 }
 
