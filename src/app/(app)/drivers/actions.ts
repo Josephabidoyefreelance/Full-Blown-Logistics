@@ -1,6 +1,6 @@
 'use server';
 
-import { loadInternalMoney } from '@/lib/internal-workspace-money';
+import { requireInternalOperations } from '@/lib/internal-workspace-access';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
@@ -39,7 +39,7 @@ async function uploadFile(supabase: Awaited<ReturnType<typeof createClient>>, dr
 export async function updateDriverStatus(id: string, status: string) {
   if (!id || !STATUS_OPTIONS.includes(status)) return { error: 'Invalid driver status.' };
   const supabase = await createClient();
-  const { companyId } = await loadInternalMoney(supabase);
+  const { companyId } = await requireInternalOperations(supabase, 'drivers');
   const { data, error } = await supabase.from('drivers').update({ status }).eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
   if (!data) return { error: 'Driver not found or access denied.' };
@@ -52,7 +52,7 @@ export async function updateDriverCategoryRating(id: string, column: RatingColum
   if (!RATING_COLUMNS.includes(column)) return { error: 'Invalid rating category.' };
   if (!Number.isFinite(rating) || rating < 1 || rating > 5) return { error: 'Rating must be between 1 and 5.' };
   const supabase = await createClient();
-  const { companyId } = await loadInternalMoney(supabase);
+  const { companyId } = await requireInternalOperations(supabase, 'drivers');
   const { data, error } = await supabase.from('drivers').update({ [column]: rating }).eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
   if (!data) return { error: 'Driver not found or access denied.' };
@@ -63,7 +63,7 @@ export async function updateDriverCategoryRating(id: string, column: RatingColum
 
 export async function createDriver(formData: FormData) {
   const supabase = await createClient();
-  await loadInternalMoney(supabase);
+  const { companyId } = await requireInternalOperations(supabase, 'drivers');
   const name = String(formData.get('name') ?? '').trim();
   const license_no = String(formData.get('license_no') ?? '').trim();
   if (!name || !license_no) return { error: 'Full name and licence number are required.' };
@@ -100,6 +100,7 @@ export async function createDriver(formData: FormData) {
 
   const payload = {
     id: driverId,
+    company_id: companyId,
     name,
     license_no,
     license_expiry: clean(formData.get('license_expiry')),
@@ -144,7 +145,7 @@ export async function createDriver(formData: FormData) {
 export async function createDriverOnboardingLink(driverId: string) {
   if (!driverId) return { error: 'Driver is required.' };
   const supabase = await createClient();
-  const { companyId } = await loadInternalMoney(supabase);
+  const { companyId } = await requireInternalOperations(supabase, 'drivers');
   const { data: owned, error: ownershipError } = await supabase.from('drivers').select('id').eq('id', driverId).eq('company_id', companyId).maybeSingle();
   if (ownershipError || !owned) return { error: 'Driver not found or access denied.' };
   const token = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
@@ -157,7 +158,12 @@ export async function createDriverOnboardingLink(driverId: string) {
 export async function getDriverFileUrl(path: string | null) {
   if (!path) return { url: null };
   const supabase = await createClient();
-  await loadInternalMoney(supabase);
+  const { companyId } = await requireInternalOperations(supabase, 'drivers');
+  const { data: records, error: ownershipError } = await supabase.from('drivers')
+    .select('photo_path, id_document_path, license_document_path').eq('company_id', companyId);
+  if (ownershipError || !records?.some(row => [row.photo_path, row.id_document_path, row.license_document_path].includes(path))) {
+    return { url: null, error: 'Document not found in this company.' };
+  }
   const { data, error } = await supabase.storage.from('driver-documents').createSignedUrl(path, 60 * 10);
   if (error) return { url: null, error: error.message };
   return { url: data.signedUrl };

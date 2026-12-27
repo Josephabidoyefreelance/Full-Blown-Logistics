@@ -11,10 +11,8 @@ export default function NewItemForm() {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const [generatedSku, setGeneratedSku] = useState('');
 
   function openForm() {
-    setGeneratedSku(`SKU-${Date.now().toString().slice(-8)}`);
     setError(null);
     setOpen(true);
   }
@@ -53,7 +51,7 @@ export default function NewItemForm() {
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-neutral-500">SKU (automatic)</label>
-                  <input name="sku" value={generatedSku} readOnly className={`${inputClass} bg-neutral-50 text-neutral-600 dark:bg-neutral-800/60 dark:text-neutral-300`} />
+                  <input value="Assigned from your company on save" readOnly className={`${inputClass} bg-neutral-50 text-neutral-600 dark:bg-neutral-800/60 dark:text-neutral-300`} />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-neutral-500">Item name *</label>

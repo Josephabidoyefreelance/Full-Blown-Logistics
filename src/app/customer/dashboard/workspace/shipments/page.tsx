@@ -1,8 +1,8 @@
 import { createReportingMoney } from '@/lib/workspace-reporting-money';
 import { loadWorkspaceMoney, moneyText } from '@/lib/customer-workspace-money';
 import { createClient } from '@/lib/supabase/server';
-import { getCustomerTenantContext } from '@/lib/customer-tenant';
-import { redirect } from 'next/navigation';
+import { redirectIfNotCustomerModule } from '@/lib/customer-tenant';
+import { customerOperationsPath } from '@/lib/customer-operations-path';
 import StatusSwitch from './status-switch';
 import NewBookingForm from './new-booking-form';
 import ExportBookingsButton from './export-bookings-button';
@@ -33,9 +33,11 @@ export default async function ShipmentsPage({
 }: {
   searchParams: Promise<{ view?: string; q?: string; tracking?: string }>;
 }) {
-  const { view = 'bookings', q = '', tracking = '' } = await searchParams;
-  const tenant = await getCustomerTenantContext();
-  if (!tenant) redirect('/customer/dashboard');
+  const params = await searchParams;
+  const view = TABS.some(t => t.key === params.view) ? params.view : 'bookings';
+  const q = typeof params.q === 'string' ? params.q : '';
+  const tracking = typeof params.tracking === 'string' ? params.tracking : '';
+  const tenant = await redirectIfNotCustomerModule('shipments');
   const companyId = tenant.companyId;
   const supabase = await createClient();
   const { currency } = await loadWorkspaceMoney(supabase, companyId);
@@ -110,7 +112,7 @@ export default async function ShipmentsPage({
   const manifestIds = (manifests ?? []).map((m) => m.id);
 
   const { data: manifestLinks } = manifestIds.length
-    ? await supabase.from('manifest_bookings').select('manifest_id, booking_id').in('manifest_id', manifestIds)
+    ? await supabase.from('manifest_bookings').select('manifest_id, booking_id').eq('company_id', companyId).in('manifest_id', manifestIds)
     : { data: [] as { manifest_id: string; booking_id: string }[] };
 
   const assignedBookingIds = new Set((manifestLinks ?? []).map((l) => l.booking_id));
@@ -182,7 +184,7 @@ export default async function ShipmentsPage({
         {TABS.map((t) => (
           <a
             key={t.key}
-            href={`/shipments?view=${t.key}`}
+            href={customerOperationsPath('shipments', { view: t.key })}
             className={`pb-2 ${view === t.key ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}
           >
             {t.label}
@@ -224,7 +226,7 @@ export default async function ShipmentsPage({
 
           <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
             <div className="min-w-[1020px]">
-              <div className="grid grid-cols-[repeat(6,minmax(0,1fr))_140px_150px] items-center gap-x-6 bg-neutral-50 px-4 py-2.5 text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
+              <div className="grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(145px,1fr)] items-center gap-x-6 bg-neutral-50 px-4 py-2.5 text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
                 <div>Tracking no.</div>
                 <div>Customer</div>
                 <div>Route</div>
@@ -232,13 +234,13 @@ export default async function ShipmentsPage({
                 <div>Pickup</div>
                 <div>Value</div>
                 <div>Status</div>
-                <div>Waybill</div>
+                <div className="text-right">Waybill</div>
               </div>
 
               {filteredBookings.map((b) => (
                 <div
                   key={b.id}
-                  className="grid grid-cols-[repeat(6,minmax(0,1fr))_140px_150px] items-center gap-x-6 border-t border-neutral-100 px-4 py-2.5 text-sm dark:border-neutral-800"
+                  className="grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(145px,1fr)] items-center gap-x-6 border-t border-neutral-100 px-4 py-2.5 text-sm dark:border-neutral-800"
                 >
                   <TrackingDetailTrigger
                     booking={b}
@@ -255,12 +257,14 @@ export default async function ShipmentsPage({
                   <div>
                     <StatusSwitch id={b.id} status={b.status} />
                   </div>
-                  <TrackingDetailTrigger
-                    booking={b}
-                    cargoItems={cargoItemsByBookingId.get(b.id) ?? []}
-                    invoice={null}
-                    waybillButton
-                  />
+                  <div className="justify-self-end text-right">
+                    <TrackingDetailTrigger
+                      booking={b}
+                      cargoItems={cargoItemsByBookingId.get(b.id) ?? []}
+                      invoice={null}
+                      waybillButton
+                    />
+                  </div>
                 </div>
               ))}
 

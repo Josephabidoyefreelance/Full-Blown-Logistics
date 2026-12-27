@@ -51,17 +51,17 @@ export default async function CustomersPage() {
       )}
 
       <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-        <table className="w-full min-w-[900px] table-fixed text-sm">
+        <table className="w-full min-w-[1120px] table-fixed text-sm">
           <thead>
             <tr className="bg-neutral-50 text-left text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
-              <th className="w-[20%] px-4 py-2.5 font-medium">Account</th>
-              <th className="w-[7%] px-4 py-2.5 font-medium">Type</th>
-              <th className="w-[16%] px-4 py-2.5 font-medium">Contact</th>
-              <th className="w-[12%] px-4 py-2.5 font-medium">Credit limit</th>
-              <th className="w-[11%] px-4 py-2.5 font-medium">Balance</th>
-              <th className="w-[7%] px-4 py-2.5 font-medium">Since</th>
-              <th className="w-[15%] px-4 py-2.5 font-medium">Assigned to</th>
-              <th className="w-[12%] px-2 py-2.5 text-right font-medium">Status</th>
+              <th className="px-4 py-2.5 font-medium">Account</th>
+              <th className="px-4 py-2.5 font-medium">Type</th>
+              <th className="px-4 py-2.5 font-medium">Contact</th>
+              <th className="px-4 py-2.5 font-medium">Credit limit</th>
+              <th className="px-4 py-2.5 font-medium">Balance</th>
+              <th className="px-4 py-2.5 font-medium">Since</th>
+              <th className="px-4 py-2.5 font-medium">Assigned to</th>
+              <th className="px-4 py-2.5 text-right font-medium">Status</th>
             </tr>
           </thead>
           <tbody>
@@ -82,7 +82,7 @@ export default async function CustomersPage() {
                 <td className="px-4 py-2.5">
                   <AssignedToSwitch id={c.id} assignedTo={c.assigned_to ?? null} staff={staff ?? []} />
                 </td>
-                <td className="w-[12%] px-2 py-2.5 pr-0 text-right">
+                <td className="px-4 py-2.5 text-right">
                   <StatusSwitch id={c.id} status={c.status} />
                 </td>
               </tr>

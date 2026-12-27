@@ -21,16 +21,11 @@ function numberOrNull(formData: FormData, key: string) {
   return Number.isFinite(number) ? number : null;
 }
 
-function generateSku() {
-  return `SKU-${Date.now().toString().slice(-8)}`;
-}
-
 function buildPayload(formData: FormData) {
   const qty = numberOrNull(formData, 'qty') ?? 0;
   const reorder_level = numberOrNull(formData, 'reorder_level') ?? 0;
 
   return {
-    sku: text(formData, 'sku') || generateSku(),
     name: String(formData.get('name') ?? '').trim(),
     description: text(formData, 'description'),
     qty,
@@ -84,7 +79,7 @@ export async function updateInventoryItem(formData: FormData) {
   const payload = buildPayload(formData);
 
   if (!id) return { error: 'Missing item id.' };
-  if (!payload.sku || !payload.name) return { error: 'SKU and item name are required.' };
+  if (!payload.name) return { error: 'Item name is required.' };
 
   const { data, error } = await supabase.from('inventory_items').update(payload).eq('id', id).eq('company_id', access.context.companyId).select('id').maybeSingle();
   if (error) return { error: error.message };

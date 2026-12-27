@@ -53,7 +53,7 @@ export default function EditItemForm({ item }: { item: Item }) {
             }} className="space-y-4">
               <input type="hidden" name="id" value={item.id} />
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <div><label className="mb-1 block text-xs font-medium text-neutral-500">SKU</label><input name="sku" required defaultValue={item.sku} className={inputClass} /></div>
+                <div><label className="mb-1 block text-xs font-medium text-neutral-500">SKU</label><input readOnly value={item.sku} className={inputClass} /></div>
                 <div><label className="mb-1 block text-xs font-medium text-neutral-500">Item name *</label><input name="name" required defaultValue={item.name} className={inputClass} /></div>
               </div>
               <div><label className="mb-1 block text-xs font-medium text-neutral-500">Description / full item details</label><textarea name="description" rows={3} defaultValue={item.description ?? ''} className={inputClass} /></div>

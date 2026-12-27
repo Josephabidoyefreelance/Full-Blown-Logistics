@@ -1,3 +1,4 @@
+import { customerOperationsPath } from '@/lib/customer-operations-path';
 import { createClient } from '@/lib/supabase/server';
 import { requireCustomerModule, redirectIfNotCustomerModule } from '@/lib/customer-tenant';
 import { revalidatePath } from 'next/cache';
@@ -119,15 +120,15 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
 
     <div className="mb-4 flex flex-wrap items-center gap-2">
       {[
-        ['All', all.length, '/drivers?view=profiles&status=All'],
-        ['Available', available, '/drivers?view=profiles&status=Available'],
-        ['On trip', onTrip, '/drivers?view=profiles&status=On%20trip'],
-        ['Off duty', offDuty, '/drivers?view=profiles&status=Off%20duty'],
+        ['All', all.length, customerOperationsPath('drivers', { view: 'profiles', status: 'All' })],
+        ['Available', available, customerOperationsPath('drivers', { view: 'profiles', status: 'Available' })],
+        ['On trip', onTrip, customerOperationsPath('drivers', { view: 'profiles', status: 'On trip' })],
+        ['Off duty', offDuty, customerOperationsPath('drivers', { view: 'profiles', status: 'Off duty' })],
       ].map(([label,value,href]) => <a key={String(label)} href={String(href)} className="rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 shadow-sm hover:border-red-200 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300">{label} <b>{value}</b></a>)}
     </div>
 
     <div className="mb-5 flex gap-6 border-b border-neutral-200 dark:border-neutral-800">
-      {TABS.map(t => <a key={t.key} href={`/drivers?view=${t.key}${selectedStatus !== 'All' ? `&status=${encodeURIComponent(selectedStatus)}` : ''}`} className={`pb-2.5 text-sm font-medium ${view === t.key ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'}`}>{t.label}</a>)}
+      {TABS.map(t => <a key={t.key} href={customerOperationsPath('drivers', { view: t.key, status: selectedStatus })} className={`pb-2.5 text-sm font-medium ${view === t.key ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'}`}>{t.label}</a>)}
     </div>
     {error && <p className="mb-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-600">Could not load drivers: {error.message}</p>}
 

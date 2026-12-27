@@ -1,4 +1,4 @@
-import { loadInternalMoney } from '@/lib/internal-workspace-money';
+import { requireInternalOperations } from '@/lib/internal-workspace-access';
 import { createReportingMoney } from '@/lib/workspace-reporting-money';
 import { createClient } from '@/lib/supabase/server';
 import StatusSwitch from './status-switch';
@@ -30,18 +30,22 @@ export default async function ShipmentsPage({
 }: {
   searchParams: Promise<{ view?: string; q?: string; tracking?: string }>;
 }) {
-  const { view = 'bookings', q = '', tracking = '' } = await searchParams;
+  const params = await searchParams;
+  const view = TABS.some(t => t.key === params.view) ? params.view : 'bookings';
+  const q = typeof params.q === 'string' ? params.q : '';
+  const tracking = typeof params.tracking === 'string' ? params.tracking : '';
   const supabase = await createClient();
-  const { currency } = await loadInternalMoney(supabase);
+  const { currency, companyId } = await requireInternalOperations(supabase, 'shipments');
   const reporting = await createReportingMoney(currency);
 
-  const { data: staff } = await supabase.from('profiles').select('id, full_name').order('full_name');
+  const { data: staff } = await supabase.from('profiles').select('id, full_name').eq('company_id', companyId).order('full_name');
 
   const { data: bookings, error } = await supabase
     .from('bookings')
     .select(
       'id, tracking_no, customer_name, origin, destination, type, status, pickup_date, declared_value, freight_charge, currency, weight, sender_name, sender_address, sender_email, sender_phone, receiver_name, receiver_address, receiver_phone, vehicle_number, driver_name, driver_phone, checked_by, dispatched_by, declared_value_customs, insurance_amount, freight_terms'
     )
+    .eq('company_id', companyId)
     .order('pickup_date', { ascending: false });
 
   const bookingIds = (bookings ?? []).map((b) => b.id);
@@ -50,13 +54,13 @@ export default async function ShipmentsPage({
     ? await supabase
         .from('invoices')
         .select('id, invoice_no, status, amount, linked_booking_id')
-        .in('linked_booking_id', bookingIds)
+        .eq('company_id', companyId).in('linked_booking_id', bookingIds)
     : { data: [] as { id: string; invoice_no: string; status: string; amount: number; linked_booking_id: string }[] };
 
   const invoiceIds = (invoicesForBookings ?? []).map((i) => i.id);
 
   const { data: invoiceItemsForInvoices } = invoiceIds.length
-    ? await supabase.from('invoice_items').select('id, invoice_id, description, amount').in('invoice_id', invoiceIds)
+    ? await supabase.from('invoice_items').select('id, invoice_id, description, amount').eq('company_id', companyId).in('invoice_id', invoiceIds)
     : { data: [] as { id: string; invoice_id: string; description: string; amount: number }[] };
 
   const invoiceByBookingId = new Map(
@@ -81,7 +85,7 @@ export default async function ShipmentsPage({
     ? await supabase
         .from('booking_cargo_items')
         .select('id, booking_id, description, quantity, gross_weight, unit, rate_class, chargeable_weight')
-        .in('booking_id', bookingIds)
+        .eq('company_id', companyId).in('booking_id', bookingIds)
     : { data: [] as CargoItemRow[] };
 
   const cargoItemsByBookingId = new Map<string, CargoItemRow[]>();
@@ -94,12 +98,13 @@ export default async function ShipmentsPage({
   const { data: manifests } = await supabase
     .from('manifests')
     .select('id, manifest_no, driver_name, vehicle_number, route, manifest_date')
+    .eq('company_id', companyId)
     .order('manifest_date', { ascending: false });
 
   const manifestIds = (manifests ?? []).map((m) => m.id);
 
   const { data: manifestLinks } = manifestIds.length
-    ? await supabase.from('manifest_bookings').select('manifest_id, booking_id').in('manifest_id', manifestIds)
+    ? await supabase.from('manifest_bookings').select('manifest_id, booking_id').eq('company_id', companyId).in('manifest_id', manifestIds)
     : { data: [] as { manifest_id: string; booking_id: string }[] };
 
   const assignedBookingIds = new Set((manifestLinks ?? []).map((l) => l.booking_id));
@@ -122,6 +127,7 @@ export default async function ShipmentsPage({
   const { data: podRecords } = await supabase
     .from('proof_of_delivery')
     .select('id, booking_id, received_by, delivered_at, recorded_by, status')
+    .eq('company_id', companyId)
     .order('delivered_at', { ascending: false });
 
   const podBookingIds = new Set((podRecords ?? []).map((p) => p.booking_id));
@@ -130,6 +136,7 @@ export default async function ShipmentsPage({
   const { data: returnsRecords } = await supabase
     .from('returns')
     .select('id, booking_id, reason, status, created_at, recorded_by')
+    .eq('company_id', companyId)
     .order('created_at', { ascending: false });
 
   const eligibleForReturn = (bookings ?? []).filter((b) => b.status === 'Delivered');
@@ -211,7 +218,7 @@ export default async function ShipmentsPage({
 
           <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
             <div className="min-w-[1020px]">
-              <div className="grid grid-cols-[repeat(6,minmax(0,1fr))_140px_150px] items-center gap-x-6 bg-neutral-50 px-4 py-2.5 text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
+              <div className="grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(145px,1fr)] items-center gap-x-6 bg-neutral-50 px-4 py-2.5 text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
                 <div>Tracking no.</div>
                 <div>Customer</div>
                 <div>Route</div>
@@ -219,13 +226,13 @@ export default async function ShipmentsPage({
                 <div>Pickup</div>
                 <div>Value</div>
                 <div>Status</div>
-                <div>Waybill</div>
+                <div className="text-right">Waybill</div>
               </div>
 
               {filteredBookings.map((b) => (
                 <div
                   key={b.id}
-                  className="grid grid-cols-[repeat(6,minmax(0,1fr))_140px_150px] items-center gap-x-6 border-t border-neutral-100 px-4 py-2.5 text-sm dark:border-neutral-800"
+                  className="grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(145px,1fr)] items-center gap-x-6 border-t border-neutral-100 px-4 py-2.5 text-sm dark:border-neutral-800"
                 >
                   <TrackingDetailTrigger
                     booking={b}
@@ -242,12 +249,14 @@ export default async function ShipmentsPage({
                   <div>
                     <StatusSwitch id={b.id} status={b.status} />
                   </div>
-                  <TrackingDetailTrigger
-                    booking={b}
-                    cargoItems={cargoItemsByBookingId.get(b.id) ?? []}
-                    invoice={null}
-                    waybillButton
-                  />
+                  <div className="justify-self-end text-right">
+                    <TrackingDetailTrigger
+                      booking={b}
+                      cargoItems={cargoItemsByBookingId.get(b.id) ?? []}
+                      invoice={null}
+                      waybillButton
+                    />
+                  </div>
                 </div>
               ))}
 

@@ -1,3 +1,4 @@
+import { requireInternalOperations } from '@/lib/internal-workspace-access';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import { createDriver } from './actions';
@@ -36,6 +37,7 @@ export async function updateDriver(formData: FormData) {
   const status = String(formData.get('status') ?? 'Available');
   if (!id || !name || !license_no || !STATUS_OPTIONS.includes(status as (typeof STATUS_OPTIONS)[number])) return;
   const supabase = await createClient();
+  const { companyId } = await requireInternalOperations(supabase, 'drivers');
   const { error } = await supabase.from('drivers').update({
     name, license_no, license_expiry: clean(formData.get('license_expiry')), status,
     phone: clean(formData.get('phone')), email: clean(formData.get('email')), address: clean(formData.get('address')),
@@ -46,7 +48,7 @@ export async function updateDriver(formData: FormData) {
     previous_employer_phone: clean(formData.get('previous_employer_phone')), previous_employer_address: clean(formData.get('previous_employer_address')),
     previous_employment_start: clean(formData.get('previous_employment_start')), previous_employment_end: clean(formData.get('previous_employment_end')),
     id_type: clean(formData.get('id_type')), id_number: clean(formData.get('id_number')), emergency_notes: clean(formData.get('emergency_notes')),
-  }).eq('id', id);
+  }).eq('id', id).eq('company_id', companyId);
   if (error) throw new Error(error.message);
   revalidatePath('/drivers');
   revalidatePath('/dashboard');
@@ -88,7 +90,8 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
   const view = params.view === 'performance' ? 'performance' : 'profiles';
   const selectedStatus = params.status ?? 'All';
   const supabase = await createClient();
-  const { data: drivers, error } = await supabase.from('drivers').select('id,name,license_no,license_expiry,status,trips_completed,communication_rating,punctuality_rating,neatness_rating,composure_rating,phone,email,address,date_of_birth,gender,nationality,blood_group,next_of_kin_name,next_of_kin_relationship,next_of_kin_phone,next_of_kin_address,previous_employer,previous_employer_phone,previous_employer_address,previous_employment_start,previous_employment_end,id_type,id_number,photo_path,id_document_path,license_document_path,emergency_notes').order('name');
+  const { companyId } = await requireInternalOperations(supabase, 'drivers');
+  const { data: drivers, error } = await supabase.from('drivers').select('id,name,license_no,license_expiry,status,trips_completed,communication_rating,punctuality_rating,neatness_rating,composure_rating,phone,email,address,date_of_birth,gender,nationality,blood_group,next_of_kin_name,next_of_kin_relationship,next_of_kin_phone,next_of_kin_address,previous_employer,previous_employer_phone,previous_employer_address,previous_employment_start,previous_employment_end,id_type,id_number,photo_path,id_document_path,license_document_path,emergency_notes').eq('company_id', companyId).order('name');
   const all = drivers ?? [];
   const filtered = selectedStatus === 'All' ? all : all.filter(d => d.status === selectedStatus);
   const available = all.filter(d => d.status === 'Available').length;

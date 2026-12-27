@@ -1,5 +1,5 @@
 'use server';
-import { loadInternalMoney } from '@/lib/internal-workspace-money';
+import { requireInternalOperations } from '@/lib/internal-workspace-access';
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
@@ -18,28 +18,30 @@ export async function updateFleetStatus(id: string, status: string) {
   }
 
   const supabase = await createClient();
+  const { companyId } = await requireInternalOperations(supabase, 'fleet');
   const { data: vehicle, error: vehicleError } = await supabase
     .from('fleet_vehicles')
     .select('id, plate, status')
-    .eq('id', id)
+    .eq('id', id).eq('company_id', companyId)
     .single();
 
   if (vehicleError || !vehicle) return { error: vehicleError?.message ?? 'Vehicle not found.' };
 
-  const { error } = await supabase.from('fleet_vehicles').update({ status }).eq('id', id);
+  const { error } = await supabase.from('fleet_vehicles').update({ status }).eq('id', id).eq('company_id', companyId);
   if (error) return { error: error.message };
 
   if (status === 'Maintenance' || status === 'Out of service') {
     const { data: openRecord } = await supabase
       .from('fleet_maintenance')
       .select('id, status')
-      .eq('vehicle_id', id)
+      .eq('vehicle_id', id).eq('company_id', companyId)
       .neq('status', 'Completed')
       .limit(1)
       .maybeSingle();
 
     if (!openRecord) {
       await supabase.from('fleet_maintenance').insert({
+        company_id: companyId,
         vehicle_id: id,
         description: status === 'Maintenance' ? 'Vehicle moved to maintenance' : 'Vehicle moved out of service',
         status: status === 'Maintenance' ? 'In Progress' : 'Scheduled',
@@ -53,7 +55,7 @@ export async function updateFleetStatus(id: string, status: string) {
     await supabase
       .from('fleet_maintenance')
       .update({ status: 'Completed' })
-      .eq('vehicle_id', id)
+      .eq('vehicle_id', id).eq('company_id', companyId)
       .neq('status', 'Completed');
   }
 
@@ -64,6 +66,7 @@ export async function updateFleetStatus(id: string, status: string) {
 
 export async function updateVehicleDetails(formData: FormData) {
   const supabase = await createClient();
+  const { companyId } = await requireInternalOperations(supabase, 'fleet');
 
   const id = String(formData.get('id') ?? '').trim();
   const next_service_date = clean(formData.get('next_service_date'));
@@ -74,7 +77,7 @@ export async function updateVehicleDetails(formData: FormData) {
   const { error } = await supabase
     .from('fleet_vehicles')
     .update({ next_service_date, insurer })
-    .eq('id', id);
+    .eq('id', id).eq('company_id', companyId);
 
   if (error) return { error: error.message };
 
@@ -85,6 +88,7 @@ export async function updateVehicleDetails(formData: FormData) {
 
 export async function createVehicle(formData: FormData) {
   const supabase = await createClient();
+  const { companyId } = await requireInternalOperations(supabase, 'fleet');
   const plate = String(formData.get('plate') ?? '').trim();
   const type = String(formData.get('type') ?? '').trim();
   const status = String(formData.get('status') ?? 'Available').trim();
@@ -95,6 +99,7 @@ export async function createVehicle(formData: FormData) {
   if (!VEHICLE_STATUSES.includes(status as (typeof VEHICLE_STATUSES)[number])) return { error: 'Invalid vehicle status.' };
 
   const { data: vehicle, error } = await supabase.from('fleet_vehicles').insert({
+    company_id: companyId,
     plate,
     type,
     status,
@@ -106,6 +111,7 @@ export async function createVehicle(formData: FormData) {
 
   if (vehicle && (status === 'Maintenance' || status === 'Out of service')) {
     await supabase.from('fleet_maintenance').insert({
+        company_id: companyId,
       vehicle_id: vehicle.id,
       description: status === 'Maintenance' ? 'Vehicle entered maintenance on registration' : 'Vehicle registered as out of service',
       status: status === 'Maintenance' ? 'In Progress' : 'Scheduled',
@@ -127,12 +133,16 @@ export async function createInsurancePolicy(formData: FormData) {
   const coverage_type = clean(formData.get('coverage_type'));
   const premiumRaw = String(formData.get('premium') ?? '').trim();
   const premium = premiumRaw ? Number(premiumRaw) : null;
-  const money = await loadInternalMoney(supabase);
+  const money = await requireInternalOperations(supabase, 'fleet');
   const start_date = clean(formData.get('start_date'));
   const expiry_date = clean(formData.get('expiry_date'));
 
   if (!vehicle_id) return { error: 'Select a vehicle.' };
   if (!insurer) return { error: 'Insurer is required.' };
+
+  const { data: ownedVehicle, error: ownershipError } = await supabase.from('fleet_vehicles').select('id')
+    .eq('id', vehicle_id).eq('company_id', money.companyId).maybeSingle();
+  if (ownershipError || !ownedVehicle) return { error: 'Vehicle not found in this company.' };
 
   const { error } = await supabase.from('fleet_insurance').insert({
     vehicle_id,
@@ -158,7 +168,7 @@ export async function createMaintenanceRecord(formData: FormData) {
   const description = String(formData.get('description') ?? '').trim();
   const costRaw = String(formData.get('cost') ?? '').trim();
   const cost = costRaw ? Number(costRaw) : null;
-  const money = await loadInternalMoney(supabase);
+  const money = await requireInternalOperations(supabase, 'fleet');
   const service_date = clean(formData.get('service_date'));
   const status = String(formData.get('status') ?? 'Scheduled').trim();
 
@@ -166,7 +176,12 @@ export async function createMaintenanceRecord(formData: FormData) {
   if (!description) return { error: 'Work description is required.' };
   if (!MAINTENANCE_STATUSES.includes(status as (typeof MAINTENANCE_STATUSES)[number])) return { error: 'Invalid maintenance status.' };
 
+  const { data: ownedVehicle, error: ownershipError } = await supabase.from('fleet_vehicles').select('id')
+    .eq('id', vehicle_id).eq('company_id', money.companyId).maybeSingle();
+  if (ownershipError || !ownedVehicle) return { error: 'Vehicle not found in this company.' };
+
   const { error } = await supabase.from('fleet_maintenance').insert({
+    company_id: money.companyId,
     vehicle_id,
     description,
     currency: money.currency,
@@ -178,7 +193,7 @@ export async function createMaintenanceRecord(formData: FormData) {
   if (error) return { error: error.message };
 
   if (status !== 'Completed') {
-    await supabase.from('fleet_vehicles').update({ status: 'Maintenance' }).eq('id', vehicle_id);
+    await supabase.from('fleet_vehicles').update({ status: 'Maintenance' }).eq('id', vehicle_id).eq('company_id', money.companyId);
   }
 
   revalidatePath('/fleet');
@@ -192,10 +207,11 @@ export async function updateMaintenanceStatus(id: string, status: string) {
   }
 
   const supabase = await createClient();
+  const { companyId } = await requireInternalOperations(supabase, 'fleet');
   const { data: record, error } = await supabase
     .from('fleet_maintenance')
     .update({ status })
-    .eq('id', id)
+    .eq('id', id).eq('company_id', companyId)
     .select('vehicle_id')
     .single();
 
@@ -206,15 +222,15 @@ export async function updateMaintenanceStatus(id: string, status: string) {
       const { data: open } = await supabase
         .from('fleet_maintenance')
         .select('id')
-        .eq('vehicle_id', record.vehicle_id)
+        .eq('vehicle_id', record.vehicle_id).eq('company_id', companyId)
         .neq('status', 'Completed')
         .limit(1);
 
       if (!open?.length) {
-        await supabase.from('fleet_vehicles').update({ status: 'Available' }).eq('id', record.vehicle_id);
+        await supabase.from('fleet_vehicles').update({ status: 'Available' }).eq('id', record.vehicle_id).eq('company_id', companyId);
       }
     } else {
-      await supabase.from('fleet_vehicles').update({ status: 'Maintenance' }).eq('id', record.vehicle_id);
+      await supabase.from('fleet_vehicles').update({ status: 'Maintenance' }).eq('id', record.vehicle_id).eq('company_id', companyId);
     }
   }
 
@@ -227,10 +243,11 @@ export async function getVehicleMaintenanceHistory(vehicleId: string) {
   if (!vehicleId) return { error: 'Select a vehicle.', records: [] };
 
   const supabase = await createClient();
+  const { companyId } = await requireInternalOperations(supabase, 'fleet');
   const { data, error } = await supabase
     .from('fleet_maintenance')
     .select('id, description, cost, currency, service_date, status')
-    .eq('vehicle_id', vehicleId)
+    .eq('vehicle_id', vehicleId).eq('company_id', companyId)
     .order('service_date', { ascending: false });
 
   if (error) return { error: error.message, records: [] };
@@ -242,7 +259,7 @@ export async function updateInsuranceExpiry(id: string, insurance_expiry: string
   const s = await createClient();
   const { data: { user } } = await s.auth.getUser();
   if (!user) return { error: 'Authentication required.' };
-  const { companyId } = await loadInternalMoney(s);
+  const { companyId } = await requireInternalOperations(s, 'fleet');
   const { data: updated, error } = await s.from('fleet_vehicles').update({ insurance_expiry: insurance_expiry || null }).eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
   if (!error && !updated) return { error: 'Vehicle not found in your workspace.' };
   if (!error) revalidatePath('/fleet');
@@ -253,7 +270,7 @@ export async function updateInsurer(id: string, insurer: string) {
   const s = await createClient();
   const { data: { user } } = await s.auth.getUser();
   if (!user) return { error: 'Authentication required.' };
-  const { companyId } = await loadInternalMoney(s);
+  const { companyId } = await requireInternalOperations(s, 'fleet');
   const { data: updated, error } = await s.from('fleet_vehicles').update({ insurer: insurer.trim() || null }).eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
   if (!error && !updated) return { error: 'Vehicle not found in your workspace.' };
   if (!error) revalidatePath('/fleet');

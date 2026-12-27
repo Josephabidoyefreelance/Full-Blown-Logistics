@@ -1,12 +1,13 @@
 'use server';
-import { loadInternalMoney } from '@/lib/internal-workspace-money';
+import { requireInternalOperations } from '@/lib/internal-workspace-access';
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
 export async function updateCustomerStatus(id: string, status: string) {
   const supabase = await createClient();
-  const { error } = await supabase.from('customers').update({ status }).eq('id', id);
+  const { companyId } = await requireInternalOperations(supabase, 'customers');
+  const { error } = await supabase.from('customers').update({ status }).eq('id', id).eq('company_id', companyId);
   if (error) return { error: error.message };
   revalidatePath('/customers');
   return { error: null };
@@ -14,7 +15,8 @@ export async function updateCustomerStatus(id: string, status: string) {
 
 export async function updateCustomerAssignedTo(id: string, assignedTo: string | null) {
   const supabase = await createClient();
-  const { error } = await supabase.from('customers').update({ assigned_to: assignedTo }).eq('id', id);
+  const { companyId } = await requireInternalOperations(supabase, 'customers');
+  const { error } = await supabase.from('customers').update({ assigned_to: assignedTo }).eq('id', id).eq('company_id', companyId);
   if (error) return { error: error.message };
   revalidatePath('/customers');
   return { error: null };
@@ -22,7 +24,7 @@ export async function updateCustomerAssignedTo(id: string, assignedTo: string | 
 
 export async function createCustomer(formData: FormData) {
   const supabase = await createClient();
-  const { companyId, currency, taxRate } = await loadInternalMoney(supabase);
+  const { companyId, currency, taxRate } = await requireInternalOperations(supabase, 'customers');
 
   const assignedTo = String(formData.get('assigned_to') || '');
   if (!Number.isFinite(Number(formData.get('credit_limit') || 0)) || !Number.isFinite(Number(formData.get('balance') || 0))) return { error: 'Invalid financial amount.' };
@@ -48,7 +50,7 @@ export async function createCustomer(formData: FormData) {
 
 export async function updateCustomerDetails(id: string, formData: FormData) {
   const supabase = await createClient();
-  const { companyId, currency, taxRate } = await loadInternalMoney(supabase);
+  const { companyId, currency, taxRate } = await requireInternalOperations(supabase, 'customers');
 
   const { data: existing, error: readError } = await supabase.from('customers').select('currency, credit_limit, balance').eq('company_id', companyId).eq('id', id).single();
   if (readError || !existing) return { error: 'Account unavailable.' };
@@ -78,7 +80,7 @@ export async function updateCustomerDetails(id: string, formData: FormData) {
 
 export async function importCustomersFromLeads() {
   const supabase = await createClient();
-  const { companyId, currency, taxRate } = await loadInternalMoney(supabase);
+  const { companyId, currency, taxRate } = await requireInternalOperations(supabase, 'customers');
 
   const { data: wonLeads, error: leadsError } = await supabase
     .from('leads')

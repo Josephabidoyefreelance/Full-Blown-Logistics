@@ -1,5 +1,5 @@
 'use server';
-import { loadInternalMoney } from '@/lib/internal-workspace-money';
+import { requireInternalOperations } from '@/lib/internal-workspace-access';
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
@@ -66,7 +66,7 @@ export async function createBooking(formData: FormData) {
     cargoItems = [];
   }
 
-  const money = await loadInternalMoney(supabase);
+  const money = await requireInternalOperations(supabase, 'shipments');
   // tracking_no is intentionally omitted: the bookings_set_tracking_no trigger
   // generates it server-side from pickup_date, so it can never be spoofed by the client.
   const { data: booking, error } = await supabase
@@ -109,6 +109,7 @@ export async function createBooking(formData: FormData) {
     const rows = cargoItems
       .filter((it) => it.description?.trim())
       .map((it) => ({
+        company_id: money.companyId,
         booking_id: booking.id,
         description: it.description,
         quantity: it.quantity,
@@ -134,10 +135,11 @@ export async function updateBookingStatus(id: string, status: string) {
   const allowed = ['Pending', 'Assigned', 'In Transit', 'Delivered', 'Exception', 'Cancelled'];
   if (!id || !allowed.includes(status)) return { error: 'Invalid shipment status.' };
   const supabase = await createClient();
+  const { companyId } = await requireInternalOperations(supabase, 'shipments');
   const { data, error } = await supabase
     .from('bookings')
     .update({ status })
-    .eq('id', id)
+    .eq('id', id).eq('company_id', companyId)
     .select('id, status')
     .maybeSingle();
   if (error) return { error: error.message };
@@ -149,7 +151,7 @@ export async function updateBookingStatus(id: string, status: string) {
 export async function generateInvoiceForBooking(bookingId: string, exchangeRate?: string, targetCurrency?: string) {
 
   const supabase = await createClient();
-  const invoiceMoney = await loadInternalMoney(supabase);
+  const invoiceMoney = await requireInternalOperations(supabase, 'shipments');
   const companyId = invoiceMoney.companyId;
 
   if (!companyId) {
@@ -296,6 +298,7 @@ export async function generateInvoiceForBooking(bookingId: string, exchangeRate?
 
 export async function createManifest(formData: FormData) {
   const supabase = await createClient();
+  const { companyId } = await requireInternalOperations(supabase, 'shipments');
 
   const driverName = String(formData.get('driver_name') || '');
   const vehicleNumber = String(formData.get('vehicle_number') || '');
@@ -313,10 +316,15 @@ export async function createManifest(formData: FormData) {
     return { error: 'Select at least one shipment to include on this manifest.' };
   }
 
+  if (!Array.isArray(bookingIds) || bookingIds.some(id => typeof id !== 'string')) return { error: 'Invalid booking selection.' };
+  bookingIds = [...new Set(bookingIds)];
+  const { data: owned, error: ownershipError } = await supabase.from('bookings').select('id')
+    .eq('company_id', companyId).in('id', bookingIds);
+  if (ownershipError || owned?.length !== bookingIds.length) return { error: 'Shipment not found in this company.' };
   const { data: latest } = await supabase
     .from('manifests')
     .select('manifest_no')
-    .order('manifest_no', { ascending: false })
+    .eq('company_id', companyId).order('manifest_no', { ascending: false })
     .limit(1);
 
   let nextNum = 1;
@@ -335,6 +343,7 @@ export async function createManifest(formData: FormData) {
   const { data: manifest, error } = await supabase
     .from('manifests')
     .insert({
+      company_id: companyId,
       manifest_no: manifestNo,
       driver_name: driverName,
       vehicle_number: vehicleNumber,
@@ -348,7 +357,7 @@ export async function createManifest(formData: FormData) {
     return { error: error?.message ?? 'Could not create manifest' };
   }
 
-  const links = bookingIds.map((id) => ({ manifest_id: manifest.id, booking_id: id }));
+  const links = bookingIds.map((id) => ({ company_id: companyId, manifest_id: manifest.id, booking_id: id }));
   const { error: linkError } = await supabase.from('manifest_bookings').insert(links);
   if (linkError) {
     return { error: linkError.message };
@@ -360,6 +369,7 @@ export async function createManifest(formData: FormData) {
 
 export async function recordProofOfDelivery(formData: FormData) {
   const supabase = await createClient();
+  const { companyId } = await requireInternalOperations(supabase, 'shipments');
 
   const bookingId = String(formData.get('booking_id') || '');
   const receivedBy = String(formData.get('received_by') || '');
@@ -372,7 +382,11 @@ export async function recordProofOfDelivery(formData: FormData) {
     return { error: 'Enter who received the shipment.' };
   }
 
+  const { data: ownedBooking, error: bookingError } = await supabase.from('bookings').select('id')
+    .eq('company_id', companyId).eq('id', bookingId).maybeSingle();
+  if (bookingError || !ownedBooking) return { error: 'Shipment not found in this company.' };
   const { error } = await supabase.from('proof_of_delivery').insert({
+    company_id: companyId,
     booking_id: bookingId,
     received_by: receivedBy,
     recorded_by: recordedBy || null,
@@ -389,7 +403,8 @@ export async function recordProofOfDelivery(formData: FormData) {
 
 export async function updatePodStatus(id: string, status: string) {
   const supabase = await createClient();
-  const { error } = await supabase.from('proof_of_delivery').update({ status }).eq('id', id);
+  const { companyId } = await requireInternalOperations(supabase, 'shipments');
+  const { error } = await supabase.from('proof_of_delivery').update({ status }).eq('id', id).eq('company_id', companyId);
   if (error) return { error: error.message };
   revalidateShipmentViews();
   return { error: null };
@@ -397,6 +412,7 @@ export async function updatePodStatus(id: string, status: string) {
 
 export async function createReturn(formData: FormData) {
   const supabase = await createClient();
+  const { companyId } = await requireInternalOperations(supabase, 'shipments');
 
   const bookingId = String(formData.get('booking_id') || '');
   const reason = String(formData.get('reason') || '');
@@ -412,7 +428,7 @@ export async function createReturn(formData: FormData) {
   const { data: booking, error: bookingError } = await supabase
     .from('bookings')
     .select('tracking_no')
-    .eq('id', bookingId)
+    .eq('id', bookingId).eq('company_id', companyId)
     .single();
 
   if (bookingError || !booking) {
@@ -420,6 +436,7 @@ export async function createReturn(formData: FormData) {
   }
 
   const { error: insertError } = await supabase.from('returns').insert({
+    company_id: companyId,
     booking_id: bookingId,
     tracking_no: booking.tracking_no,
     reason,
@@ -437,7 +454,8 @@ export async function createReturn(formData: FormData) {
 
 export async function updateReturnStatus(id: string, status: string) {
   const supabase = await createClient();
-  const { error } = await supabase.from('returns').update({ status }).eq('id', id);
+  const { companyId } = await requireInternalOperations(supabase, 'shipments');
+  const { error } = await supabase.from('returns').update({ status }).eq('id', id).eq('company_id', companyId);
   if (error) return { error: error.message };
   revalidateShipmentViews();
   return { error: null };
@@ -453,7 +471,7 @@ export async function updateShipmentFreight(
   }
 
   const supabase = await createClient();
-  const { companyId } = await loadInternalMoney(supabase);
+  const { companyId } = await requireInternalOperations(supabase, 'shipments');
 
   if (!companyId) {
     return { error: 'Active company membership required.' };

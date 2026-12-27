@@ -1,3 +1,4 @@
+import { requireInternalOperations } from '@/lib/internal-workspace-access';
 import { createClient } from '@/lib/supabase/server';
 import NewItemForm from './new-item-form';
 import EditItemForm from './edit-item-form';
@@ -13,10 +14,11 @@ function num(value: number) {
 
 export default async function WarehousePage() {
   const supabase = await createClient();
+  const { companyId } = await requireInternalOperations(supabase, 'warehouse');
   const { data: inventory, error } = await supabase
     .from('inventory_items')
     .select('id, sku, name, description, qty, reorder_level, location, storage_type, zone, rack, bin, unit, batch_no, expiry_date, supplier, temperature_c, notes')
-    .order('sku');
+    .eq('company_id', companyId).order('sku');
 
   const items = inventory ?? [];
   const lowStockItems = items.filter((i) => Number(i.qty ?? 0) < LOW_STOCK_THRESHOLD);
@@ -88,7 +90,7 @@ export default async function WarehousePage() {
 
         <div className="max-h-[620px] overflow-auto">
           <table className="w-full min-w-[1120px] table-fixed text-left text-sm">
-            <colgroup><col className="w-[15%]" /><col className="w-[19%]" /><col className="w-[14%]" /><col className="w-[15%]" /><col className="w-[13%]" /><col className="w-[13%]" /><col className="w-[11%]" /></colgroup>
+            <colgroup><col /><col /><col /><col /><col /><col /><col /></colgroup>
             <thead className="sticky top-0 z-10 bg-neutral-50 dark:bg-neutral-800/95">
               <tr className="border-b border-neutral-100 dark:border-neutral-800">
                 <th className="px-4 py-3 text-[11px] font-medium uppercase tracking-wide text-neutral-500">SKU</th>
@@ -97,7 +99,7 @@ export default async function WarehousePage() {
                 <th className="px-4 py-3 text-[11px] font-medium uppercase tracking-wide text-neutral-500">Location</th>
                 <th className="px-4 py-3 text-center text-[11px] font-medium uppercase tracking-wide text-neutral-500">Status</th>
                 <th className="px-4 py-3 text-center text-[10px] font-semibold uppercase tracking-[0.04em] text-neutral-500"><span className="block">Reorder level</span><span className="block">(units)</span></th>
-                <th className="px-4 py-3 text-center text-[11px] font-medium uppercase tracking-wide text-neutral-500">Actions</th>
+                <th className="px-4 py-3 text-right text-[11px] font-medium uppercase tracking-wide text-neutral-500">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -108,13 +110,13 @@ export default async function WarehousePage() {
                 const item = { ...i, qty, reorder_level: reorderLevel };
                 return (
                   <tr key={i.id} className="border-b border-neutral-100 align-middle last:border-b-0 hover:bg-neutral-50/70 dark:border-neutral-800 dark:hover:bg-neutral-800/40">
-                    <td className="px-4 py-4"><InventoryPreview item={item}><span className="block cursor-pointer truncate font-mono text-[13px] font-medium text-neutral-900 underline-offset-2 hover:underline dark:text-neutral-100">{i.sku}</span></InventoryPreview></td>
+                    <td className="px-4 py-4"><InventoryPreview item={item}><span className="block cursor-pointer break-all font-mono text-[13px] font-medium text-neutral-900 underline-offset-2 hover:underline dark:text-neutral-100">{i.sku}</span></InventoryPreview></td>
                     <td className="px-4 py-4"><InventoryPreview item={item}><span className="flex min-w-0 cursor-pointer items-center gap-2 text-neutral-700 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-white"><span className={`inline-block h-2 w-2 shrink-0 rounded-full ${needsReorder ? 'bg-red-500' : 'bg-green-500'}`} /><span className="truncate">{i.name}</span></span></InventoryPreview></td>
                     <td className="px-4 py-4 text-center text-neutral-700 dark:text-neutral-300"><span className="font-medium">{num(qty)}</span></td>
                     <td className="px-4 py-4 text-neutral-700 dark:text-neutral-300"><span className="block truncate">{i.location ?? '—'}</span></td>
                     <td className="px-4 py-4 text-center"><span className={`inline-flex whitespace-nowrap items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold ${needsReorder ? 'bg-red-500/10 text-red-500' : 'bg-green-500/10 text-green-600'}`}><span className={`h-1.5 w-1.5 rounded-full ${needsReorder ? 'bg-red-500' : 'bg-green-500'}`} />{needsReorder ? 'Low stock' : 'In stock'}</span></td>
                     <td className="px-4 py-4 text-center text-neutral-700 dark:text-neutral-300"><span className="font-medium">{num(reorderLevel)}</span></td>
-                    <td className="px-4 py-4"><div className="flex items-center justify-center gap-2"><EditItemForm item={item} /><DeleteItemButton id={i.id} name={i.name} /></div></td>
+                    <td className="px-4 py-4"><div className="flex items-center justify-end gap-2"><EditItemForm item={item} /><DeleteItemButton id={i.id} name={i.name} /></div></td>
                   </tr>
                 );
               })}

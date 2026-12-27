@@ -1,4 +1,5 @@
 import PlatformAnnouncements from '@/components/platform-announcements';
+import { requireInternalPortal } from '@/lib/internal-workspace-access';
 import LiveClock from '@/components/live-clock';
 import { redirect } from 'next/navigation';
 import Image from 'next/image';
@@ -19,6 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   } = await supabase.auth.getUser();
 
   if (!user) redirect('/admin/login');
+  await requireInternalPortal(supabase);
 
   const [{ data: profile }, { data: notifications }] = await Promise.all([
     supabase

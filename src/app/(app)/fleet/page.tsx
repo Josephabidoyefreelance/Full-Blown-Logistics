@@ -1,5 +1,7 @@
+import { loadFleetRegister } from '@/lib/fleet-register';
+import { loadFleetInsurance } from '@/lib/fleet-insurance-register';
 import { createReportingMoney } from '@/lib/workspace-reporting-money';
-import { loadInternalMoney } from '@/lib/internal-workspace-money';
+import { requireInternalOperations } from '@/lib/internal-workspace-access';
 import { createClient } from '@/lib/supabase/server';
 import FleetLiveRefresh from './live-refresh';
 import FleetStatusSwitch from './status-switch';
@@ -45,38 +47,26 @@ function statusClass(status: string) {
 export default async function FleetPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; q?: string }>;
+  searchParams: Promise<{ view?: string; q?: string; page?: string }>;
 }) {
   const params = await searchParams;
   const view = TABS.some((tab) => tab.key === params.view) ? (params.view as (typeof TABS)[number]['key']) : 'vehicles';
-  const query = String(params.q ?? '').trim();
+  const query = typeof params.q === 'string' ? params.q.trim().slice(0, 200) : '';
 
   const supabase = await createClient();
-  const reporting = await createReportingMoney((await loadInternalMoney(supabase)).currency);
+  const { companyId, currency } = await requireInternalOperations(supabase, 'fleet');
+  const reporting = await createReportingMoney(currency);
 
-  const [{ data: vehicles, error: vehiclesError }, { data: allVehicles }, { data: insuranceRows, error: insuranceError }, { data: maintenanceRows, error: maintenanceError }] =
+  const { allVehicles, vehiclesError, vehicleList, totalMatching, page, pages, pageSize } =
+    await loadFleetRegister(supabase, companyId, query, params.page);
+  const ownedVehicleIds = allVehicles.map(v => v.id);
+  const [{data: insuranceRows, error: insuranceError}, {data: maintenanceRows, error: maintenanceError}] =
     await Promise.all([
-      supabase
-        .from('fleet_vehicles')
-        .select('id, plate, type, status, next_service_date, insurer')
-        .in('status', ['Available', 'In Transit', 'Idle'])
-        .order('plate'),
-      supabase.from('fleet_vehicles').select('id, plate, type, status, next_service_date, insurer').order('plate'),
-      supabase
-        .from('fleet_insurance')
-        .select('id, vehicle_id, insurer, policy_number, coverage_type, premium, currency, start_date, expiry_date')
-        .order('expiry_date', { ascending: true }),
-      supabase
-        .from('fleet_maintenance')
-        .select('id, vehicle_id, description, cost, currency, service_date, status')
-        .order('service_date', { ascending: false }),
+      loadFleetInsurance(supabase, ownedVehicleIds),
+      supabase.from('fleet_maintenance').select('id, vehicle_id, description, cost, currency, service_date, status')
+        .eq('company_id', companyId).order('service_date', { ascending: false }),
     ]);
-
-  const vehicleList = (vehicles ?? []).filter((v) => {
-    if (!query) return true;
-    const haystack = `${v.plate} ${v.type} ${v.status} ${v.insurer ?? ''}`.toLowerCase();
-    return haystack.includes(query.toLowerCase());
-  });
+  const pageHref = (number: number) => '/fleet?' + new URLSearchParams({ view: 'vehicles', q: query, page: String(number) }).toString();
   const allFleetVehicles = allVehicles ?? [];
   const vehicleMap = new Map(allFleetVehicles.map((v) => [v.id, v.plate]));
   const insurance = insuranceRows ?? [];
@@ -89,7 +79,7 @@ export default async function FleetPage({
     out: allFleetVehicles.filter((v) => v.status === 'Out of service').length,
   };
 
-  const serviceDue = vehicleList.filter((v) => {
+  const serviceDue = allFleetVehicles.filter((v) => {
     const d = daysUntil(v.next_service_date);
     return d !== null && d <= 30;
   }).length;
@@ -302,6 +292,16 @@ export default async function FleetPage({
                 <p className="text-sm font-medium text-neutral-700 dark:text-neutral-200">No vehicles yet</p>
                 <p className="mt-1 text-xs text-neutral-400">Add your first vehicle to start managing the fleet.</p>
               </div>
+            )}
+            {!vehiclesError && pages > 1 && (
+              <nav aria-label="Vehicle register pages" className="flex flex-wrap items-center justify-between gap-3 text-sm text-neutral-600 dark:text-neutral-300">
+                <span>Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, totalMatching)} of {totalMatching} vehicles</span>
+                <div className="flex items-center gap-3">
+                  {page > 1 && <a href={pageHref(page - 1)} className="rounded-lg border px-3 py-2 hover:border-red-500">Previous</a>}
+                  <span>Page {page} of {pages}</span>
+                  {page < pages && <a href={pageHref(page + 1)} className="rounded-lg border px-3 py-2 hover:border-red-500">Next</a>}
+                </div>
+              </nav>
             )}
           </section>
         )}

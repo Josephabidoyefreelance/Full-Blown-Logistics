@@ -1,6 +1,6 @@
 'use server';
 
-import { loadInternalMoney } from '@/lib/internal-workspace-money';
+import { requireInternalOperations } from '@/lib/internal-workspace-access';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import { LOW_STOCK_THRESHOLD } from './constants';
@@ -21,16 +21,11 @@ function numberOrNull(formData: FormData, key: string) {
   return Number.isFinite(number) ? number : null;
 }
 
-function generateSku() {
-  return `SKU-${Date.now().toString().slice(-8)}`;
-}
-
 function buildPayload(formData: FormData) {
   const qty = numberOrNull(formData, 'qty') ?? 0;
   const reorder_level = numberOrNull(formData, 'reorder_level') ?? 0;
 
   return {
-    sku: text(formData, 'sku') || generateSku(),
     name: String(formData.get('name') ?? '').trim(),
     description: text(formData, 'description'),
     qty,
@@ -52,7 +47,7 @@ function buildPayload(formData: FormData) {
 
 export async function createInventoryItem(formData: FormData) {
   const supabase = await createClient();
-  const { companyId } = await loadInternalMoney(supabase);
+  const { companyId } = await requireInternalOperations(supabase, 'warehouse');
   for (const key of ['qty', 'reorder_level']) {
     const raw = String(formData.get(key) ?? '').trim();
     const value = Number(raw);
@@ -72,7 +67,7 @@ export async function createInventoryItem(formData: FormData) {
 
 export async function updateInventoryItem(formData: FormData) {
   const supabase = await createClient();
-  const { companyId } = await loadInternalMoney(supabase);
+  const { companyId } = await requireInternalOperations(supabase, 'warehouse');
   const id = String(formData.get('id') ?? '').trim();
   for (const key of ['qty', 'reorder_level']) {
     const raw = String(formData.get(key) ?? '').trim();
@@ -82,7 +77,7 @@ export async function updateInventoryItem(formData: FormData) {
   const payload = buildPayload(formData);
 
   if (!id) return { error: 'Missing item id.' };
-  if (!payload.sku || !payload.name) return { error: 'SKU and item name are required.' };
+  if (!payload.name) return { error: 'Item name is required.' };
 
   const { data, error } = await supabase.from('inventory_items').update(payload).eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
@@ -96,7 +91,7 @@ export async function updateInventoryItem(formData: FormData) {
 export async function deleteInventoryItem(id: string) {
   if (!id) return { error: 'Missing item id.' };
   const supabase = await createClient();
-  const { companyId } = await loadInternalMoney(supabase);
+  const { companyId } = await requireInternalOperations(supabase, 'warehouse');
   const { data, error } = await supabase.from('inventory_items').delete().eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
   if (error) return { error: error.message };
   if (!data) return { error: 'Inventory item not found or access denied.' };
