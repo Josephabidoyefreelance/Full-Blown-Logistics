@@ -431,3 +431,59 @@ select option, select optgroup { background-color: #fff; color: #171717; }
   .jaad-register-table > thead > tr > th:nth-child(9) { width: calc(100% * var(--jaad-equal-w9) / var(--jaad-equal-total)) !important; }
 }
 /* END JAAD register column balance */
+
+
+/* JAAD register rounded frames and inner spacing - screen only */
+@media screen {
+  /* Use existing scroll containers, not new clipping or stacking contexts.
+     Applies only to reviewed grid/table registers and their existing frames. */
+  :is(.overflow-x-auto, .overflow-auto):has(
+    > .jaad-register-table,
+    > div > .jaad-register-table,
+    > div > .jaad-register-grid
+  ) {
+    border-radius: 14px;
+    scroll-padding-inline: 16px;
+  }
+
+  /* Inset the header and every populated row by exactly the same amount.
+     The first identifier and last action remain at the respective inner edges. */
+  .jaad-register-grid:is(.jaad-polish-header, .jaad-polish-row) {
+    box-sizing: border-box;
+    padding-inline: 16px;
+  }
+
+  /* Maintain each equal-width layout, allowing room for the two edge insets.
+     Below the desktop minimum the existing horizontal scrollbar is retained. */
+  :has(> .jaad-register-grid.jaad-polish-leads) { min-width: 1512px; }
+  :has(> .jaad-register-grid.jaad-polish-leads-legacy) { min-width: 1322px; }
+  :has(> .jaad-register-grid.jaad-polish-bookings) { min-width: 1272px; }
+  :has(> .jaad-register-grid.jaad-polish-manifests) { min-width: 982px; }
+  :has(> .jaad-register-grid.jaad-polish-pod) { min-width: 1172px; }
+  :has(> .jaad-register-grid.jaad-polish-returns) { min-width: 1072px; }
+  :has(> .jaad-register-grid.jaad-polish-insurance) { min-width: 1132px; }
+
+  /* Account names receive the largest track when Account replaces Company.
+     Type, Credit limit, Balance, Since, Assigned to and Status remain equal. */
+  .jaad-register-grid.jaad-polish-accounts {
+    grid-template-columns: minmax(251px, 1.9fr) minmax(132px, 1fr) minmax(218px, 1.65fr) repeat(5, minmax(132px, 1fr));
+  }
+  :has(> .jaad-register-grid.jaad-polish-accounts) { min-width: 1390px; }
+
+  /* Native register tables keep their existing row stripes, borders, sticky
+     headers and scroll behavior; only the outer cell gutters are restored. */
+  .jaad-register-table {
+    min-width: max(var(--jaad-equal-floor), calc(132px * var(--jaad-equal-total) + 32px));
+  }
+  .jaad-register-table.jaad-polish-account-table {
+    --jaad-equal-w1: 1.9;
+    --jaad-equal-w3: 1.65;
+  }
+  .jaad-register-table > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child:not(:only-child):not([colspan]) {
+    padding-inline-start: 16px;
+  }
+  .jaad-register-table > :is(thead, tbody, tfoot) > tr > :is(th, td):last-child:not(:only-child):not([colspan]) {
+    padding-inline-end: 16px;
+  }
+}
+/* END JAAD register rounded frames and inner spacing */
