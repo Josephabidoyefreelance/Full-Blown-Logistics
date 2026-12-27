@@ -322,3 +322,112 @@ select option, select optgroup { background-color: #fff; color: #171717; }
   }
 }
 /* END JAAD shared register polish */
+
+
+/* JAAD register column balance - screen only */
+@media screen {
+  /* Exact equal-width ordinary tracks. Only name/contact tracks are wider.
+     All definitions apply to the existing header and populated rows together. */
+  .jaad-register-grid.jaad-polish-leads {
+    grid-template-columns: minmax(238px, 1.8fr) minmax(218px, 1.65fr) repeat(7, minmax(132px, 1fr));
+  }
+  :has(> .jaad-register-grid.jaad-polish-leads) { min-width: 1480px; }
+  .jaad-polish-leads > :nth-child(n+3 of :not(.fixed)):nth-child(-n+8 of :not(.fixed)) {
+    justify-self: stretch;
+    text-align: center;
+  }
+  .jaad-polish-leads > select:nth-child(5 of :not(.fixed)) { justify-self: center; }
+  .jaad-register-grid.jaad-polish-leads-legacy {
+    grid-template-columns: minmax(238px, 1.8fr) minmax(218px, 1.65fr) minmax(224px, 1.7fr) repeat(4, minmax(132px, 1fr));
+  }
+  :has(> .jaad-register-grid.jaad-polish-leads-legacy) { min-width: 1290px; }
+  .jaad-register-grid.jaad-polish-accounts {
+    grid-template-columns: minmax(238px, 1.8fr) minmax(132px, 1fr) minmax(218px, 1.65fr) repeat(5, minmax(132px, 1fr));
+  }
+  :has(> .jaad-register-grid.jaad-polish-accounts) { min-width: 1340px; }
+  .jaad-register-grid.jaad-polish-bookings {
+    grid-template-columns: minmax(132px, 1fr) minmax(224px, 1.7fr) repeat(6, minmax(132px, 1fr));
+  }
+  :has(> .jaad-register-grid.jaad-polish-bookings) { min-width: 1240px; }
+  .jaad-register-grid.jaad-polish-manifests {
+    grid-template-columns: repeat(2, minmax(132px, 1fr)) minmax(224px, 1.7fr) repeat(3, minmax(132px, 1fr));
+  }
+  :has(> .jaad-register-grid.jaad-polish-manifests) { min-width: 950px; }
+  .jaad-register-grid.jaad-polish-pod {
+    grid-template-columns: minmax(132px, 1fr) repeat(3, minmax(224px, 1.7fr)) repeat(2, minmax(132px, 1fr));
+  }
+  :has(> .jaad-register-grid.jaad-polish-pod) { min-width: 1140px; }
+  .jaad-register-grid.jaad-polish-returns {
+    grid-template-columns: minmax(132px, 1fr) minmax(224px, 1.7fr) minmax(132px, 1fr) minmax(224px, 1.7fr) repeat(2, minmax(132px, 1fr));
+  }
+  :has(> .jaad-register-grid.jaad-polish-returns) { min-width: 1040px; }
+  .jaad-register-grid.jaad-polish-insurance {
+    grid-template-columns: minmax(132px, 1fr) minmax(224px, 1.7fr) repeat(5, minmax(132px, 1fr));
+  }
+  :has(> .jaad-register-grid.jaad-polish-insurance) { min-width: 1100px; }
+
+  /* Native tables use the same ratio: one normal unit, 1.7 units for
+     the name/text columns already identified by the reviewed polish release. */
+  .jaad-register-table {
+    table-layout: fixed;
+    --jaad-equal-floor: 0px;
+    --jaad-equal-w1: 1;
+    --jaad-equal-w2: 1;
+    --jaad-equal-w3: 1;
+    --jaad-equal-w4: 1;
+    --jaad-equal-w5: 1;
+    --jaad-equal-w6: 1;
+    --jaad-equal-w7: 1;
+    --jaad-equal-w8: 1;
+    --jaad-equal-w9: 1;
+    min-width: max(var(--jaad-equal-floor), calc(132px * var(--jaad-equal-total)));
+  }
+  .jaad-register-table.jaad-polish-name-1 { --jaad-equal-w1: 1.7; }
+  .jaad-register-table.jaad-polish-name-2 { --jaad-equal-w2: 1.7; }
+  .jaad-register-table.jaad-polish-name-3 { --jaad-equal-w3: 1.7; }
+  .jaad-register-table.jaad-polish-name-4 { --jaad-equal-w4: 1.7; }
+  .jaad-register-table.jaad-polish-name-5 { --jaad-equal-w5: 1.7; }
+  .jaad-register-table.jaad-polish-name-6 { --jaad-equal-w6: 1.7; }
+  .jaad-register-table.jaad-polish-name-7 { --jaad-equal-w7: 1.7; }
+  .jaad-register-table.jaad-polish-name-8 { --jaad-equal-w8: 1.7; }
+  .jaad-register-table.jaad-polish-name-9 { --jaad-equal-w9: 1.7; }
+  .jaad-register-table:has(> thead > tr > th:nth-child(3):last-child) { --jaad-equal-total: calc(var(--jaad-equal-w1) + var(--jaad-equal-w2) + var(--jaad-equal-w3)); }
+  .jaad-register-table:has(> thead > tr > th:nth-child(4):last-child) { --jaad-equal-total: calc(var(--jaad-equal-w1) + var(--jaad-equal-w2) + var(--jaad-equal-w3) + var(--jaad-equal-w4)); }
+  .jaad-register-table:has(> thead > tr > th:nth-child(5):last-child) { --jaad-equal-total: calc(var(--jaad-equal-w1) + var(--jaad-equal-w2) + var(--jaad-equal-w3) + var(--jaad-equal-w4) + var(--jaad-equal-w5)); }
+  .jaad-register-table:has(> thead > tr > th:nth-child(6):last-child) { --jaad-equal-total: calc(var(--jaad-equal-w1) + var(--jaad-equal-w2) + var(--jaad-equal-w3) + var(--jaad-equal-w4) + var(--jaad-equal-w5) + var(--jaad-equal-w6)); }
+  .jaad-register-table:has(> thead > tr > th:nth-child(7):last-child) { --jaad-equal-total: calc(var(--jaad-equal-w1) + var(--jaad-equal-w2) + var(--jaad-equal-w3) + var(--jaad-equal-w4) + var(--jaad-equal-w5) + var(--jaad-equal-w6) + var(--jaad-equal-w7)); }
+  .jaad-register-table:has(> thead > tr > th:nth-child(8):last-child) { --jaad-equal-total: calc(var(--jaad-equal-w1) + var(--jaad-equal-w2) + var(--jaad-equal-w3) + var(--jaad-equal-w4) + var(--jaad-equal-w5) + var(--jaad-equal-w6) + var(--jaad-equal-w7) + var(--jaad-equal-w8)); }
+  .jaad-register-table:has(> thead > tr > th:nth-child(9):last-child) { --jaad-equal-total: calc(var(--jaad-equal-w1) + var(--jaad-equal-w2) + var(--jaad-equal-w3) + var(--jaad-equal-w4) + var(--jaad-equal-w5) + var(--jaad-equal-w6) + var(--jaad-equal-w7) + var(--jaad-equal-w8) + var(--jaad-equal-w9)); }
+  .jaad-register-table[class~="min-w-[560px]"] { --jaad-equal-floor: 560px; }
+  .jaad-register-table[class~="min-w-[720px]"] { --jaad-equal-floor: 720px; }
+  .jaad-register-table[class~="min-w-[800px]"] { --jaad-equal-floor: 800px; }
+  .jaad-register-table[class~="min-w-[820px]"] { --jaad-equal-floor: 820px; }
+  .jaad-register-table[class~="min-w-[850px]"] { --jaad-equal-floor: 850px; }
+  .jaad-register-table[class~="min-w-[900px]"] { --jaad-equal-floor: 900px; }
+  .jaad-register-table[class~="min-w-[1020px]"] { --jaad-equal-floor: 1020px; }
+  .jaad-register-table[class~="min-w-[1120px]"] { --jaad-equal-floor: 1120px; }
+  .jaad-register-table[class~="min-w-[1900px]"] { --jaad-equal-floor: 1900px; }
+  .jaad-register-table.jaad-polish-account-table { --jaad-equal-floor: 1240px; }
+  .jaad-register-table:is(.jaad-polish-tenant-leads, .jaad-polish-tickets) { --jaad-equal-floor: 1000px; }
+  /* Override the old unequal widths (including inline col styles) only
+     within marked register tables; print styles remain untouched. */
+  .jaad-register-table > colgroup > col:nth-child(1),
+  .jaad-register-table > thead > tr > th:nth-child(1) { width: calc(100% * var(--jaad-equal-w1) / var(--jaad-equal-total)) !important; }
+  .jaad-register-table > colgroup > col:nth-child(2),
+  .jaad-register-table > thead > tr > th:nth-child(2) { width: calc(100% * var(--jaad-equal-w2) / var(--jaad-equal-total)) !important; }
+  .jaad-register-table > colgroup > col:nth-child(3),
+  .jaad-register-table > thead > tr > th:nth-child(3) { width: calc(100% * var(--jaad-equal-w3) / var(--jaad-equal-total)) !important; }
+  .jaad-register-table > colgroup > col:nth-child(4),
+  .jaad-register-table > thead > tr > th:nth-child(4) { width: calc(100% * var(--jaad-equal-w4) / var(--jaad-equal-total)) !important; }
+  .jaad-register-table > colgroup > col:nth-child(5),
+  .jaad-register-table > thead > tr > th:nth-child(5) { width: calc(100% * var(--jaad-equal-w5) / var(--jaad-equal-total)) !important; }
+  .jaad-register-table > colgroup > col:nth-child(6),
+  .jaad-register-table > thead > tr > th:nth-child(6) { width: calc(100% * var(--jaad-equal-w6) / var(--jaad-equal-total)) !important; }
+  .jaad-register-table > colgroup > col:nth-child(7),
+  .jaad-register-table > thead > tr > th:nth-child(7) { width: calc(100% * var(--jaad-equal-w7) / var(--jaad-equal-total)) !important; }
+  .jaad-register-table > colgroup > col:nth-child(8),
+  .jaad-register-table > thead > tr > th:nth-child(8) { width: calc(100% * var(--jaad-equal-w8) / var(--jaad-equal-total)) !important; }
+  .jaad-register-table > colgroup > col:nth-child(9),
+  .jaad-register-table > thead > tr > th:nth-child(9) { width: calc(100% * var(--jaad-equal-w9) / var(--jaad-equal-total)) !important; }
+}
+/* END JAAD register column balance */
