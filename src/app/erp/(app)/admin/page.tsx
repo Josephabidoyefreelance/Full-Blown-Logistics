@@ -131,7 +131,7 @@ export default async function AdminPage({
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] table-fixed text-sm">
+            <table className="w-full min-w-[850px] table-fixed text-sm jaad-register-table">
               <colgroup>
                 <col className="w-[20%]" />
                 <col className="w-[26%]" />
@@ -177,7 +177,7 @@ export default async function AdminPage({
             <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Changes apply to the permissions array saved for each role.</p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[800px] table-fixed text-sm">
+            <table className="w-full min-w-[800px] table-fixed text-sm jaad-register-table">
               <colgroup><col className="w-[18%]" /><col className="w-[24%]" /><col className="w-[40%]" /><col className="w-[18%]" /></colgroup>
               <thead>
                 <tr className="bg-neutral-50 text-left text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:bg-neutral-800/80 dark:text-neutral-400">
@@ -258,7 +258,7 @@ export default async function AdminPage({
           </div>
           <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] table-fixed text-sm">
+              <table className="w-full min-w-[900px] table-fixed text-sm jaad-register-table">
                 <colgroup><col className="w-[18%]" /><col className="w-[22%]" /><col className="w-[13%]" /><col className="w-[27%]" /><col className="w-[20%]" /></colgroup>
                 <thead>
                   <tr className="bg-neutral-50 text-left text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:bg-neutral-800/80 dark:text-neutral-400">

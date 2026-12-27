@@ -77,7 +77,7 @@ export default function CustomerTable({ customers, staff }: { customers: Custome
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] table-fixed text-sm">
+        <table className="w-full min-w-[900px] table-fixed text-sm jaad-register-table jaad-register-equal">
           <colgroup>
             <col className="w-[22%]" />
             <col className="w-[7%]" />

@@ -58,7 +58,7 @@ export default async function AdminPage({
       {/* USERS */}
       {view === 'users' && (
         <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-          <table className="w-full min-w-[720px] text-sm">
+          <table className="w-full min-w-[720px] text-sm jaad-register-table">
             <thead>
               <tr className="bg-neutral-50 text-left text-[11px] uppercase text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
                 <th className="px-4 py-2.5">Name</th>
@@ -100,7 +100,7 @@ export default async function AdminPage({
       {/* ROLES */}
       {view === 'roles' && (
         <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-          <table className="w-full min-w-[720px] text-sm">
+          <table className="w-full min-w-[720px] text-sm jaad-register-table">
             <thead>
               <tr className="bg-neutral-50 text-left text-[11px] uppercase text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
                 <th className="px-4 py-2.5">Role</th>
@@ -148,7 +148,7 @@ export default async function AdminPage({
       {/* AUDIT LOG */}
       {view === 'audit' && (
         <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-          <table className="w-full min-w-[560px] text-sm">
+          <table className="w-full min-w-[560px] text-sm jaad-register-table">
             <thead>
               <tr className="bg-neutral-50 text-left text-[11px] uppercase text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
                 <th className="px-4 py-2.5">User</th>

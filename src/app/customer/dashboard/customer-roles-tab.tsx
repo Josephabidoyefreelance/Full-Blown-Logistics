@@ -182,7 +182,7 @@ export default function CustomerRolesTab({
         <p>Loading roles...</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-700">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-left text-sm jaad-register-table">
             <thead className="bg-neutral-100 dark:bg-neutral-800">
               <tr>
                 <th className="p-3">Role</th>

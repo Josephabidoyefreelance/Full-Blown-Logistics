@@ -102,3 +102,43 @@ select option, select optgroup { background-color: #fff; color: #171717; }
     border-color: #dc2626;
     outline-color: #dc2626;
 }
+
+
+/* JAAD shared register alignment - screen only */
+@media screen {
+  .jaad-register-grid {
+    width: 100%;
+    box-sizing: border-box;
+    padding-inline: 0;
+    column-gap: 12px;
+  }
+  .jaad-register-grid-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .jaad-register-grid-7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .jaad-register-grid-8 { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .jaad-register-grid-9 { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+  .jaad-register-grid > :not([class~="fixed"]) { min-width: 0; max-width: 100%; }
+  .jaad-register-grid > :first-child {
+    justify-self: stretch;
+    text-align: left;
+    padding-inline-start: 0;
+  }
+  .jaad-register-grid > :last-child:not([class~="fixed"]) {
+    justify-self: stretch;
+    text-align: right;
+    justify-content: flex-end;
+    padding-inline-end: 0;
+  }
+  .jaad-register-table { width: 100%; }
+  .jaad-register-equal { table-layout: fixed; }
+  .jaad-register-equal > colgroup > col,
+  .jaad-register-equal > thead > tr > th { width: auto; }
+  .jaad-register-table > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child:not(:only-child):not([colspan]) {
+    padding-inline-start: 0;
+    text-align: left;
+  }
+  .jaad-register-table > :is(thead, tbody, tfoot) > tr > :is(th, td):last-child:not(:only-child):not([colspan]) {
+    padding-inline-end: 0;
+    text-align: right;
+  }
+}
+/* END JAAD shared register alignment */

@@ -218,7 +218,7 @@ export default async function ShipmentsPage({
 
           <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
             <div className="min-w-[1020px]">
-              <div className="grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(145px,1fr)] items-center gap-x-6 bg-neutral-50 px-4 py-2.5 text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
+              <div className="grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(145px,1fr)] items-center gap-x-6 bg-neutral-50 px-4 py-2.5 text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400 jaad-register-grid jaad-register-grid-8">
                 <div>Tracking no.</div>
                 <div>Customer</div>
                 <div>Route</div>
@@ -232,7 +232,7 @@ export default async function ShipmentsPage({
               {filteredBookings.map((b) => (
                 <div
                   key={b.id}
-                  className="grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(145px,1fr)] items-center gap-x-6 border-t border-neutral-100 px-4 py-2.5 text-sm dark:border-neutral-800"
+                  className="grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(145px,1fr)] items-center gap-x-6 border-t border-neutral-100 px-4 py-2.5 text-sm dark:border-neutral-800 jaad-register-grid jaad-register-grid-8"
                 >
                   <TrackingDetailTrigger
                     booking={b}
@@ -345,7 +345,7 @@ export default async function ShipmentsPage({
 
           <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
             <div className="min-w-[760px]">
-              <div className="grid grid-cols-[repeat(5,minmax(0,1fr))_100px] items-center gap-x-6 bg-neutral-50 px-4 py-2.5 text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
+              <div className="grid grid-cols-[repeat(5,minmax(0,1fr))_100px] items-center gap-x-6 bg-neutral-50 px-4 py-2.5 text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400 jaad-register-grid jaad-register-grid-6">
                 <div>Manifest no.</div>
                 <div>Date</div>
                 <div>Driver</div>
@@ -359,7 +359,7 @@ export default async function ShipmentsPage({
                 return (
                   <div
                     key={m.id}
-                    className="grid grid-cols-[repeat(5,minmax(0,1fr))_100px] items-center gap-x-6 border-t border-neutral-100 px-4 py-2.5 text-sm dark:border-neutral-800"
+                    className="grid grid-cols-[repeat(5,minmax(0,1fr))_100px] items-center gap-x-6 border-t border-neutral-100 px-4 py-2.5 text-sm dark:border-neutral-800 jaad-register-grid jaad-register-grid-6"
                   >
                     <ManifestDetailTrigger manifest={m} bookings={linkedBookings} />
                     <div className="text-neutral-700 dark:text-neutral-300">{m.manifest_date}</div>
@@ -389,7 +389,7 @@ export default async function ShipmentsPage({
 
           <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
             <div className="min-w-[900px]">
-              <div className="grid grid-cols-[repeat(4,minmax(0,1fr))_180px_110px] items-center gap-x-6 bg-neutral-50 px-4 py-2.5 text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
+              <div className="grid grid-cols-[repeat(4,minmax(0,1fr))_180px_110px] items-center gap-x-6 bg-neutral-50 px-4 py-2.5 text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400 jaad-register-grid jaad-register-grid-6">
                 <div>Tracking no.</div>
                 <div>Customer</div>
                 <div>Received by</div>
@@ -403,7 +403,7 @@ export default async function ShipmentsPage({
                 return (
                   <div
                     key={p.id}
-                    className="grid grid-cols-[repeat(4,minmax(0,1fr))_180px_110px] items-center gap-x-6 border-t border-neutral-100 px-4 py-2.5 text-sm dark:border-neutral-800"
+                    className="grid grid-cols-[repeat(4,minmax(0,1fr))_180px_110px] items-center gap-x-6 border-t border-neutral-100 px-4 py-2.5 text-sm dark:border-neutral-800 jaad-register-grid jaad-register-grid-6"
                   >
                     <div className="truncate font-mono text-red-600">{b?.tracking_no ?? '\u2014'}</div>
                     <div className="truncate text-neutral-900 dark:text-neutral-100">
@@ -441,7 +441,7 @@ export default async function ShipmentsPage({
 
           <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
             <div className="min-w-[900px]">
-              <div className="grid grid-cols-[repeat(4,minmax(0,1fr))_180px_110px] items-center gap-x-6 bg-neutral-50 px-4 py-2.5 text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
+              <div className="grid grid-cols-[repeat(4,minmax(0,1fr))_180px_110px] items-center gap-x-6 bg-neutral-50 px-4 py-2.5 text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400 jaad-register-grid jaad-register-grid-6">
                 <div>Tracking no.</div>
                 <div>Customer</div>
                 <div>Reason</div>
@@ -455,7 +455,7 @@ export default async function ShipmentsPage({
                 return (
                   <div
                     key={r.id}
-                    className="grid grid-cols-[repeat(4,minmax(0,1fr))_180px_110px] items-center gap-x-6 border-t border-neutral-100 px-4 py-2.5 text-sm dark:border-neutral-800"
+                    className="grid grid-cols-[repeat(4,minmax(0,1fr))_180px_110px] items-center gap-x-6 border-t border-neutral-100 px-4 py-2.5 text-sm dark:border-neutral-800 jaad-register-grid jaad-register-grid-6"
                   >
                     <div className="truncate font-mono text-red-600">{b?.tracking_no ?? '\u2014'}</div>
                     <div className="truncate text-neutral-900 dark:text-neutral-100">
