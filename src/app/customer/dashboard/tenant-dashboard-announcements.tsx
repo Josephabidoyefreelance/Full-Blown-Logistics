@@ -1,5 +1,8 @@
 
 import { createClient } from '@/lib/supabase/server';
+import CustomerAnnouncementComposer from './customer-announcement-composer';
+import DeleteAnnouncementButton from '@/components/delete-announcement-button';
+import { deleteCustomerAnnouncement } from './customer-announcement-actions';
 
 type DashboardAnnouncement = {
   id: string;
@@ -7,6 +10,8 @@ type DashboardAnnouncement = {
   body: string;
   created_at: string;
   priority: string;
+  publish_at: string;
+  expires_at: string | null;
 };
 
 function formatAnnouncementDate(value: string) {
@@ -20,22 +25,21 @@ function formatAnnouncementDate(value: string) {
  * Reads through the signed-in Supabase session so database RLS still applies.
  * No scrolling ticker or client-side polling is used.
  */
-export default async function DashboardAnnouncements({ customerId }: { customerId: string }) {
+export default async function DashboardAnnouncements({ customerId, canManage }: { customerId: string; canManage: boolean }) {
   const now = new Date().toISOString();
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('customer_announcements')
-    .select('id, title, body, created_at, priority').lte('publish_at', now).or('expires_at.is.null,expires_at.gt.' + now)
-    .eq('customer_id', customerId)
-    .order('created_at', { ascending: false })
-    .limit(5);
+  let query = supabase.from('customer_announcements')
+    .select('id, title, body, created_at, priority, publish_at, expires_at')
+    .eq('customer_id', customerId).order('created_at', { ascending: false });
+  if (!canManage) query = query.lte('publish_at', now).or('expires_at.is.null,expires_at.gt.' + now);
+  const { data, error } = await query.limit(canManage ? 100 : 5);
 
   const announcements = (data ?? []) as DashboardAnnouncement[];
   if (error) {
     console.error('Customer announcement lookup failed', error.code);
-    return null;
+    if (!canManage) return null;
   }
-  if (announcements.length === 0) return null;
+  if (announcements.length === 0 && !canManage) return null;
 
 
   return (
@@ -50,6 +54,7 @@ export default async function DashboardAnnouncements({ customerId }: { customerI
             Important company updates and operational notices.
           </p>
         </div>
+        {canManage && !error && <CustomerAnnouncementComposer />}
         <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
           {error ? 'Currently unavailable' : `${announcements.length} recent ${announcements.length === 1 ? 'notice' : 'notices'}`}
         </span>
@@ -77,8 +82,9 @@ export default async function DashboardAnnouncements({ customerId }: { customerI
                       {announcement.priority === "urgent" ? "Urgent" : "Normal"}
                     </span>
                     <time dateTime={announcement.created_at} className="text-xs text-neutral-500 dark:text-neutral-400">
-                      {formatAnnouncementDate(announcement.created_at)}
+                      {formatAnnouncementDate(announcement.publish_at)}
                     </time>
+                    {canManage && <span className="text-xs font-semibold">{announcement.expires_at && Date.parse(announcement.expires_at) <= Date.now() ? 'Expired' : Date.parse(announcement.publish_at) > Date.now() ? 'Scheduled' : 'Published'}</span>}
                   </div>
                   <h3 className="mt-1.5 break-words text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                     {announcement.title}
@@ -86,6 +92,7 @@ export default async function DashboardAnnouncements({ customerId }: { customerI
                   <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-neutral-600 dark:text-neutral-300">
                     {announcement.body}
                   </p>
+                  {canManage && <DeleteAnnouncementButton announcementId={announcement.id} deleteAction={deleteCustomerAnnouncement} />}
                 </div>
               </div>
             </article>

@@ -26,10 +26,10 @@ export default function PostAnnouncementButton() {
   const [feedback, setFeedback] = useState('');
   const [feedbackIsWarning, setFeedbackIsWarning] = useState(false);
 
-  function openDialog() {
+  function openDialog(mode: PublishMode) {
     setError('');
     setFeedback('');
-    setPublishMode('now');
+    setPublishMode(mode);
     setAutoExpire(true);
     setExpiresInHours('5');
     setMinScheduleTime(localDateTimeMin());
@@ -91,11 +91,12 @@ export default function PostAnnouncementButton() {
     <div className="flex flex-col items-end gap-1">
       <button
         type="button"
-        onClick={openDialog}
+        onClick={() => openDialog('now')}
         className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500/30"
       >
-        <span aria-hidden="true">+</span> Post announcement
+        <span aria-hidden="true">+</span> Post Now
       </button>
+      <button type="button" onClick={() => openDialog('schedule')} className="inline-flex h-9 items-center justify-center rounded-lg border border-neutral-300 px-4 text-sm font-semibold hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800">Schedule</button>
       {feedback && <p role="status" className={`max-w-xs text-right text-xs ${feedbackIsWarning ? 'text-amber-700 dark:text-amber-300' : 'text-green-700 dark:text-green-300'}`}>{feedback}</p>}
 
       {open && (
@@ -187,7 +188,7 @@ export default function PostAnnouncementButton() {
               {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">{error}</p>}
               <footer className="flex flex-col-reverse gap-2 border-t border-neutral-100 pt-4 dark:border-neutral-800 sm:flex-row sm:justify-end">
                 <button type="button" onClick={closeDialog} disabled={isPending} className="inline-flex h-10 items-center justify-center rounded-lg border border-neutral-200 px-4 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800">Cancel</button>
-                <button type="submit" disabled={isPending} className="inline-flex h-10 items-center justify-center rounded-lg bg-red-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-wait disabled:opacity-60">{isPending ? (publishMode === 'schedule' ? 'Scheduling…' : 'Publishing…') : publishMode === 'schedule' ? 'Schedule announcement' : 'Publish announcement'}</button>
+                <button type="submit" disabled={isPending} className="inline-flex h-10 items-center justify-center rounded-lg bg-red-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-wait disabled:opacity-60">{isPending ? (publishMode === 'schedule' ? 'Scheduling…' : 'Publishing…') : publishMode === 'schedule' ? 'Schedule' : 'Post Now'}</button>
               </footer>
             </form>
           </section>

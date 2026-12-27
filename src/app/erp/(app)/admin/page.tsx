@@ -5,6 +5,8 @@ import EditRoleAccess from './edit-role-access';
 import UserStatusSwitch from './user-status-switch';
 import AddUserButton from './add-user-button';
 import PostAnnouncementButton from './post-announcement-button';
+import DeleteAnnouncementButton from '@/components/delete-announcement-button';
+import { deleteAnnouncement } from './actions';
 import AuditLogRefreshButton from './audit-log-refresh-button';
 
 const VIEWS = [
@@ -70,7 +72,7 @@ export default async function AdminPage({
       ? db.from('audit_log').select('id, actor_name, action, entity_type, entity_id, details, created_at').order('created_at', { ascending: false }).limit(100)
       : Promise.resolve(null),
     view === 'announcements'
-      ? db.from('announcements').select('id, title, body, created_at').order('created_at', { ascending: false })
+      ? db.from('announcements').select('id, title, body, created_at, publish_at, expires_at').order('created_at', { ascending: false })
       : Promise.resolve(null),
   ]);
 
@@ -216,7 +218,7 @@ export default async function AdminPage({
               <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">Company announcements</h2>
               <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Publish operational updates employees can read on their dashboard.</p>
             </div>
-            <span className="text-xs text-neutral-500 dark:text-neutral-400">{(announcementsResult?.data ?? []).length} published</span>
+            <span className="text-xs text-neutral-500 dark:text-neutral-400">{(announcementsResult?.data ?? []).length} notices</span>
           </div>
           {(announcementsResult?.data ?? []).length === 0 && (
             <div className="rounded-xl border border-dashed border-neutral-300 bg-white px-5 py-10 text-center dark:border-neutral-700 dark:bg-neutral-900">
@@ -232,10 +234,12 @@ export default async function AdminPage({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700 dark:bg-red-950/40 dark:text-red-300">Company update</span>
-                    <time dateTime={announcement.created_at} className="text-xs text-neutral-500 dark:text-neutral-400">{formatDate(announcement.created_at, true)}</time>
+                    <time dateTime={announcement.created_at} className="text-xs text-neutral-500 dark:text-neutral-400">{formatDate(announcement.publish_at ?? announcement.created_at, true)}</time>
+                    <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs dark:bg-neutral-800">{announcement.expires_at && Date.parse(announcement.expires_at) <= Date.now() ? 'Expired' : Date.parse(announcement.publish_at ?? announcement.created_at) > Date.now() ? 'Scheduled' : 'Published'}</span>
                   </div>
                   <h3 className="mt-1.5 break-words text-sm font-semibold text-neutral-900 dark:text-neutral-100">{announcement.title}</h3>
                   <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-neutral-600 dark:text-neutral-300">{announcement.body}</p>
+                  <DeleteAnnouncementButton announcementId={announcement.id} deleteAction={deleteAnnouncement} />
                 </div>
               </div>
             </article>
