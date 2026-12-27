@@ -618,7 +618,7 @@ export default async function TenantOperationsDashboard({
 
         {activeView === 'overview' ? (
           <>
-            <DashboardAnnouncements customerId={tenant.customerId} canManage={tenant.isCustomerOwner && tenant.isBillingOwner} />
+            <DashboardAnnouncements customerId={tenant.customerId} canManage={false} />
 
             <section className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
               <div className="mb-3 flex items-end justify-between">

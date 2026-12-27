@@ -25,21 +25,21 @@ function formatAnnouncementDate(value: string) {
  * Reads through the signed-in Supabase session so database RLS still applies.
  * No scrolling ticker or client-side polling is used.
  */
-export default async function DashboardAnnouncements({ customerId, canManage }: { customerId: string; canManage: boolean }) {
+export default async function DashboardAnnouncements({ customerId, canManage, standalone = false }: { customerId: string; canManage: boolean; standalone?: boolean }) {
   const now = new Date().toISOString();
   const supabase = await createClient();
   let query = supabase.from('customer_announcements')
     .select('id, title, body, created_at, priority, publish_at, expires_at')
     .eq('customer_id', customerId).order('created_at', { ascending: false });
   if (!canManage) query = query.lte('publish_at', now).or('expires_at.is.null,expires_at.gt.' + now);
-  const { data, error } = await query.limit(canManage ? 100 : 5);
+  const { data, error } = await query.limit(standalone ? 100 : 5);
 
   const announcements = (data ?? []) as DashboardAnnouncement[];
   if (error) {
     console.error('Customer announcement lookup failed', error.code);
-    if (!canManage) return null;
+    if (!canManage && !standalone) return null;
   }
-  if (announcements.length === 0 && !canManage) return null;
+  if (announcements.length === 0 && !canManage && !standalone) return null;
 
 
   return (

@@ -7,20 +7,8 @@ import * as XLSX from 'xlsx';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-type Config = { table: string; columns: string[]; label: string };
-
-const REPORTS: Record<string, Config> = {
-  operational: { table: 'bookings', columns: ['tracking_no', 'customer_name', 'origin', 'destination', 'type', 'status', 'pickup_date', 'declared_value'], label: 'Shipment Operations Report' },
-  financial: { table: 'invoices', columns: ['invoice_no', 'customer_name', 'amount', 'status', 'invoice_date'], label: 'Financial Report' },
-  hr: { table: 'employees', columns: ['name', 'department', 'role_title', 'status'], label: 'HR & Careers Report' },
-  fleet: { table: 'fleet_vehicles', columns: ['plate', 'type', 'status', 'next_service_date'], label: 'Fleet Management Report' },
-  sales: { table: 'leads', columns: ['company', 'contact_name', 'priority', 'status', 'value'], label: 'Sales Report' },
-  crm: { table: 'leads', columns: ['company', 'contact_name', 'priority', 'status', 'value'], label: 'CRM & Leads Report' },
-  // Confirm these names/columns against the actual Supabase schema.
-  customers: { table: 'customers', columns: ['id', 'name', 'email', 'phone', 'status'], label: 'Customer Management Report' },
-  drivers: { table: 'drivers', columns: ['id', 'name', 'phone', 'status'], label: 'Driver Management Report' },
-  warehouse: { table: 'warehouse_inventory', columns: ['id', 'sku', 'name', 'quantity', 'reorder_level'], label: 'Warehouse & Inventory Report' },
-};
+import { REPORTS, STAFF_REPORT, type Config } from '../report-config';
+import { getCustomerAdministration } from '@/lib/customer-administration';
 
 function titleCase(key: string) {
   return key.split('_').map(x => x.charAt(0).toUpperCase() + x.slice(1)).join(' ');
@@ -106,17 +94,32 @@ export async function GET(request: Request, { params }: { params: Promise<{ cate
   if (!access.ok) return NextResponse.json({ error: 'Report access denied.' }, { status: 403 });
   const companyId = access.context.companyId;
   const { category: raw } = await params;
-  const category = decodeURIComponent(String(raw ?? '')).trim().toLowerCase();
-  const config = Object.hasOwn(REPORTS, category) ? REPORTS[category] : undefined;
+  const category = String(raw ?? '').trim().toLowerCase();
+  const config = category === 'staff-access' ? STAFF_REPORT : Object.hasOwn(REPORTS, category) ? REPORTS[category] : undefined;
   if (!config) return NextResponse.json({ error: `Unknown report category "${category}".`, supportedCategories: Object.keys(REPORTS) }, { status: 404 });
 
   const format = new URL(request.url).searchParams.get('format')?.toLowerCase() || 'csv';
   try {
-    const supabase = await createClient();
-    const { data, error, count } = await supabase.from(config.table).select(config.columns.join(','), { count: 'exact' }).eq('company_id', companyId).order('id').limit(1000);
-    if (error) return NextResponse.json({ error: 'Report query failed.' }, { status: 500 });
-    if (count === null || count !== (data ?? []).length) return NextResponse.json({ error: 'Report exceeds export limit.' }, { status: 422 });
-    const rows = (data ?? []) as unknown as Record<string, unknown>[];
+    let rows: Record<string, unknown>[];
+    if (category === 'staff-access') {
+      const owner = await getCustomerAdministration();
+      if (!owner || owner.customerId !== access.context.customerId || owner.company.id !== companyId)
+        return NextResponse.json({ error: 'Report access denied.' }, { status: 403 });
+      const { data, error } = await owner.supabase.rpc('jaad_stage10_staff_list', { p_customer_id: owner.customerId, p_include_removed: true });
+      if (error || !Array.isArray(data)) return NextResponse.json({ error: 'Report query failed.' }, { status: 500 });
+      if (data.length > 1000) return NextResponse.json({ error: 'Report exceeds export limit.' }, { status: 422 });
+      rows = data.map(row => ({ ...row, permitted_modules: Array.isArray(row.permitted_modules) ? row.permitted_modules.join('; ') : '' }));
+    } else {
+      const categoryAccess = await requireCustomerModule(config.module);
+      if (!categoryAccess.ok || categoryAccess.context.companyId !== companyId ||
+          categoryAccess.context.customerId !== access.context.customerId)
+        return NextResponse.json({ error: 'Report access denied.' }, { status: 403 });
+      const supabase = await createClient();
+      const { data, error, count } = await supabase.from(config.table).select(config.columns.join(','), { count: 'exact' }).eq('company_id', companyId).order('id').limit(1000);
+      if (error) return NextResponse.json({ error: 'Report query failed.' }, { status: 500 });
+      if (count === null || count !== (data ?? []).length) return NextResponse.json({ error: 'Report exceeds export limit.' }, { status: 422 });
+      rows = (data ?? []) as unknown as Record<string, unknown>[];
+    }
 
     if (format === 'print') {
       return new NextResponse(toPrintHtml(rows, config), {

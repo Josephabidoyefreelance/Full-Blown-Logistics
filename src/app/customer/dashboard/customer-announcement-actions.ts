@@ -26,6 +26,7 @@ export async function publishCustomerAnnouncement(input: { title: string; body: 
   }).select('id').single();
   if (error || !data) return { error: 'Announcement could not be saved.' };
   revalidatePath('/customer/dashboard');
+  revalidatePath('/customer/dashboard/announcements');
   return { message: input?.publishAt ? 'Announcement scheduled.' : 'Announcement published.' };
 }
 export async function deleteCustomerAnnouncement(id: string): Promise<Result> {
@@ -36,5 +37,6 @@ export async function deleteCustomerAnnouncement(id: string): Promise<Result> {
     .eq('id', id).eq('customer_id', access.context.customerId).select('id').maybeSingle();
   if (error || !data) return { error: 'Announcement unavailable or already deleted.' };
   revalidatePath('/customer/dashboard');
+  revalidatePath('/customer/dashboard/announcements');
   return { message: 'Announcement deleted.' };
 }
