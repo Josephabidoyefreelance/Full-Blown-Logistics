@@ -58,7 +58,7 @@ export default async function AdminPage({
       {/* USERS */}
       {view === 'users' && (
         <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-          <table className="w-full min-w-[720px] text-sm jaad-register-table">
+          <table className="w-full min-w-[720px] text-sm jaad-register-table jaad-polish-name-1 jaad-polish-name-2">
             <thead>
               <tr className="bg-neutral-50 text-left text-[11px] uppercase text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
                 <th className="px-4 py-2.5">Name</th>

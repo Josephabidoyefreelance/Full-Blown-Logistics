@@ -90,7 +90,7 @@ export default async function WarehousePage() {
         </div>
 
         <div className="max-h-[620px] overflow-auto">
-          <table className="w-full min-w-[1120px] table-fixed text-left text-sm jaad-register-table jaad-register-equal">
+          <table className="w-full min-w-[1120px] table-fixed text-left text-sm jaad-register-table jaad-register-equal jaad-polish-name-2">
             <colgroup><col /><col /><col /><col /><col /><col /><col /></colgroup>
             <thead className="sticky top-0 z-10 bg-neutral-50 dark:bg-neutral-800/95">
               <tr className="border-b border-neutral-100 dark:border-neutral-800">

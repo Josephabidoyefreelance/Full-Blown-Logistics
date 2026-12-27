@@ -507,7 +507,7 @@ export function StaffAdministration({ customerId }: { customerId: string }) {
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">
-          <table className="w-full text-left text-[13px] jaad-register-table">
+          <table className="w-full text-left text-[13px] jaad-register-table jaad-polish-name-1 jaad-polish-name-2">
             <thead className="bg-neutral-100 text-[11px] uppercase text-neutral-500 dark:bg-neutral-800">
               <tr>
                 <th className="px-4 py-3">Name</th>

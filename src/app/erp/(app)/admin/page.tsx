@@ -131,7 +131,7 @@ export default async function AdminPage({
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] table-fixed text-sm jaad-register-table">
+            <table className="w-full min-w-[850px] table-fixed text-sm jaad-register-table jaad-polish-name-1 jaad-polish-name-2">
               <colgroup>
                 <col className="w-[20%]" />
                 <col className="w-[26%]" />

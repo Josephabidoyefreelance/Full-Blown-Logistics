@@ -181,7 +181,7 @@ export default async function CRMPage({
       {view === 'leads' && (
         <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
           <div className="min-w-[980px]">
-            <div className="grid grid-cols-[repeat(8,minmax(0,1fr))_88px] items-center bg-neutral-50 px-4 py-2.5 text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400 jaad-register-grid jaad-register-grid-9">
+            <div className="grid grid-cols-[repeat(8,minmax(0,1fr))_88px] items-center bg-neutral-50 px-4 py-2.5 text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400 jaad-register-grid jaad-register-grid-9 jaad-polish-leads jaad-polish-header">
               <div>Company</div>
               <div>Contact</div>
               <div>Priority</div>
@@ -196,7 +196,7 @@ export default async function CRMPage({
             {(leads ?? []).map((l) => (
               <div
                 key={l.id}
-                className="grid grid-cols-[repeat(8,minmax(0,1fr))_88px] items-center border-t border-neutral-100 px-4 py-2.5 text-sm dark:border-neutral-800 jaad-register-grid jaad-register-grid-9"
+                className="grid grid-cols-[repeat(8,minmax(0,1fr))_88px] items-center border-t border-neutral-100 px-4 py-2.5 text-sm dark:border-neutral-800 jaad-register-grid jaad-register-grid-9 jaad-polish-leads jaad-polish-row"
               >
                 <LeadDetailTrigger lead={l} staff={staff ?? []} />
                 <div className="truncate text-neutral-700 dark:text-neutral-300">{l.contact_name}</div>

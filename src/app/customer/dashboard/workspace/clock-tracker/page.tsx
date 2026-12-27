@@ -134,7 +134,7 @@ export default async function ClockTrackerPage() {
           <span className="text-xs text-neutral-500">Latest 100 sessions</span>
         </div>
         <div className="w-full overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-          <table className="w-full min-w-[1020px] table-fixed border-collapse jaad-register-table">
+          <table className="w-full min-w-[1020px] table-fixed border-collapse jaad-register-table jaad-polish-name-1">
             <colgroup>
               <col style={{ width: '15%' }} />
               <col style={{ width: '11%' }} />

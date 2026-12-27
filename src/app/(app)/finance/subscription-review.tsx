@@ -235,7 +235,7 @@ export default async function SubscriptionReview({
       </div>
 
       <div className="h-[min(620px,65dvh)] overflow-auto overscroll-contain rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-        <table className="w-full min-w-[1900px] table-fixed border-separate border-spacing-0 text-left text-xs jaad-register-table">
+        <table className="w-full min-w-[1900px] table-fixed border-separate border-spacing-0 text-left text-xs jaad-register-table jaad-polish-name-1 jaad-polish-name-2">
 
 <colgroup>
   <col style={{ width: '14%' }} />

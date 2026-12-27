@@ -466,7 +466,7 @@ export default async function FinancePage({
 
             <TableShell minWidth="1320px">
 
-              <table className="w-full border-collapse table-fixed text-left jaad-register-table">
+              <table className="w-full border-collapse table-fixed text-left jaad-register-table jaad-polish-invoices jaad-polish-name-2">
 
                 <colgroup><col className="w-[11%]" /><col className="w-[20%]" /><col className="w-[14%]" /><col className="w-[11%]" /><col className="w-[13%]" /><col className="w-[15%]" /><col className="w-[16%]" /></colgroup>
 
@@ -494,7 +494,7 @@ export default async function FinancePage({
 
             <TableShell minWidth="1260px">
 
-              <table className="w-full border-collapse table-fixed text-left jaad-register-table"><colgroup><col className="w-[18%]" /><col className="w-[22%]" /><col className="w-[17%]" /><col className="w-[17%]" /><col className="w-[10%]" /><col className="w-[16%]" /></colgroup>
+              <table className="w-full border-collapse table-fixed text-left jaad-register-table jaad-polish-name-2"><colgroup><col className="w-[18%]" /><col className="w-[22%]" /><col className="w-[17%]" /><col className="w-[17%]" /><col className="w-[10%]" /><col className="w-[16%]" /></colgroup>
 
                 <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={th}>Category</th><th className={th}>Vendor</th><th className={`${th} text-right`}>Amount</th><th className={th}>Expense date</th><th className={th}>Age</th><th className={`${th} text-right`}>Payment status</th></tr></thead>
 
@@ -520,7 +520,7 @@ export default async function FinancePage({
 
             <TableShell minWidth="1260px">
 
-              <table className="w-full border-collapse table-fixed text-left jaad-register-table"><colgroup><col className="w-[20%]" /><col className="w-[18%]" /><col className="w-[17%]" /><col className="w-[17%]" /><col className="w-[17%]" /><col className="w-[11%]" /></colgroup>
+              <table className="w-full border-collapse table-fixed text-left jaad-register-table jaad-polish-name-1"><colgroup><col className="w-[20%]" /><col className="w-[18%]" /><col className="w-[17%]" /><col className="w-[17%]" /><col className="w-[17%]" /><col className="w-[11%]" /></colgroup>
 
                 <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={th}>Employee</th><th className={th}>Role</th><th className={`${th} text-right`}>Gross</th><th className={`${th} text-right`}>Deductions</th><th className={`${th} text-right`}>Net pay</th><th className={`${th} text-right`}>Document</th></tr></thead>
 
@@ -558,7 +558,7 @@ export default async function FinancePage({
 
             <TableShell minWidth="1560px">
 
-              <table className="w-full border-collapse table-fixed text-left jaad-register-table"><colgroup><col className="w-[9%]" /><col className="w-[14%]" /><col className="w-[10%]" /><col className="w-[19%]" /><col className="w-[10%]" /><col className="w-[10%]" /><col className="w-[10%]" /><col className="w-[9%]" /><col className="w-[9%]" /></colgroup>
+              <table className="w-full border-collapse table-fixed text-left jaad-register-table jaad-polish-name-2 jaad-polish-name-5"><colgroup><col className="w-[9%]" /><col className="w-[14%]" /><col className="w-[10%]" /><col className="w-[19%]" /><col className="w-[10%]" /><col className="w-[10%]" /><col className="w-[10%]" /><col className="w-[9%]" /><col className="w-[9%]" /></colgroup>
 
                 <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={th}>PO no.</th><th className={th}>Supplier</th><th className={th}>Category</th><th className={th}>Items / service</th><th className={th}>Requested by</th><th className={th}>Order date</th><th className={th}>Expected</th><th className={`${th} text-right`}>Total</th><th className={`${th} text-right`}>Status</th></tr></thead>
 
@@ -596,7 +596,7 @@ export default async function FinancePage({
 
             <TableShell minWidth="1440px">
 
-              <table className="w-full border-collapse table-fixed text-left jaad-register-table"><colgroup><col className="w-[10%]" /><col className="w-[17%]" /><col className="w-[22%]" /><col className="w-[10%]" /><col className="w-[11%]" /><col className="w-[10%]" /><col className="w-[10%]" /><col className="w-[10%]" /></colgroup>
+              <table className="w-full border-collapse table-fixed text-left jaad-register-table jaad-polish-quotes jaad-polish-name-2"><colgroup><col className="w-[10%]" /><col className="w-[17%]" /><col className="w-[22%]" /><col className="w-[10%]" /><col className="w-[11%]" /><col className="w-[10%]" /><col className="w-[10%]" /><col className="w-[10%]" /></colgroup>
 
                 <thead className="bg-neutral-50 dark:bg-neutral-800/60"><tr><th className={th}>Reference</th><th className={th}>Customer</th><th className={th}>Route / service</th><th className={th}>Mode</th><th className={`${th} text-right`}>Value</th><th className={th}>Quote date</th><th className={th}>Valid until</th><th className={`${th} text-right`}>Status</th></tr></thead>
 

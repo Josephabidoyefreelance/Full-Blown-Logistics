@@ -124,7 +124,7 @@ function OpenTicketTable({
 }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-      <table className="w-full min-w-[820px] table-fixed text-sm jaad-register-table">
+      <table className="w-full min-w-[820px] table-fixed text-sm jaad-register-table jaad-polish-tickets jaad-polish-name-2">
         <thead><tr className="bg-neutral-50 text-left text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
           <th className="w-[11%] px-3 py-2.5">Ticket</th><th className="w-[16%] px-3 py-2.5">Customer</th><th className="w-[33%] px-3 py-2.5">Subject</th>
           <th className="w-[13%] px-3 py-2.5">Channel</th><th className="w-[13%] px-3 py-2.5">Priority</th><th className="w-[14%] px-3 py-2.5 text-right">Status</th>
@@ -154,7 +154,7 @@ function ResolvedTicketTable({
 }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-      <table className="w-full min-w-[820px] table-fixed text-sm jaad-register-table">
+      <table className="w-full min-w-[820px] table-fixed text-sm jaad-register-table jaad-polish-tickets jaad-polish-name-2">
         <thead><tr className="bg-neutral-50 text-left text-[11px] uppercase text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
           <th className="w-[11%] px-3 py-2.5">Ticket</th><th className="w-[16%] px-3 py-2.5">Customer</th><th className="w-[33%] px-3 py-2.5">Subject</th>
           <th className="w-[13%] px-3 py-2.5">Channel</th><th className="w-[13%] px-3 py-2.5">Closed</th><th className="w-[14%] px-3 py-2.5 text-right">Status</th>

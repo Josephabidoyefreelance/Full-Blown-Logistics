@@ -399,7 +399,7 @@ export default function LeadsTab({ ownerUserId: _ownerUserId }: { ownerUserId?: 
 
       <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--card)]">
         <div className="min-w-[900px]">
-          <div className="grid grid-cols-7 border-b border-[var(--border)] text-[11px] uppercase text-[var(--subtext)] jaad-register-grid jaad-register-grid-7">
+          <div className="grid grid-cols-7 border-b border-[var(--border)] text-[11px] uppercase text-[var(--subtext)] jaad-register-grid jaad-register-grid-7 jaad-polish-leads-legacy jaad-polish-header">
             <div className="truncate px-5 py-4 text-left font-semibold">Company</div>
             <div className="truncate px-5 py-4 text-left font-semibold">Contact</div>
             <div className="truncate px-5 py-4 text-left font-semibold">Email</div>
@@ -417,7 +417,7 @@ export default function LeadsTab({ ownerUserId: _ownerUserId }: { ownerUserId?: 
             </div>
           ) : (
             leads.map((lead) => (
-              <div key={lead.id} className="grid grid-cols-7 border-b border-[var(--border)] text-sm last:border-b-0 jaad-register-grid jaad-register-grid-7">
+              <div key={lead.id} className="grid grid-cols-7 border-b border-[var(--border)] text-sm last:border-b-0 jaad-register-grid jaad-register-grid-7 jaad-polish-leads-legacy jaad-polish-row">
                 <div className="min-w-0 truncate px-5 py-4">
                   <button
                     onClick={() => setDetailLead(lead)}
