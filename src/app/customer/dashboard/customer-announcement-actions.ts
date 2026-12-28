@@ -20,10 +20,9 @@ export async function publishCustomerAnnouncement(input: { title: string; body: 
   const time = date.getTime();
   if (!Number.isFinite(time) || (input?.publishAt && time < now + 60000) || time > now + 366 * 86400000)
     return { error: 'Schedule between one minute and one year ahead.' };
-  const { error, data } = await access.db.from('customer_announcements').insert({
-    customer_id: access.context.customerId, created_by: access.context.userId,
-    title, body, priority: 'normal', publish_at: date.toISOString(), expires_at: null,
-  }).select('id').single();
+  const { error, data } = await access.db.rpc('jaad_stage10_publish_company_announcement', {
+    p_customer: access.context.customerId, p_title: title, p_body: body, p_publish_at: date.toISOString(),
+  });
   if (error || !data) return { error: 'Announcement could not be saved.' };
   revalidatePath('/customer/dashboard');
   revalidatePath('/customer/dashboard/announcements');
@@ -33,8 +32,7 @@ export async function deleteCustomerAnnouncement(id: string): Promise<Result> {
   const access = await owner();
   if (!access) return { error: 'Only the authorized company owner can delete announcements.' };
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id))) return { error: 'Invalid announcement.' };
-  const { data, error } = await access.db.from('customer_announcements').delete()
-    .eq('id', id).eq('customer_id', access.context.customerId).select('id').maybeSingle();
+  const { data, error } = await access.db.rpc('jaad_stage10_delete_company_announcement', { p_customer: access.context.customerId, p_id: id });
   if (error || !data) return { error: 'Announcement unavailable or already deleted.' };
   revalidatePath('/customer/dashboard');
   revalidatePath('/customer/dashboard/announcements');

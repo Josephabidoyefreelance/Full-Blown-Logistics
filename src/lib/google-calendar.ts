@@ -41,13 +41,13 @@ export async function getSignedInUserAndSupabase(portal?: 'internal' | 'erp' | '
   return { supabase, user };
 }
 
-export async function getCalendarClientForCurrentUser() {
+export async function getCalendarClientForCurrentUser(expectedScope?:string|null) {
   const { supabase, user } = await getSignedInUserAndSupabase();
   if (!user) return { response: Response.json({ error: 'Please sign in to use Google Calendar.' }, { status: 401 }) } as const;
 
   const storage = await getAuthorizedCalendarStorage();
 
-  if (storage.userId !== user.id) {
+  if (storage.userId !== user.id || (storage.scopeKey !== user.id && expectedScope !== storage.scopeKey)) {
     throw new Error('Calendar ownership mismatch.');
   }
 
@@ -61,14 +61,14 @@ export async function getCalendarClientForCurrentUser() {
   }
 
   const oauth = createGoogleOAuthClient();
-  oauth.setCredentials({ access_token: tokenRow.access_token ? decryptCalendarToken(tokenRow.access_token, user.id, 'access') : undefined, refresh_token: tokenRow.refresh_token ? decryptCalendarToken(tokenRow.refresh_token, user.id, 'refresh') : undefined, expiry_date: tokenRow.expiry_date || undefined, scope: tokenRow.scope || undefined });
+  oauth.setCredentials({ access_token: tokenRow.access_token ? decryptCalendarToken(tokenRow.access_token, storage.scopeKey, 'access') : undefined, refresh_token: tokenRow.refresh_token ? decryptCalendarToken(tokenRow.refresh_token, storage.scopeKey, 'refresh') : undefined, expiry_date: tokenRow.expiry_date || undefined, scope: tokenRow.scope || undefined });
   const expectedRefreshToken = tokenRow.refresh_token;
   let activeRefreshToken = expectedRefreshToken;
 
   async function assertActiveConnection() {
     const currentStorage = await getAuthorizedCalendarStorage();
 
-    if (currentStorage.userId !== storage.userId) {
+    if (currentStorage.scopeKey !== storage.scopeKey) {
       throw new Error('Calendar authorization changed.');
     }
 
@@ -95,11 +95,11 @@ export async function getCalendarClientForCurrentUser() {
       throw new Error('Calendar credential refresh failed.');
     }
     const update: Record<string, unknown> = {
-      access_token: encryptCalendarToken(credentials.access_token, user.id, 'access'),
+      access_token: encryptCalendarToken(credentials.access_token, storage.scopeKey, 'access'),
       expiry_date: credentials.expiry_date,
     };
     if (issuedRefreshToken) {
-      update.refresh_token = encryptCalendarToken(issuedRefreshToken, user.id, 'refresh');
+      update.refresh_token = encryptCalendarToken(issuedRefreshToken, storage.scopeKey, 'refresh');
     }
     if (credentials.scope) update.scope = credentials.scope;
     const { data: savedRow, error: saveError } = await storage.update(update, expectedRefreshToken);

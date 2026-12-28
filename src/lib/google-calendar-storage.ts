@@ -1,4 +1,5 @@
 import 'server-only';
+import { requireCustomerModule } from '@/lib/customer-tenant';
 import { createHash } from 'node:crypto';
 
 import { createClient } from '@supabase/supabase-js';
@@ -38,9 +39,43 @@ export async function getAuthorizedCalendarStorage() {
   });
 
   const userId = user.id;
+  const { data: customerVerified, error: customerError } = await session.rpc('jaad_customer_session_is_verified');
+  if (customerError) throw new Error('Calendar authorization denied.');
+  if (customerVerified === true) {
+    const access = await requireCustomerModule('calendar');
+    if (!access.ok || access.context.userId !== userId) throw new Error('Calendar authorization denied.');
+    const companyId = access.context.companyId;
+    const scopeKey = 'customer:' + companyId + ':' + userId;
+    const table = 'jaad_workspace_calendar_tokens';
+    const hash = (state: string) => createHash('sha256').update(state).digest('hex');
+    return {
+      userId, scopeKey,
+      read: () => db.from(table).select('access_token, refresh_token, expiry_date, scope').eq('company_id',companyId).eq('user_id',userId).maybeSingle(),
+      readRefreshToken: () => db.from(table).select('refresh_token').eq('company_id',companyId).eq('user_id',userId).maybeSingle(),
+      async beginAuthorization(state: string, portal: 'internal' | 'erp' | 'customer') {
+        if (portal !== 'customer') throw new Error('Calendar portal mismatch.');
+        const {error} = await db.from(table).upsert({company_id:companyId,user_id:userId,pending_state_hash:hash(state),pending_expires_at:new Date(Date.now()+600000).toISOString()},{onConflict:'company_id,user_id'});
+        if (error) throw new Error('Calendar authorization initiation failed.');
+      },
+      async disconnect() {
+        const {error} = await db.from(table).delete().eq('company_id',companyId).eq('user_id',userId);
+        return {data:!error,error};
+      },
+      async completeAuthorization(state: string, portal: 'internal' | 'erp' | 'customer', row: {user_id:string; access_token:string|null;refresh_token:string|null;expiry_date:number|null;scope:string|null}) {
+        if (portal !== 'customer' || row.user_id !== userId || !row.access_token || !row.refresh_token) throw new Error('Calendar ownership mismatch.');
+        const {data,error} = await db.from(table).update({access_token:row.access_token,refresh_token:row.refresh_token,expiry_date:row.expiry_date,scope:row.scope,pending_state_hash:null,pending_expires_at:null,updated_at:new Date().toISOString()}).eq('company_id',companyId).eq('user_id',userId).eq('pending_state_hash',hash(state)).gt('pending_expires_at',new Date().toISOString()).select('user_id').maybeSingle();
+        return {data:!!data,error};
+      },
+      update(values: Record<string, unknown>, expectedRefreshToken: string) {
+        const safe = Object.fromEntries(Object.entries(values).filter(([k])=>['access_token','refresh_token','expiry_date','scope'].includes(k)));
+        return db.from(table).update({...safe,updated_at:new Date().toISOString()}).eq('company_id',companyId).eq('user_id',userId).eq('refresh_token',expectedRefreshToken).select('user_id').maybeSingle();
+      }
+    };
+  }
+
 
   return {
-    userId,
+    userId, scopeKey:userId,
 
     read() {
       return db.from(TABLE)

@@ -43,6 +43,7 @@ const GROUPS: Group[] = [
 ];
 const SUPPORT_ITEMS: Item[] = [
  {label:'Contact Chat Support',href:'/customer/dashboard/workspace/support?view=jaad-support',icon:'chat'},
+ {label:'Surveys',href:'/customer/dashboard/workspace/support/surveys',icon:'reports'},
  {label:'Tickets',href:'/customer/dashboard/workspace/support?view=tickets',icon:'support'},
  {label:'Teams Chat',href:'/customer/dashboard/workspace/support?view=teamchat',icon:'chat'},
 ];

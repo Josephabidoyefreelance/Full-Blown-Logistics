@@ -30,7 +30,7 @@ export default function ClockButton({ isClockedIn, activeEntryId, pausedAt }: { 
     document.addEventListener('visibilitychange', visibility); schedule();
     return () => { if (idleTimer.current) clearTimeout(idleTimer.current); events.forEach((event) => window.removeEventListener(event, activity)); document.removeEventListener('visibilitychange', visibility); };
   }, [isClockedIn, activeEntryId, pausedAt, runPause]);
-  function doClockIn() { setErrorMessage(''); startTransition(async () => { try { await clockIn(); router.refresh(); } catch (e) { setErrorMessage(e instanceof Error ? e.message : 'Could not clock in.'); } }); }
+  function doClockIn() { setErrorMessage(''); startTransition(async () => { try { await clockIn(); } catch (e) { setErrorMessage(e instanceof Error ? e.message : 'Could not clock in.'); } }); }
   function doClockOut() { if (!activeEntryId) return; setErrorMessage(''); startTransition(async () => { try { await clockOut(activeEntryId, notes); setShowNotes(false); setNotes(''); router.refresh(); } catch (e) { setErrorMessage(e instanceof Error ? e.message : 'Could not clock out.'); } }); }
   return <div className="flex min-w-0 flex-col items-end gap-2">
     {!isClockedIn ? <button type="button" onClick={doClockIn} disabled={isPending} className="rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50">{isPending ? 'Clocking in…' : 'Clock In'}</button> : <div className="flex flex-wrap items-center justify-end gap-2">

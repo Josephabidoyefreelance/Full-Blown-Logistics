@@ -31,8 +31,8 @@ export type CustomerTenantContext = {
  * Independently verify customer portal identity. A JAAD administrative profile
  * is never used to infer a customer workspace or customer role.
  */
-export async function getCustomerTenantContext(): Promise<CustomerTenantContext | null> {
-  const selection = await getCustomerWorkspaceSelection();
+export async function getCustomerTenantContext(selected?: Awaited<ReturnType<typeof getCustomerWorkspaceSelection>>): Promise<CustomerTenantContext | null> {
+  const selection = selected === undefined ? await getCustomerWorkspaceSelection() : selected;
   if (!selection?.customerId) return null;
   const { supabase, user, customerId } = selection;
   if (!user || user.is_anonymous) return null;
@@ -65,14 +65,13 @@ export async function getCustomerTenantContext(): Promise<CustomerTenantContext 
       ? memberships[0].permitted_modules.filter((m): m is string => typeof m === 'string') : [];
   }
 
-  const { data: company, error: companyError } = await supabase
-    .from('companies').select('id, name, owner_user_id, company_kind')
-    .eq('id', customer.company_id).maybeSingle();
+  // Both records belong to the same already-verified customer company.
+  const [{data:company,error:companyError},{data:subscription,error:subscriptionError}] = await Promise.all([
+    supabase.from('companies').select('id, name, owner_user_id, company_kind').eq('id',customer.company_id).maybeSingle(),
+    supabase.from('company_subscriptions').select('plan_code, status, current_period_end, admin_suspended').eq('company_id',customer.company_id).maybeSingle()
+  ]);
   if (companyError || !company || company.company_kind !== 'customer' || company.owner_user_id !== customer.user_id) return null;
 
-  const { data: subscription, error: subscriptionError } = await supabase
-    .from('company_subscriptions').select('plan_code, status, current_period_end, admin_suspended')
-    .eq('company_id', company.id).maybeSingle();
   const valid = !subscriptionError && !!subscription &&
     subscription.admin_suspended === false &&
     ['active', 'trialing'].includes(String(subscription.status).toLowerCase()) &&
@@ -106,7 +105,8 @@ export async function requireCustomerTenantContext() {
 export async function requireCustomerModule(module: CustomerModule) {
   if (process.env.CUSTOMER_ERP_TENANT_MODE !== 'enabled')
     return { ok: false as const, reason: 'setup' as const };
-  const context = await getCustomerTenantContext();
+  const selection = await getCustomerWorkspaceSelection();
+  const context = await getCustomerTenantContext(selection);
   if (!context) return { ok: false as const, reason: 'subscription' as const };
   if (!planAllowsModule(context.isTrial ? 'premium' : context.planCode, module))
     return { ok: false as const, reason: 'plan' as const, context };
@@ -114,7 +114,6 @@ export async function requireCustomerModule(module: CustomerModule) {
     module, ...(ERP_MODULE_ALIASES[module] ?? [])
   ].some(m => context.permittedModules.includes(m)))
     return { ok: false as const, reason: 'role' as const, context };
-  const selection = await getCustomerWorkspaceSelection();
   if (!selection || selection.user.id !== context.userId || selection.customerId !== context.customerId) return { ok: false as const, reason: 'role' as const, context };
   const { data: allowed, error: permissionError } = await selection.supabase.rpc('jaad_customer_has_tenant_module', { p_tenant: context.customerId, p_module: module });
   if (permissionError || allowed !== true) return { ok: false as const, reason: 'role' as const, context };

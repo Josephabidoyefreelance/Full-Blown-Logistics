@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
 
     const storage = await getAuthorizedCalendarStorage();
 
-    if (storage.userId !== user.id) {
+    if (storage.userId !== user.id || (storage.scopeKey !== user.id && request.headers.get("x-jaad-calendar-scope") !== storage.scopeKey)) {
       return NextResponse.json(
         { error: 'Calendar ownership mismatch.' },
         { status: 403, headers }

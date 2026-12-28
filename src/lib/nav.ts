@@ -57,6 +57,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
         color: '#dc2626',
         children: [
           { key: 'support-livechat', label: 'Live Chat', href: '/support?view=livechat', icon: 'message-circle', color: '#1f9d5c' },
+          { key: 'support-surveys', label: 'Surveys', href: '/support/surveys', icon: 'bar-chart', color: '#6366f1' },
           { key: 'support-email', label: 'Email', href: '/support?view=email', icon: 'mail', color: '#2563c7' },
           { key: 'support-sms', label: 'SMS', href: '/support?view=sms', icon: 'message-square', color: '#7c3aed' },
           { key: 'support-call', label: 'Call', href: '/support?view=call', icon: 'phone', color: '#ca8a04' },

@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
     }
     const storage = await getAuthorizedCalendarStorage();
 
-    if (storage.userId !== user.id) {
+    if (storage.userId !== user.id || (binding.scopeKey ?? binding.userId) !== storage.scopeKey) {
       throw new Error('Calendar ownership mismatch.');
     }
 
@@ -58,8 +58,8 @@ export async function GET(request: NextRequest) {
     const { tokens } = await oauth.getToken(code);
     const row = {
       user_id: user.id,
-      access_token: tokens.access_token ? encryptCalendarToken(tokens.access_token, user.id, 'access') : null,
-      refresh_token: tokens.refresh_token ? encryptCalendarToken(tokens.refresh_token, user.id, 'refresh') : null,
+      access_token: tokens.access_token ? encryptCalendarToken(tokens.access_token, storage.scopeKey, 'access') : null,
+      refresh_token: tokens.refresh_token ? encryptCalendarToken(tokens.refresh_token, storage.scopeKey, 'refresh') : null,
       expiry_date: tokens.expiry_date || null,
       scope: tokens.scope || null,
       updated_at: new Date().toISOString(),

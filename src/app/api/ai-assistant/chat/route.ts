@@ -1,5 +1,4 @@
-import { mayUseSharedApiModule } from '@/lib/security/shared-api-access';
-import { requireCustomerModule } from '@/lib/customer-tenant';
+import { workspaceScope } from '@/lib/jaad-workspace-scope';
 import { listAiModels } from '@/lib/security/ai-model-catalog';
 import { createClient } from '@/lib/supabase/server';
 import { NextRequest, NextResponse } from "next/server";
@@ -59,8 +58,12 @@ export async function POST(request: NextRequest) {
   const { data: { user }, error: sessionError } = await supabase.auth.getUser();
   if (sessionError || !user) return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
 
-  const adminAllowed = await mayUseSharedApiModule('ai-chat');
-  if (!adminAllowed && !(await requireCustomerModule('ai-chat')).ok) return fail('AI access denied', 403);
+  const portal = request.nextUrl.searchParams.get('portal');
+  if (portal !== 'customer' && portal !== 'internal') return fail('Choose the authorized workspace.',403);
+  const scope = await workspaceScope(portal, 'ai-chat');
+  if (!scope || scope.userId !== user.id || request.headers.get('x-jaad-ai-scope') !== 'jaad-ai-projects-v2:'+portal+':'+scope.companyId+':'+scope.userId) return fail('AI access denied', 403);
+  const quota = await scope.db.rpc('jaad_stage10_ai_quota', { p_company:scope.companyId, p_customer:scope.customerId });
+  if (quota.error || quota.data !== true) return fail('Daily AI request limit reached or service unavailable.',429);
   let provider: Provider;
   let messages: ChatMessage[];
   let userText = "";
@@ -153,6 +156,7 @@ export async function POST(request: NextRequest) {
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           model,
+          max_completion_tokens: 1400,
           messages: messages.map((m, index) => ({
             role: m.role,
             content: images.length && index === messages.length - 1 && m.role === "user"

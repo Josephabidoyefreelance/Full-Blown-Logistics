@@ -5,6 +5,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 type CalendarState = {
   state: string;
   userId: string;
+  scopeKey?: string;
   portal: 'internal' | 'erp' | 'customer';
   issuedAt: number;
 };

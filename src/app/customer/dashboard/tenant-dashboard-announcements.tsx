@@ -26,13 +26,8 @@ function formatAnnouncementDate(value: string) {
  * No scrolling ticker or client-side polling is used.
  */
 export default async function DashboardAnnouncements({ customerId, canManage, standalone = false }: { customerId: string; canManage: boolean; standalone?: boolean }) {
-  const now = new Date().toISOString();
   const supabase = await createClient();
-  let query = supabase.from('customer_announcements')
-    .select('id, title, body, created_at, priority, publish_at, expires_at')
-    .eq('customer_id', customerId).order('created_at', { ascending: false });
-  if (!canManage) query = query.lte('publish_at', now).or('expires_at.is.null,expires_at.gt.' + now);
-  const { data, error } = await query.limit(standalone ? 100 : 5);
+  const { data, error } = await supabase.rpc('jaad_stage10_company_announcements', { p_customer: customerId, p_limit: standalone ? 100 : 5 });
 
   const announcements = (data ?? []) as DashboardAnnouncement[];
   if (error) {

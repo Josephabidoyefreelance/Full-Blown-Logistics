@@ -150,8 +150,10 @@ function IconChip({ name, color }: { name?: string; color?: string }) {
   );
 }
 
-export default function NavMenu({ groups }: { groups: typeof NAV }) {
-  const pathname = usePathname();
+export default function NavMenu({ groups, portal = "internal" }: { groups: typeof NAV; portal?: "internal"|"erp" }) {
+  const rawPathname = usePathname();
+  const pathname = portal === "erp" ? rawPathname.replace(/^\/erp(?=\/)/,"") : rawPathname;
+  const route = (href:string) => portal === "erp" && href === "/support/surveys" ? "/erp"+href : href;
   const searchParams = useSearchParams();
   const currentView = searchParams.get('view');
 
@@ -159,7 +161,7 @@ export default function NavMenu({ groups }: { groups: typeof NAV }) {
   const initiallyExpanded = new Set<string>();
   for (const group of groups) {
     for (const item of group.items) {
-      if (item.children?.some((c) => c.href === `${pathname}?${searchParams.toString()}`)) {
+      if (item.children?.some((c) => c.href === pathname || c.href === `${pathname}?${searchParams.toString()}`)) {
         initiallyExpanded.add(item.key);
       }
     }
@@ -193,7 +195,7 @@ export default function NavMenu({ groups }: { groups: typeof NAV }) {
                 return (
                   <Link
                     key={item.key}
-                    href={item.href}
+                    href={route(item.href)}
                     className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors hover:bg-red-600 hover:text-white ${
                       isActive ? 'bg-red-600 text-white' : 'text-neutral-300'
                     }`}
@@ -226,11 +228,11 @@ export default function NavMenu({ groups }: { groups: typeof NAV }) {
                   {isExpanded && (
                     <div className="ml-3 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
                       {item.children!.map((child) => {
-                        const childActive = pathname === '/support' && currentView === child.href.split('view=')[1];
+                        const childActive = child.href.includes('?') ? pathname === '/support' && currentView === child.href.split('view=')[1] : pathname === child.href;
                         return (
                           <Link
                             key={child.key}
-                            href={child.href}
+                            href={route(child.href)}
                             className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors hover:bg-red-600 hover:text-white ${
                               childActive ? 'bg-red-600 text-white' : 'text-neutral-400'
                             }`}

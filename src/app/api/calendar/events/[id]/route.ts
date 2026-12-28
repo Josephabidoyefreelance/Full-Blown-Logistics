@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export async function DELETE(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (!validOrigin(_request)) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
   try {
-    const result = await getCalendarClientForCurrentUser();
+    const result = await getCalendarClientForCurrentUser(_request.headers.get("x-jaad-calendar-scope"));
     if ('response' in result) return result.response;
     const { id } = await context.params;
     if (!validEventId(id)) return NextResponse.json({ error: 'Missing calendar event ID.' }, { status: 400 });

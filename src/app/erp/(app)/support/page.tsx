@@ -1,3 +1,4 @@
+import { workspaceScope } from '@/lib/jaad-workspace-scope';
 import { createClient } from '@/lib/supabase/server';
 import { PrioritySwitch, TicketStatusSwitch } from './switches';
 import LiveChatPanel from './live-chat-panel';
@@ -32,8 +33,10 @@ export default async function SupportPage({
     return <div className="flex h-full min-h-0 flex-col"><div className="mb-4 shrink-0"><h1 className="text-xl font-semibold">Teams Chat</h1><p className="text-sm text-neutral-500">Communicate securely with your company.</p><a href="/erp/support?view=tickets" className="text-sm text-red-600">Back to Support</a></div><JaadTeamsChat key={companyId} companyId={companyId}/></div>;
   }
 
-  const tickets = view === 'tickets'
-    ? await supabase.from('tickets').select('id, ticket_no, customer_name, subject, message, priority, status, channel, opened_at, closed_at').order('opened_at', { ascending: false })
+  const ticketScope = view === 'tickets' ? await workspaceScope('internal','support') : null;
+  if (view === 'tickets' && !ticketScope) return <p role='alert'>Ticket access denied.</p>;
+  const tickets = view === 'tickets' && ticketScope
+    ? await supabase.from('tickets').select('id, ticket_no, customer_name, subject, message, priority, status, channel, opened_at, closed_at').eq('company_id',ticketScope.companyId).order('opened_at', { ascending: false })
     : null;
   const kb = view === 'kb'
     ? await supabase.from('kb_articles').select('id, question, answer').order('created_at', { ascending: false })

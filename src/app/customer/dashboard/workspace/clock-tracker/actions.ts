@@ -1,16 +1,12 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
-import { requireCustomerModule } from '@/lib/customer-tenant';
+import { workspaceScope } from '@/lib/jaad-workspace-scope';
 
 async function currentUserAndEntry(entryId?: string) {
-  const access = await requireCustomerModule('clock-tracker');
-  if (!access.ok) throw new Error('Workspace access denied.');
-  const companyId = access.context.companyId;
-  const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) throw new Error('Please sign in first.');
+  const scope = await workspaceScope('customer','clock');
+  if (!scope) throw new Error('Workspace access denied.');
+  const supabase = scope.db, companyId = scope.companyId, user = {id:scope.userId};
   let query = supabase.from('clock_entries').select('id, user_id, clock_out, paused_at, paused_seconds, pause_reason').eq('user_id', user.id).eq('company_id', companyId).is('clock_out', null);
   if (entryId) query = query.eq('id', entryId);
   const { data: entry, error: entryError } = await query.order('clock_in', { ascending: false }).limit(1).maybeSingle();
@@ -19,21 +15,10 @@ async function currentUserAndEntry(entryId?: string) {
 }
 
 export async function clockIn() {
-  const access = await requireCustomerModule('clock-tracker');
-  if (!access.ok) throw new Error('Workspace access denied.');
-  const companyId = access.context.companyId;
-  const supabase = await createClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) throw new Error('Please sign in before clocking in.');
-  const { data: profile } = await supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle();
-  const { data: existing, error: existingError } = await supabase.from('clock_entries').select('id').eq('user_id', user.id).eq('company_id', companyId).is('clock_out', null).limit(1).maybeSingle();
-  if (existingError) throw new Error(existingError.message);
-  if (existing) throw new Error('You are already clocked in.');
-  const { error } = await supabase.from('clock_entries').insert({
-    company_id: companyId, user_id: user.id, user_name: profile?.full_name || user.email || 'Staff member', clock_in: new Date().toISOString(),
-    paused_at: null, paused_seconds: 0, idle_seconds: 0,
-  });
-  if (error) throw new Error(error.message);
+  const scope = await workspaceScope('customer','clock');
+  if (!scope) throw new Error('Workspace access denied.');
+  const {error,data} = await scope.db.rpc('jaad_stage10_clock_in',{p_company:scope.companyId,p_customer:scope.customerId});
+  if (error || data !== true) throw new Error(error?.code === '23505' ? 'You are already clocked in.' : 'Clock-in unavailable. Please try again.');
   revalidatePath('/customer/dashboard/workspace/clock-tracker');
 }
 

@@ -1,4 +1,6 @@
 'use server';
+
+import { workspaceScope } from '@/lib/jaad-workspace-scope';
 import { transmitSupportEmail } from '@/lib/security/support-email-send';
 import { transmitSupportSms } from '@/lib/security/support-sms-send';
 
@@ -19,7 +21,9 @@ export async function updateTicket(id: string, field: 'priority' | 'status', val
     return { error: `Invalid ticket ${field}.` };
   }
 
-  const supabase = await createClient();
+  const scope = await workspaceScope('internal','support');
+  if (!scope) return {error:'Unauthorized.'};
+  const supabase = scope.db;
   const patch: Record<string, string | null> = { [field]: value };
   if (field === 'status') {
     // Set the close timestamp on resolution and clear it when a ticket is reopened.
@@ -29,7 +33,7 @@ export async function updateTicket(id: string, field: 'priority' | 'status', val
   const { data, error } = await supabase
     .from('tickets')
     .update(patch)
-    .eq('id', id)
+    .eq('id', id).eq('company_id',scope.companyId)
     .select('id')
     .maybeSingle();
 
@@ -214,19 +218,25 @@ async function nextTicketNo(supabase: Awaited<ReturnType<typeof createClient>>) 
 }
 
 export async function createTicket(formData: FormData) {
-  const supabase = await createClient();
+  const scope = await workspaceScope('internal', 'support');
+  if (!scope) return { error: 'Unauthorized.' };
+  const supabase = scope.db;
 
   const customer_name = String(formData.get('customer_name') ?? '').trim();
   const subject = String(formData.get('subject') ?? '').trim();
   const message = String(formData.get('message') ?? '').trim();
-  const channel = String(formData.get('channel') ?? 'Email');
+  const suppliedChannel = String(formData.get('channel') ?? 'Email').trim();
+  const channel = suppliedChannel === 'Web chat' ? 'Live Chat' : suppliedChannel;
+  if (!['Email','Call','Live Chat','SMS','WhatsApp'].includes(channel)) return { error: 'Choose a valid ticket channel.' };
   const priority = String(formData.get('priority') ?? 'Normal');
+  if (!['Low','Normal','High','Urgent'].includes(priority)) return {error:'Choose a valid ticket priority.'};
 
   if (!customer_name || !subject || !message) return { error: 'Customer, subject and message are required.' };
 
-  const ticket_no = await nextTicketNo(supabase);
+  const ticket_no = 'TCK-' + crypto.randomUUID().replace(/-/g, '').slice(0, 16).toUpperCase();
 
   const { error } = await supabase.from('tickets').insert({
+    company_id: scope.companyId,
     ticket_no,
     customer_name,
     subject,
@@ -237,7 +247,7 @@ export async function createTicket(formData: FormData) {
     opened_at: new Date().toISOString(),
   });
 
-  if (error) return { error: error.message };
+  if (error) { console.error("Ticket creation failed",error.code); return {error:"Ticket could not be created. Please check the inputs and try again."}; }
   revalidatePath('/support');
   return { error: null };
 }

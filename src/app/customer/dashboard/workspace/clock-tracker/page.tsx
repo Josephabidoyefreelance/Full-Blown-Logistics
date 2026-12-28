@@ -39,20 +39,18 @@ export default async function ClockTrackerPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  const { data: profile } = await supabase
-    .from('profiles').select('full_name').eq('id', user?.id ?? '').maybeSingle();
-
-  const { data: activeEntry } = await supabase
+  const [{data:profile},{data:activeEntry},{data:allEntries}] = await Promise.all([supabase
+    .from('profiles').select('full_name').eq('id', user?.id ?? '').maybeSingle(),
+  supabase
     .from('clock_entries').select('id, clock_in, notes, paused_at, pause_reason, paused_seconds, idle_seconds')
     .eq('user_id', user?.id ?? '').eq('company_id', tenant.companyId).is('clock_out', null)
-    .order('clock_in', { ascending: false }).limit(1).maybeSingle();
-
-  const { data: allEntries } = await supabase
+    .order('clock_in', { ascending: false }).limit(1).maybeSingle(),
+  supabase
     .from('clock_entries')
     .select('id, user_name, clock_in, clock_out, notes, paused_at, pause_reason, paused_seconds, idle_seconds')
     .eq('user_id', user?.id ?? '').eq('company_id', tenant.companyId)
     .order('clock_in', { ascending: true })
-    .limit(5000);
+    .limit(5000)]);
 
   const isClockedIn = Boolean(activeEntry);
   const staffName = profile?.full_name || user?.email || 'Staff member';

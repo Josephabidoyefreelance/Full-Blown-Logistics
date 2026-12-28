@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server';
+import { workspaceScope } from '@/lib/jaad-workspace-scope';
 import ClockButton from './clock-button';
 import LiveWorkTime from './live-work-time';
 
@@ -34,23 +34,22 @@ const centerTd = `${td} text-center tabular-nums`;
 const rightTd = `${td} text-right`;
 
 export default async function ClockTrackerPage() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const scope = await workspaceScope('internal','clock');
+  if (!scope) return <p role='alert'>Clock Tracker access denied.</p>;
+  const supabase = scope.db, user = {id:scope.userId,email:''};
 
-  const { data: profile } = await supabase
-    .from('profiles').select('full_name').eq('id', user?.id ?? '').maybeSingle();
-
-  const { data: activeEntry } = await supabase
+  const [{data:profile},{data:activeEntry},{data:allEntries}] = await Promise.all([supabase
+    .from('profiles').select('full_name').eq('id', user?.id ?? '').maybeSingle(),
+  supabase
     .from('clock_entries').select('id, clock_in, notes, paused_at, pause_reason, paused_seconds, idle_seconds')
-    .eq('user_id', user?.id ?? '').is('clock_out', null)
-    .order('clock_in', { ascending: false }).limit(1).maybeSingle();
-
-  const { data: allEntries } = await supabase
+    .eq('user_id', user?.id ?? '').eq('company_id', scope.companyId).is('clock_out', null)
+    .order('clock_in', { ascending: false }).limit(1).maybeSingle(),
+  supabase
     .from('clock_entries')
     .select('id, user_name, clock_in, clock_out, notes, paused_at, pause_reason, paused_seconds, idle_seconds')
-    .eq('user_id', user?.id ?? '')
+    .eq('user_id', user?.id ?? '').eq('company_id', scope.companyId)
     .order('clock_in', { ascending: true })
-    .limit(5000);
+    .limit(5000)]);
 
   const isClockedIn = Boolean(activeEntry);
   const staffName = profile?.full_name || user?.email || 'Staff member';

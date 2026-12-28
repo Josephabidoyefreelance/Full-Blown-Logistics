@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
-    const result = await getCalendarClientForCurrentUser();
+    const result = await getCalendarClientForCurrentUser(request.headers.get("x-jaad-calendar-scope"));
     if ('response' in result) return result.response;
     const { searchParams } = new URL(request.url);
     const timeMin = searchParams.get('timeMin') || new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
@@ -86,7 +86,7 @@ export async function GET(request: NextRequest) {
 async function mutate(request: NextRequest, editing: boolean) {
   if (!validOrigin(request)) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
   try {
-    const result = await getCalendarClientForCurrentUser();
+    const result = await getCalendarClientForCurrentUser(request.headers.get("x-jaad-calendar-scope"));
     if ('response' in result) return result.response;
     let meeting;
     try { meeting = await parseMeeting(request, editing); }

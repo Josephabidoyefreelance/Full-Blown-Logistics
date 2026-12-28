@@ -231,8 +231,11 @@ export async function createTicket(formData: FormData) {
   const customer_name = String(formData.get('customer_name') ?? '').trim();
   const subject = String(formData.get('subject') ?? '').trim();
   const message = String(formData.get('message') ?? '').trim();
-  const channel = String(formData.get('channel') ?? 'Email');
+  const suppliedChannel = String(formData.get('channel') ?? 'Email').trim();
+  const channel = suppliedChannel === 'Web chat' ? 'Live Chat' : suppliedChannel;
+  if (!['Email','Call','Live Chat','SMS','WhatsApp'].includes(channel)) return { error: 'Choose a valid ticket channel.' };
   const priority = String(formData.get('priority') ?? 'Normal');
+  if (!['Low','Normal','High','Urgent'].includes(priority)) return {error:'Choose a valid ticket priority.'};
 
   if (!customer_name || !subject || !message) return { error: 'Customer, subject and message are required.' };
 
@@ -250,7 +253,7 @@ export async function createTicket(formData: FormData) {
     opened_at: new Date().toISOString(),
   });
 
-  if (error) return { error: error.message };
+  if (error) { console.error("Ticket creation failed",error.code); return {error:"Ticket could not be created. Please check the inputs and try again."}; }
   revalidatePath('/customer/dashboard/workspace/support');
   return { error: null };
 }

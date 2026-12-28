@@ -18,13 +18,13 @@ export async function GET(request: Request) {
     if (!user || user.is_anonymous) return NextResponse.redirect(new URL(portal === 'customer' ? '/customer/login' : '/admin/login', process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'));
     const state = randomBytes(32).toString('hex');
     const oauth = createGoogleOAuthClient();
-    const url = oauth.generateAuthUrl({ access_type: 'offline', prompt: 'consent', include_granted_scopes: false, scope: [CALENDAR_SCOPE], state });
+    const url = oauth.generateAuthUrl({ access_type: 'offline', prompt: 'consent select_account', include_granted_scopes: false, scope: [CALENDAR_SCOPE], state });
     const storage = await getAuthorizedCalendarStorage();
-    if (storage.userId !== user.id) throw new Error('Calendar ownership mismatch.');
+    if (storage.userId !== user.id || (portal === "customer" && new URL(request.url).searchParams.get("scope") !== storage.scopeKey)) throw new Error('Calendar ownership mismatch.');
     await storage.beginAuthorization(state, portal);
     const response = NextResponse.redirect(url);
     response.headers.set('Cache-Control', 'no-store');
-    response.cookies.set('jaad_google_calendar_state', signCalendarState({ state, userId: user.id, portal, issuedAt: Date.now() }), { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 600 });
+    response.cookies.set('jaad_google_calendar_state', signCalendarState({ state, userId: user.id, scopeKey: storage.scopeKey, portal, issuedAt: Date.now() }), { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 600 });
     return response;
   } catch (error) {
     console.error('Google Calendar connect failed.');
