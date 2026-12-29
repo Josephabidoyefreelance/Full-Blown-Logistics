@@ -43,6 +43,7 @@ export default function AddInsuranceForm({ vehicles }: { vehicles: { id: string;
               <div><label className={label}>Coverage</label><input name="coverage_type" placeholder="Comprehensive / Third Party" className={input} /></div>
               <div><label className={label}>Premium</label><input type="number" min="0" name="premium" className={input} /></div>
               <div><label className={label}>Start date</label><input type="date" name="start_date" className={input} /></div>
+              <div><label className={label}>Insured date</label><input type="date" name="insured_date" className={input} /></div>
               <div><label className={label}>Expiry date</label><input type="date" name="expiry_date" className={input} /></div>
             </div>
 

@@ -38,6 +38,7 @@ async function readFinanceCurrency(
 
 function revalidateFinance() {
   revalidatePath('/finance');
+  revalidatePath('/erp/finance');
   revalidatePath('/dashboard');
 }
 

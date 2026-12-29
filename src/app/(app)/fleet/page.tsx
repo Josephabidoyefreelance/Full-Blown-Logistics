@@ -374,20 +374,21 @@ export default async function FleetPage({
 
             <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
               <div className="min-w-[1050px]">
-                <div className="grid grid-cols-[130px_180px_180px_170px_140px_150px_150px] bg-neutral-50 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:bg-neutral-800/60 jaad-register-grid jaad-register-grid-7 jaad-polish-insurance jaad-polish-header">
-                  <div>Vehicle</div><div>Insurer</div><div>Policy</div><div>Coverage</div><div>Premium</div><div>Start</div><div className="text-right">Expiry</div>
+                <div className="grid grid-cols-[130px_180px_180px_170px_140px_150px_150px] bg-neutral-50 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:bg-neutral-800/60 jaad-register-grid jaad-register-grid-8 jaad-polish-insurance jaad-refined-insurance jaad-polish-header">
+                  <div>Vehicle</div><div>Insurer</div><div>Policy</div><div>Coverage</div><div>Premium</div><div>Start</div><div>Insured date</div><div className="text-right">Expiry</div>
                 </div>
                 {insurance.map((p) => {
                   const d = daysUntil(p.expiry_date);
                   const soon = d !== null && d <= 30;
                   return (
-                    <div key={p.id} className="grid grid-cols-[130px_180px_180px_170px_140px_150px_150px] items-center border-t border-neutral-100 px-4 py-3 text-sm dark:border-neutral-800 jaad-register-grid jaad-register-grid-7 jaad-polish-insurance jaad-polish-row">
+                    <div key={p.id} className="grid grid-cols-[130px_180px_180px_170px_140px_150px_150px] items-center border-t border-neutral-100 px-4 py-3 text-sm dark:border-neutral-800 jaad-register-grid jaad-register-grid-8 jaad-polish-insurance jaad-refined-insurance jaad-polish-row">
                       <div className="font-mono text-neutral-900 dark:text-neutral-100">{vehicleMap.get(p.vehicle_id) ?? '—'}</div>
                       <div className="truncate text-neutral-700 dark:text-neutral-300">{p.insurer}</div>
                       <div className="truncate text-neutral-700 dark:text-neutral-300">{p.policy_number ?? '—'}</div>
                       <div className="truncate text-neutral-700 dark:text-neutral-300">{p.coverage_type ?? '—'}</div>
                       <div className="text-neutral-700 dark:text-neutral-300">{p.premium == null ? '—' : reporting.format(p.premium, p.currency)}</div>
                       <div className="text-neutral-700 dark:text-neutral-300">{dateText(p.start_date)}</div>
+                      <div className="text-neutral-700 dark:text-neutral-300">{dateText(p.insured_date)}</div>
                       <div className={`text-right font-medium ${soon ? 'text-amber-600' : 'text-neutral-700 dark:text-neutral-300'}`}>{dateText(p.expiry_date)}</div>
                     </div>
                   );

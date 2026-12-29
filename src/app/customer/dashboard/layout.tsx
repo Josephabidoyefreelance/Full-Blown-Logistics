@@ -93,14 +93,14 @@ export default async function CustomerErpLayout({ children }: { children: React.
  if (authError || !user) redirect('/customer/login');
  const { data: verified, error: verificationError } = await supabase.rpc('jaad_customer_session_is_verified');
  if (verificationError || verified !== true) redirect('/customer/login');
- const { data: profile } = await supabase.from('profiles').select('full_name,email,avatar_url,roles(name)').eq('id',user.id).maybeSingle();
- const roleJoin = profile?.roles; const role = Array.isArray(roleJoin) ? roleJoin[0] : roleJoin;
+ const { data: profile } = await supabase.from('profiles').select('full_name,email,avatar_url').eq('id',user.id).maybeSingle();
  const displayFromAuth = [user.user_metadata?.first_name, user.user_metadata?.last_name].filter(Boolean).join(' ').trim();
  const name = profile?.full_name?.trim() || displayFromAuth || user.user_metadata?.full_name || user.email || 'Company member';
 
  // The customer workspace is resolved from authenticated owner/staff membership,
  // never from the ADMIN profile's company_id or an unverified legacy contact.
  const selectedWorkspace = await getCustomerBillingWorkspace();
+ const workspaceRole = selectedWorkspace?.isBillingOwner && selectedWorkspace.company.owner_user_id === user.id ? 'Company owner' : 'Company member';
  const companyName = selectedWorkspace?.company.name || 'Select customer workspace';
  const logoPrefix = selectedWorkspace && process.env.NEXT_PUBLIC_SUPABASE_URL
    ? `${process.env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, '')}/storage/v1/object/public/logos/${selectedWorkspace.company.id}/`
@@ -123,7 +123,7 @@ export default async function CustomerErpLayout({ children }: { children: React.
     <span className="min-w-0"><span className="block truncate text-[11px] font-bold text-neutral-900 dark:text-white">{memberName}</span><span className="block truncate text-[9px] font-medium text-neutral-500 dark:text-neutral-300" title={companyName}>{companyName}</span></span>
    </Link>
    <nav aria-label="Customer ERP navigation" className="jaad-customer-scroll flex-1 overflow-y-auto px-1.5 py-2">
-    <style>{`.jaad-customer-scroll::-webkit-scrollbar{width:8px!important}.jaad-customer-scroll::-webkit-scrollbar-track{background:transparent}.jaad-customer-scroll::-webkit-scrollbar-thumb{background:#dc2626!important;border-radius:9999px}.jaad-customer-scroll::-webkit-scrollbar-thumb:hover,.jaad-customer-scroll::-webkit-scrollbar-thumb:active{background:#ef4444!important}.jaad-customer-scroll,.jaad-customer-scroll:hover,.jaad-customer-scroll:active{scrollbar-color:#dc2626 transparent!important;scrollbar-width:thin}@supports selector(::-webkit-scrollbar){.jaad-customer-scroll,.jaad-customer-scroll:hover,.jaad-customer-scroll:active{scrollbar-color:auto!important;scrollbar-width:auto}}`}</style>
+    <style>{`.jaad-customer-scroll::-webkit-scrollbar{width:8px!important}.jaad-customer-scroll::-webkit-scrollbar-track{background:transparent}.jaad-customer-scroll::-webkit-scrollbar-thumb{background:#dc2626!important;border-radius:9999px}.jaad-customer-scroll::-webkit-scrollbar-thumb:hover,.jaad-customer-scroll::-webkit-scrollbar-thumb:active{background:#ef4444!important}.jaad-customer-scroll,.jaad-customer-scroll:hover,.jaad-customer-scroll:active{scrollbar-color:#dc2626 transparent!important;scrollbar-width:thin}`}</style>
     {GROUPS.map(group=><div key={group.title} className="mb-3"><p className="px-2 pb-1.5 pt-2 text-[8px] font-semibold tracking-[0.12em] text-neutral-400">{group.title}</p><div className="space-y-0.5">{group.items.map(item=><NavItem key={item.label} item={item}/>)}{group.title==='SERVICE & INSIGHT' && <details className="group/support" open><summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-md px-2 py-1.5 text-[11px] font-medium text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none dark:text-neutral-200 dark:hover:bg-neutral-800 dark:hover:text-white focus-visible:ring-2 focus-visible:ring-red-500"><span className="grid h-5 w-5 shrink-0 place-items-center rounded bg-neutral-900 text-red-400"><Icon name="support"/></span><span className="flex-1">Support</span><span className="text-[10px] text-neutral-400 transition group-open/support:rotate-180">▾</span></summary><div className="mt-1 space-y-0.5 border-l border-neutral-200 pl-1 dark:border-neutral-700">{SUPPORT_ITEMS.map(item=><NavItem key={item.label} item={item} compact/>)}</div></details>}</div></div>)}
     {selectedWorkspace && <div className="mb-3"><p className="px-2 pb-1.5 pt-2 text-[8px] font-semibold tracking-[0.12em] text-neutral-400">ADMINISTRATION</p><div className="space-y-0.5">
       {selectedWorkspace.isBillingOwner && selectedWorkspace.company.owner_user_id === user.id && <>
@@ -133,12 +133,12 @@ export default async function CustomerErpLayout({ children }: { children: React.
       <NavItem item={{label:'Announcements',href:'/customer/dashboard/announcements',icon:'chat'}}/>
     </div></div>}
    </nav>
-   <div className="shrink-0 border-t border-neutral-200 px-3 py-2.5 text-[10px] text-neutral-500 dark:border-neutral-800"><div className="truncate text-neutral-800 dark:text-neutral-300">{name}</div><div className="mt-0.5 truncate">{role?.name ?? 'Company member'}</div><CustomerSignOutButton/></div>
+   <div className="shrink-0 border-t border-neutral-200 px-3 py-2.5 text-[10px] text-neutral-500 dark:border-neutral-800"><div className="truncate text-neutral-800 dark:text-neutral-300">{name}</div><div className="mt-0.5 truncate">{workspaceRole}</div><CustomerSignOutButton/></div>
   </aside>
   <div className="flex min-w-0 flex-1 flex-col">
    <header className="flex shrink-0 items-center justify-between gap-2 border-b border-neutral-200 bg-white px-3 py-2.5 dark:border-neutral-700 dark:bg-neutral-800 sm:px-5 print:hidden">
     <div className="truncate text-xs font-semibold text-neutral-900 dark:text-neutral-100">Dashboard</div>
-    <div className="flex min-w-0 items-center gap-2"><CustomerDigitalClock/><span className="mx-1 hidden h-7 w-px bg-neutral-200 dark:bg-neutral-700 sm:block"/><SoundToggle/><DarkModeToggle/><ProfileMenu portal="customer" userId={user.id} name={profile?.full_name ?? ''} role={role?.name ?? 'Company member'} email={profile?.email ?? user.email ?? ''} avatarUrl={profile?.avatar_url ?? null} workspaceDisplayName={companyName}/></div>
+    <div className="flex min-w-0 items-center gap-2"><CustomerDigitalClock/><span className="mx-1 hidden h-7 w-px bg-neutral-200 dark:bg-neutral-700 sm:block"/><SoundToggle/><DarkModeToggle/><ProfileMenu portal="customer" userId={user.id} name={profile?.full_name ?? ''} role={workspaceRole} email={profile?.email ?? user.email ?? ''} avatarUrl={profile?.avatar_url ?? null} workspaceDisplayName={companyName}/></div>
    </header>
    <CustomerWorkspacePreferencesProvider><main className="jaad-customer-scroll min-h-0 flex-1 overflow-y-auto p-4 dark:bg-neutral-900 sm:p-5 lg:p-5 print:bg-white print:p-0"><PlatformAnnouncements portal="customer"/>{children}</main></CustomerWorkspacePreferencesProvider>
   </div>

@@ -135,6 +135,8 @@ export async function createInsurancePolicy(formData: FormData) {
   const premium = premiumRaw ? Number(premiumRaw) : null;
   const money = await requireInternalOperations(supabase, 'fleet');
   const start_date = clean(formData.get('start_date'));
+  const insured_date = clean(formData.get('insured_date'));
+  if (insured_date && (!/^\d{4}-\d{2}-\d{2}$/.test(insured_date) || !Number.isFinite(Date.parse(insured_date + 'T00:00:00Z')) || new Date(insured_date + 'T00:00:00Z').toISOString().slice(0, 10) !== insured_date)) return { error: 'Enter a valid insured date.' };
   const expiry_date = clean(formData.get('expiry_date'));
 
   if (!vehicle_id) return { error: 'Select a vehicle.' };
@@ -152,6 +154,7 @@ export async function createInsurancePolicy(formData: FormData) {
     currency: money.currency,
     premium,
     start_date,
+    insured_date,
     expiry_date,
   });
 

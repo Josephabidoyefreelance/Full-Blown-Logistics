@@ -11,5 +11,7 @@ export async function getCustomerAdministration() {
   if (!workspace || workspace.user.is_anonymous || !workspace.isBillingOwner ||
       workspace.company.owner_user_id !== workspace.user.id || workspace.customerId !== entitlement.context.customerId || workspace.company.id !== entitlement.context.companyId) return null;
   const { data, error } = await workspace.supabase.rpc('jaad_stage10_staff_owner', { p_customer_id: workspace.customerId });
-  return !error && data === true ? workspace : null;
+  if (error) { console.error('[JAAD customer administration] verified-owner RPC failed', { code: error.code }); return null; }
+  if (data !== true) { console.warn('[JAAD customer administration] database owner authorization denied'); return null; }
+  return workspace;
 }
