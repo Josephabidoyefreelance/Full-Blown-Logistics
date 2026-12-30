@@ -128,7 +128,6 @@ export default function PostAnnouncementButton() {
                     <span className="block text-xs text-neutral-600 dark:text-neutral-400">All verified ERP accounts, including every customer company.</span>
                   </button>
                 </div>
-                {audience === 'external' && <p className="rounded-lg bg-amber-50 p-2 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">Everyone across JAAD ERP will see this notice. Do not include internal or customer-specific information.</p>}
               </fieldset>
               <div>
                 <label htmlFor="announcement-title" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Announcement title</label>
