@@ -9,7 +9,7 @@ async function owner() {
   if (!access.ok || !access.context.isCustomerOwner || !access.context.isBillingOwner) return null;
   return { context: access.context, db: await createClient() };
 }
-export async function publishCustomerAnnouncement(input: { title: string; body: string; publishAt: string | null }): Promise<Result> {
+export async function publishCustomerAnnouncement(input: { title: string; body: string; publishAt: string | null; expiresInHours: number | null }): Promise<Result> {
   const access = await owner();
   if (!access) return { error: 'Only the authorized company owner can publish announcements.' };
   const title = String(input?.title ?? '').trim(), body = String(input?.body ?? '').trim();
@@ -20,8 +20,10 @@ export async function publishCustomerAnnouncement(input: { title: string; body: 
   const time = date.getTime();
   if (!Number.isFinite(time) || (input?.publishAt && time < now + 60000) || time > now + 366 * 86400000)
     return { error: 'Schedule between one minute and one year ahead.' };
-  const { error, data } = await access.db.rpc('jaad_stage10_publish_company_announcement', {
-    p_customer: access.context.customerId, p_title: title, p_body: body, p_publish_at: date.toISOString(),
+  const expiry = input?.expiresInHours;
+  if (expiry !== null && (!Number.isInteger(expiry) || expiry < 1 || expiry > 8760)) return { error: 'Choose a whole number of hours from 1 to 8,760, or disable automatic expiry.' };
+  const { error, data } = await access.db.rpc('jaad_stage10_publish_company_announcement_v2', {
+    p_customer: access.context.customerId, p_title: title, p_body: body, p_publish_at: date.toISOString(), p_expires_hours: expiry,
   });
   if (error || !data) return { error: 'Announcement could not be saved.' };
   revalidatePath('/customer/dashboard');

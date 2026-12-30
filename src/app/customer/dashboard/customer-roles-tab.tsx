@@ -48,6 +48,33 @@ export default function CustomerRolesTab({
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState('');
+  const [assigned, setAssigned] = useState<Record<string, number> | null>(null);
+  const moduleLabel = (key: string) => modules.find(([id]) => id === key)?.[1] || key;
+  const visibleRoles = roles.filter(role => [role.name, role.description, ...role.permitted_modules.map(moduleLabel)].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+
+  async function loadAssignments() {
+    setAssigned(null);
+    try {
+      const client = createClient();
+      const [assignments, staff] = await Promise.all([
+        client.rpc('jaad_stage10_staff_assignments', { p_customer_id: customerId }),
+        client.rpc('jaad_stage10_staff_list', { p_customer_id: customerId, p_include_removed: false }),
+      ]);
+      if (assignments.error || staff.error || !Array.isArray(assignments.data) || !Array.isArray(staff.data)) return;
+      // Count only active members in this verified company. Never show personal details.
+      if (staff.data.length >= 1001) return; // RPC cap: do not display partial totals as exact.
+      const activeMembers = new Set(staff.data.filter((row: { status: string }) => row.status === 'Active').map((row: { id: string }) => String(row.id)));
+      const byRole = new Map<string, Set<string>>();
+      for (const row of assignments.data) {
+        if (typeof row.role_id !== 'string' || typeof row.membership_id !== 'string' || !activeMembers.has(row.membership_id)) continue;
+        const ids = byRole.get(row.role_id) || new Set<string>();
+        ids.add(row.membership_id);
+        byRole.set(row.role_id, ids);
+      }
+      setAssigned(Object.fromEntries([...byRole].map(([id, ids]) => [id, ids.size])));
+    } catch { /* Roles can still be managed when counts are unavailable. */ }
+  }
 
   async function loadRoles() {
     setLoading(true);
@@ -102,6 +129,7 @@ export default function CustomerRolesTab({
     }
 
     setLoading(false);
+    void loadAssignments();
   }
 
   useEffect(() => {
@@ -181,19 +209,30 @@ export default function CustomerRolesTab({
       {loading ? (
         <p>Loading roles...</p>
       ) : (
+        <>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            ['Roles available', roles.length],
+            ['Granted module types', new Set(roles.flatMap(role => role.permitted_modules)).size],
+            ['Roles with no module permissions', roles.filter(role => !role.permitted_modules.length).length],
+          ].map(([label, value]) => <div key={label} className="rounded-xl border border-neutral-200 bg-white px-4 py-3 dark:border-neutral-700 dark:bg-neutral-900"><p className="text-xs text-neutral-500">{label}</p><p className="mt-1 text-xl font-bold tabular-nums">{value}</p></div>)}
+        </div>
+        <label className="block max-w-md"><span className="sr-only">Search roles and permissions</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search role, description or module…" className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"/></label>
         <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-700">
-          <table className="w-full text-left text-sm jaad-register-table">
+          <table className="jaad-roles-register w-full min-w-[840px] table-fixed text-left text-sm jaad-register-table">
+            <colgroup><col style={{width:'23%'}}/><col style={{width:'22%'}}/><col style={{width:'36%'}}/><col style={{width:'10%'}}/><col style={{width:'9%'}}/></colgroup>
             <thead className="bg-neutral-100 dark:bg-neutral-800">
               <tr>
                 <th className="p-3">Role</th>
                 <th className="p-3">Description</th>
-                <th className="p-3">Permissions</th>
+                <th className="p-3">Granted modules</th>
+                <th className="p-3 text-center">Active staff</th>
                 <th className="p-3">Action</th>
               </tr>
             </thead>
 
             <tbody>
-              {roles.map(role => (
+              {visibleRoles.map(role => (
                 <tr
                   key={role.id}
                   className="border-t border-neutral-200 dark:border-neutral-700"
@@ -205,8 +244,10 @@ export default function CustomerRolesTab({
                     {role.description || '—'}
                   </td>
                   <td className="p-3">
-                    {role.permitted_modules.length} modules
+                    <span className="mb-1 block text-xs text-neutral-500">{role.permitted_modules.length} {role.permitted_modules.length===1?'module':'modules'}</span>
+                    <div className="flex flex-wrap gap-1">{role.permitted_modules.length?role.permitted_modules.map(key=><span key={key} className="rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1 text-xs dark:border-neutral-700 dark:bg-neutral-800">{moduleLabel(key)}</span>):<span className="text-xs text-amber-700 dark:text-amber-400">No modules granted</span>}</div>
                   </td>
+                  <td className="p-3 text-center tabular-nums" title={assigned===null?'Active staff count unavailable':'Active assigned staff in this company'}>{assigned===null?'—':assigned[role.id]??0}</td>
                   <td className="p-3">
                     <button
                       className="font-medium text-red-600"
@@ -226,16 +267,18 @@ export default function CustomerRolesTab({
                 </tr>
               ))}
 
-              {!roles.length && (
+              {!visibleRoles.length && (
                 <tr>
-                  <td colSpan={4} className="p-5 text-center">
-                    No roles available. Create a company role.
+                  <td colSpan={5} className="p-5 text-center">
+                    {query ? 'No roles match your search.' : 'No roles available. Create a company role.'}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
+        <p className="text-xs text-neutral-500">Active staff counts are based on saved role assignments. Individual employee access and subscription restrictions still apply. <a href="/customer/dashboard/user-accounts" className="font-medium text-red-600 hover:underline">Manage user accounts</a>{assigned===null?' · Some staff totals are unavailable.':''}</p>
+        </>
       )}
 
       {editing && (

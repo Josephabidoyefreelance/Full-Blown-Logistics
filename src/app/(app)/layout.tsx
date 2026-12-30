@@ -73,7 +73,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         }));
 
   return (
-    <div className="flex h-screen overflow-hidden bg-neutral-100 dark:bg-neutral-950 print:bg-white">
+    <div className="jaad-erp-scroll-scope flex h-screen overflow-hidden bg-neutral-100 dark:bg-neutral-950 print:bg-white">
       <aside className="flex w-64 shrink-0 flex-col bg-black text-neutral-300 print:hidden">
         <div className="flex shrink-0 items-center gap-2 border-b border-neutral-800 px-4 py-4">
           <Image

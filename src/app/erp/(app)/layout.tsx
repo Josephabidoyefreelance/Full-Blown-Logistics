@@ -49,7 +49,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       })).filter((group) => group.items.length > 0);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-neutral-100 dark:bg-neutral-950 print:bg-white">
+    <div className="jaad-erp-scroll-scope flex h-screen overflow-hidden bg-neutral-100 dark:bg-neutral-950 print:bg-white">
       <aside className="flex w-64 flex-shrink-0 flex-col bg-black text-neutral-300 print:hidden">
         <div className="flex items-center gap-2 border-b-0 px-4 py-4">
           <Image src="/logo.png" alt="JAAD Logistics" width={32} height={32} className="rounded" />

@@ -543,3 +543,27 @@ select option, select optgroup { background-color: #fff; color: #171717; }
   }
 }
 /* END JAAD operational register refinement */
+
+/* Stage 10: consistent red thumbs and arrows, including nested modal and register scrollbars. */
+@media screen {
+  html:has(:is(.jaad-erp-scroll-scope,.jaad-customer-theme,.jaad-public-survey)),
+  html:has(:is(.jaad-erp-scroll-scope,.jaad-customer-theme,.jaad-public-survey)) body,
+  :is(.jaad-erp-scroll-scope,.jaad-customer-theme,.jaad-public-survey),
+  :is(.jaad-erp-scroll-scope,.jaad-customer-theme,.jaad-public-survey) * {
+    scrollbar-color: #dc2626 transparent !important;
+    scrollbar-width: auto !important;
+  }
+  :is(.jaad-erp-scroll-scope,.jaad-customer-theme,.jaad-public-survey)::-webkit-scrollbar,
+  :is(.jaad-erp-scroll-scope,.jaad-customer-theme,.jaad-public-survey) *::-webkit-scrollbar {
+    width: 10px !important; height: 10px !important;
+  }
+  :is(.jaad-erp-scroll-scope,.jaad-customer-theme,.jaad-public-survey)::-webkit-scrollbar-thumb,
+  :is(.jaad-erp-scroll-scope,.jaad-customer-theme,.jaad-public-survey) *::-webkit-scrollbar-thumb {
+    background: #dc2626 !important; border-radius: 10px !important; border: 1px solid transparent;
+  }
+  :is(.jaad-erp-scroll-scope,.jaad-customer-theme,.jaad-public-survey) *::-webkit-scrollbar-thumb:is(:hover,:active) {
+    background: #b91c1c !important;
+  }
+  .jaad-customer-theme .jaad-roles-register > :is(thead,tbody) > tr > :is(th,td) { padding: 12px 15px; overflow-wrap: anywhere; }
+  .jaad-customer-theme .jaad-roles-register > :is(thead,tbody) > tr > :is(th,td):nth-child(4) { text-align: center; }
+}
