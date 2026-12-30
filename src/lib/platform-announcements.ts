@@ -9,7 +9,7 @@ export async function readPlatformAnnouncements(portal: AnnouncementPortal): Pro
     const supabase = await createClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user || user.is_anonymous) return { notices: [], status: 401 };
-    const { data, error } = await supabase.rpc('jaad_read_platform_announcements', { p_portal: portal });
+    const { data, error } = await supabase.rpc('jaad_read_platform_announcements_v2', { p_portal: portal });
     if (error) return { notices: [], status: error.code === '42501' ? 403 : 503 };
     if (!Array.isArray(data)) return { notices: [], status: 503 };
     const notices = data.filter((row: PlatformAnnouncement) =>

@@ -59,7 +59,8 @@ export async function proxy(request: NextRequest) {
     pathname === "/api/twilio/voice" ||
     pathname === "/api/twilio/status";
 
-  if (isPublicPage || isPublicAsset || isWebhook) {
+  const isVisitorChat = pathname === "/api/visitor-chat" && (request.method === "GET" || request.method === "POST");
+  if (isPublicPage || isPublicAsset || isWebhook || isVisitorChat) {
     return NextResponse.next({ request });
   }
 

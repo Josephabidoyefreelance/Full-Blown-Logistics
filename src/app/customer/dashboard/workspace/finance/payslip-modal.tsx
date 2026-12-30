@@ -40,30 +40,18 @@ export default function PayslipModal({
             @media print {
               body * { visibility: hidden; }
               .finance-print-area, .finance-print-area * { visibility: visible; }
-              .finance-print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 24px; }
+              .finance-print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 0; }
             }
           `}</style>
 
           <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white dark:bg-neutral-900">
-            <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4 dark:border-neutral-800">
-              <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">Payslip, {name}</h2>
-              <button
-                onClick={() => setOpen(false)}
-                className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div id="payslip-print-area" className="finance-print-area p-6">
-              <div className="mb-6 flex items-start justify-between">
+            <div id="payslip-print-area" className="finance-print-area">
+              <div className="flex w-full items-center justify-between bg-black px-6 py-5 text-white [print-color-adjust:exact] [-webkit-print-color-adjust:exact]">
                 <CustomerDocumentBranding />
-                <div className="text-right text-xs text-neutral-500">
-                  <CustomerDocumentBranding details />
-
-                </div>
+                <button type="button" aria-label="Close payslip" onClick={() => setOpen(false)} className="rounded p-2 text-white print:hidden">✕</button>
               </div>
-
+              <div className="p-6">
+                <div className="mb-3 text-neutral-700"><CustomerDocumentBranding details hideEmail /></div>
               <h3 className="mb-4 text-lg font-bold text-neutral-900">Payslip</h3>
 
               <div className="mb-5 flex items-start justify-between text-sm">
@@ -106,6 +94,7 @@ export default function PayslipModal({
               </div>
 
               <div className="mt-4 text-xs text-neutral-400">Date: {today}</div>
+              </div>
             </div>
 
             <div className="flex justify-end gap-2 border-t border-neutral-200 px-5 py-4 dark:border-neutral-800">

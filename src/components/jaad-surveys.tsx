@@ -93,7 +93,7 @@ export default function Surveys({initial,portal,companyName,scopeKey}:{initial:S
  </main>;
 }
 export function SurveyCharts({questions,results,chart}:{questions:SurveyQuestion[];results:SurveyResults;chart:ChartKind}){
- return <div className="grid gap-4 xl:grid-cols-2">{questions.map((q,i)=><QuestionChart key={q.id} q={q} index={i} counts={results.counts[q.id]||{}} textStats={results.text_counts?.[q.id]} textAvailable={results.text_counts!==undefined} chart={chart}/>)}</div>;
+ return <div className="grid gap-4 xl:grid-cols-2">{questions.map((q,i)=><QuestionChart key={q.id} q={q} index={i} counts={results.counts[q.id]||{}} textStats={results.text_counts?.[q.id]} textAvailable={results.total===0 || results.text_counts!=null} chart={chart}/>)}</div>;
 }
 // Pure presentation: all data comes from the authenticated, tenant-scoped results RPC.
 export function QuestionChart({q,index,counts,textStats,textAvailable,chart}:{q:SurveyQuestion;index:number;counts:Record<string,number>;textStats?:SurveyTextStats;textAvailable:boolean;chart:ChartKind}){
@@ -111,7 +111,7 @@ export function QuestionChart({q,index,counts,textStats,textAvailable,chart}:{q:
  return <section className={card+' min-w-0'}>
   <h3 className="break-words font-semibold">Question {index+1}: {q.label}</h3>
   <p className="mt-1 text-xs text-neutral-500">{sum} {denominator}{isText?' · Most frequent exact written answers':q.type==='multiple'?' · Percentages are of all selections':''}</p>
-  {isText&&!textAvailable?<p role="status" className="mt-4 text-sm text-neutral-500">Written-answer charts are temporarily unavailable. Recent comments appear below.</p>:<>
+  {isText&&!textAvailable?<p role="status" className="mt-4 text-sm text-neutral-500">Written-answer aggregation failed. Refresh the survey to retry; comments are shown below.</p>:<>
   {chart!=='bar'&&<div className="my-5 flex justify-center">
    <div role="img" aria-label={sum?values.filter(v=>v.n>0).map(v=>v.label+': '+v.n+' ('+(v.n/sum*100).toFixed(1)+'%)').join('; '):'No answers yet'} className="relative grid h-48 w-48 shrink-0 place-items-center rounded-full bg-neutral-200 dark:bg-neutral-700" style={{background:chartBackground}}>
     {chart==='donut'&&<div aria-hidden="true" className="flex h-32 w-32 flex-col items-center justify-center rounded-full bg-white text-center shadow-sm dark:bg-neutral-900"><span className="text-3xl font-bold tabular-nums">{sum}</span><span className="text-xs text-neutral-500">{denominator}</span></div>}

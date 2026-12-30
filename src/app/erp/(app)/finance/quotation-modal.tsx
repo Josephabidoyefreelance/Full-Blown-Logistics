@@ -60,7 +60,7 @@ export default function QuotationModal({ currency, savedTaxRate, savedTaxAmount,
             <div className="finance-print-area p-6">
               <div className="mb-6 flex items-center justify-between gap-6 bg-black px-6 py-5 [print-color-adjust:exact] [-webkit-print-color-adjust:exact]">
                 <img src="/logo.png" alt="JAAD Logistics" className="h-16 w-auto max-w-[220px] object-contain" />
-                <div className="text-xs text-white">support@jaadlogistics.com</div>
+                <div className="text-right text-xs text-white"><div>Lagos State, Nigeria</div><div>+234-707-568-8573</div><div>support@jaadlogistics.com</div></div>
               </div>
 
               <h3 className="mb-4 text-lg font-bold text-neutral-900">Quotation</h3>

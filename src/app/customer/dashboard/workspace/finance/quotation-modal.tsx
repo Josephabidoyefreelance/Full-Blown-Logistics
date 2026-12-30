@@ -67,7 +67,7 @@ export default function QuotationModal({
             <div className="finance-print-area p-6">
               <div className="mb-6">
                 <CustomerDocumentBranding />
-
+                <div className="mt-3 text-sm text-neutral-600"><CustomerDocumentBranding details /></div>
               </div>
 
               <h3 className="mb-4 text-lg font-bold text-neutral-900">Quotation</h3>

@@ -110,6 +110,11 @@ export async function requireCustomerModule(module: CustomerModule) {
   if (!context) return { ok: false as const, reason: 'subscription' as const };
   if (!planAllowsModule(context.isTrial ? 'premium' : context.planCode, module))
     return { ok: false as const, reason: 'plan' as const, context };
+  if (module === 'clock-tracker') {
+    if (!selection || selection.user.id !== context.userId || selection.customerId !== context.customerId) return {ok:false as const,reason:'role' as const,context};
+    const clock = await selection.supabase.rpc('jaad_stage10_clock_access',{p_company:context.companyId,p_customer:context.customerId});
+    return !clock.error && clock.data===true ? {ok:true as const,context} : {ok:false as const,reason:'role' as const,context};
+  }
   if (!context.isCustomerOwner && ![
     module, ...(ERP_MODULE_ALIASES[module] ?? [])
   ].some(m => context.permittedModules.includes(m)))

@@ -220,7 +220,7 @@ export default function CustomerRolesTab({
         <label className="block max-w-md"><span className="sr-only">Search roles and permissions</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search role, description or module…" className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"/></label>
         <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-700">
           <table className="jaad-roles-register w-full min-w-[840px] table-fixed text-left text-sm jaad-register-table">
-            <colgroup><col style={{width:'23%'}}/><col style={{width:'22%'}}/><col style={{width:'36%'}}/><col style={{width:'10%'}}/><col style={{width:'9%'}}/></colgroup>
+            <colgroup><col style={{width:'19%'}}/><col style={{width:'26%'}}/><col style={{width:'35%'}}/><col style={{width:'11%'}}/><col style={{width:'9%'}}/></colgroup>
             <thead className="bg-neutral-100 dark:bg-neutral-800">
               <tr>
                 <th className="p-3">Role</th>

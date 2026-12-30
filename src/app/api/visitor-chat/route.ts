@@ -28,8 +28,12 @@ function sameOrigin(req: NextRequest) {
   if (!configured) return false;
 
   try {
-    return req.headers.get('origin') ===
-      new URL(configured).origin;
+    const origin = req.headers.get('origin');
+    const canonical = new URL(configured).origin;
+    if (origin === canonical) return true;
+    // Accept the two official HTTPS hosts only when production is configured for JAAD.
+    const official = ['https://jaadlogistics.com', 'https://www.jaadlogistics.com'];
+    return official.includes(canonical) && origin !== null && official.includes(origin);
   } catch {
     return false;
   }

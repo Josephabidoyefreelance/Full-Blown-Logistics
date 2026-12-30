@@ -11,7 +11,7 @@ export default function PdfDownloadButton() {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch('/api/clock-tracker/report', {
+      const response = await fetch('/customer/dashboard/workspace/clock-tracker/api/clock-tracker/report', {
         method: 'GET',
         credentials: 'same-origin',
         cache: 'no-store',

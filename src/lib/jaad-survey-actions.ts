@@ -54,7 +54,7 @@ export async function setSurveyStatus(portal:Portal,expected:string,id:string,st
 export async function getSurveyResults(portal:Portal,expected:string,id:string):Promise<SurveyActionResult<SurveyResults>> {
  try{
   const s=await scope(portal,expected);if(!s)return unavailable;
-  const {data,error}=await s.db.rpc('jaad_survey_results',{p_company:s.companyId,p_customer:s.customerId,p_id:id});
+  const {data,error}=await s.db.rpc('jaad_survey_results_v2',{p_company:s.companyId,p_customer:s.customerId,p_id:id});
   if(error||!data)return {ok:false,error:'Survey results unavailable.'};
   return {ok:true,data:data as SurveyResults};
  }catch{return unavailable;}

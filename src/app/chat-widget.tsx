@@ -64,6 +64,7 @@ export default function ChatWidget() {
       } : {}),
     });
 
+    if (response.redirected || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Chat service unavailable. Please refresh and try again.');
     const result = await response.json();
 
     if (!response.ok) {

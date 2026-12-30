@@ -102,7 +102,7 @@ export default async function ClockTrackerPage() {
           <h1 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">Clock Tracker</h1>
           <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Record your working hours. Regular time is capped at 8 hours per workday and 40 hours per workweek; additional tracked time is overtime.</p>
         </div>
-        <a href="/api/clock-tracker/report"
+        <a href="/customer/dashboard/workspace/clock-tracker/api/clock-tracker/report"
           className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-700 shadow-sm transition hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800">
           <span aria-hidden="true">↓</span> Download PDF report
         </a>

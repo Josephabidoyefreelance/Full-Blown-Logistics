@@ -115,10 +115,21 @@ export async function GET(request: Request, { params }: { params: Promise<{ cate
           categoryAccess.context.customerId !== access.context.customerId)
         return NextResponse.json({ error: 'Report access denied.' }, { status: 403 });
       const supabase = await createClient();
-      const { data, error, count } = await supabase.from(config.table).select(config.columns.join(','), { count: 'exact' }).eq('company_id', companyId).order('id').limit(1000);
-      if (error) return NextResponse.json({ error: 'Report query failed.' }, { status: 500 });
-      if (count === null || count !== (data ?? []).length) return NextResponse.json({ error: 'Report exceeds export limit.' }, { status: 422 });
-      rows = (data ?? []) as unknown as Record<string, unknown>[];
+      if (category === 'packages' && (!access.context.isCustomerOwner || !access.context.isBillingOwner))
+        return NextResponse.json({error:'Company owner required.'},{status:403});
+      rows = [];
+      let expected: number | null = null;
+      for (let offset=0; offset<10000; offset+=500) {
+        let q = supabase.from(config.table).select(config.columns.join(','), {count: offset===0?'exact':undefined}).eq('company_id',companyId);
+        if (category==='clock' && !access.context.isCustomerOwner) q=q.eq('user_id',access.context.userId);
+        if (category==='payroll') q=q.not('gross_pay','is',null);
+        const {data,error,count}=await q.order(category==='packages'?'company_id':'id').range(offset,offset+499);
+        if(error) return NextResponse.json({error:'Report query failed.'},{status:500});
+        if(offset===0){expected=count;if(expected===null||expected>10000)return NextResponse.json({error:'Report exceeds the 10,000-record export limit.'},{status:422});}
+        rows.push(...(data??[]) as unknown as Record<string,unknown>[]);
+        if(rows.length>=expected! || (data??[]).length<500)break;
+      }
+      if(rows.length!==expected)return NextResponse.json({error:'Records changed during export; retry.'},{status:409});
     }
 
     if (format === 'print') {

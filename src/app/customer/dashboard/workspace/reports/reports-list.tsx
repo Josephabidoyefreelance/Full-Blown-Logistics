@@ -16,9 +16,21 @@ const CATEGORIES: ReportCategory[] = [
   { key: 'fleet', name: 'Fleet Management', desc: 'Vehicles, utilisation, maintenance and fuel spend.', color: '#ea580c' },
   { key: 'drivers', name: 'Driver Management', desc: 'Driver profiles, assignments, trips and availability.', color: '#0d9488' },
   { key: 'warehouse', name: 'Warehouse & Inventory', desc: 'Stock register, SKUs, stock movements and reorder levels.', color: '#65a30d' },
-  { key: 'financial', name: 'Finance', desc: 'Transactions, invoices, expenses, receivables and VAT.', color: '#16a34a' },
-  { key: 'hr', name: 'HR & Careers', desc: 'Employee records, headcount, attendance and leave.', color: '#db2777' },
+  { key: 'financial', name: 'Invoices', desc: 'Invoices, receivables and VAT.', color: '#16a34a' },
+  { key: 'hr', name: 'Human Resources', desc: 'Employee records and headcount.', color: '#db2777' },
   { key: 'sales', name: 'Sales', desc: 'Sales pipeline, conversion and campaign performance.', color: '#d97706' },
+  { key: 'expenses', name: 'Expenses', desc: 'Export the expenses register.', color: '#64748b' },
+  { key: 'payroll', name: 'Payroll', desc: 'Export the payroll register.', color: '#64748b' },
+  { key: 'purchase-orders', name: 'Purchase Orders', desc: 'Export the purchase orders register.', color: '#64748b' },
+  { key: 'quotations', name: 'Quotations', desc: 'Export the quotations register.', color: '#64748b' },
+  { key: 'leave', name: 'Staff Leave', desc: 'Export the staff leave register.', color: '#64748b' },
+  { key: 'maintenance', name: 'Fleet Maintenance', desc: 'Export the fleet maintenance register.', color: '#64748b' },
+  { key: 'insurance', name: 'Fleet Insurance', desc: 'Export the fleet insurance register.', color: '#64748b' },
+  { key: 'manifests', name: 'Shipment Manifests', desc: 'Export the shipment manifests register.', color: '#64748b' },
+  { key: 'deliveries', name: 'Proof of Delivery', desc: 'Export the proof of delivery register.', color: '#64748b' },
+  { key: 'returns', name: 'Shipment Returns', desc: 'Export the shipment returns register.', color: '#64748b' },
+  { key: 'clock', name: 'Clock Tracker', desc: 'Export the clock tracker register.', color: '#64748b' },
+  { key: 'packages', name: 'Subscription Package', desc: 'Export the subscription package register.', color: '#64748b' },
 ];
 
 export default function ReportsList({ canViewStaffAccess }: { canViewStaffAccess: boolean }) {

@@ -214,6 +214,7 @@ export async function postAnnouncement({
   publishAt,
   expiresInHours,
   audience = 'internal',
+  priority = 'normal',
 }: {
   title: string;
   body: string;
@@ -222,12 +223,14 @@ export async function postAnnouncement({
   /** null means no automatic expiry; valid durations are intentionally constrained. */
   expiresInHours?: number | null;
   audience?: 'internal' | 'external';
+  priority?: 'normal' | 'urgent';
 }): Promise<ActionResult> {
   const access = await requireAdminContext(['Super Admin']);
   if (!access.ok) return { error: access.error };
 
   if (audience !== 'internal' && audience !== 'external') return { error: 'Select Internal or External.' };
 
+  if (priority !== 'normal' && priority !== 'urgent') return { error: 'Choose a valid priority.' };
   const cleanTitle = String(title ?? '').trim();
   const cleanBody = String(body ?? '').trim();
   if (cleanTitle.length < 3 || cleanTitle.length > 120) return { error: 'The title must be between 3 and 120 characters.' };
@@ -260,6 +263,7 @@ export async function postAnnouncement({
     .insert({
       title: cleanTitle,
       audience,
+      priority,
       body: cleanBody,
       publish_at: publishAtIso,
       expires_at: expiresAtIso,

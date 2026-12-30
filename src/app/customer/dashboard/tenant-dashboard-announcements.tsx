@@ -78,7 +78,7 @@ export default async function DashboardAnnouncements({ customerId, canManage, st
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700 dark:bg-red-950/40 dark:text-red-300">
-                      {announcement.priority === "urgent" ? "Urgent" : "Normal"}
+                      {announcement.priority === "urgent" ? "Priority" : "Normal"}
                     </span>
                     <time dateTime={announcement.created_at} className="text-xs text-neutral-500 dark:text-neutral-400">
                       {formatAnnouncementDate(announcement.publish_at)}

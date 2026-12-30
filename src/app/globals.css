@@ -567,3 +567,47 @@ select option, select optgroup { background-color: #fff; color: #171717; }
   .jaad-customer-theme .jaad-roles-register > :is(thead,tbody) > tr > :is(th,td) { padding: 12px 15px; overflow-wrap: anywhere; }
   .jaad-customer-theme .jaad-roles-register > :is(thead,tbody) > tr > :is(th,td):nth-child(4) { text-align: center; }
 }
+
+/* Customer navigation uses the same red thumb as the internal portal.
+   Chromium gives standard scrollbar-color precedence over webkit pseudo-elements;
+   opt into the explicit red thumb on Chromium, retain standard red on Firefox. */
+@media screen {
+  .jaad-customer-theme nav.jaad-customer-scroll {
+    min-height: 0; overflow-y: auto; scrollbar-gutter: stable;
+    scrollbar-color: #dc2626 transparent !important;
+    scrollbar-width: auto !important;
+  }
+  @supports selector(::-webkit-scrollbar) {
+    .jaad-customer-theme nav.jaad-customer-scroll { scrollbar-color: auto !important; scrollbar-width: auto !important; }
+    .jaad-customer-theme nav.jaad-customer-scroll::-webkit-scrollbar { width: 9px !important; }
+    .jaad-customer-theme nav.jaad-customer-scroll::-webkit-scrollbar-track { background: transparent !important; }
+    .jaad-customer-theme nav.jaad-customer-scroll::-webkit-scrollbar-thumb { background-color: #dc2626 !important; border: 0; border-radius: 9999px; }
+    .jaad-customer-theme nav.jaad-customer-scroll::-webkit-scrollbar-thumb:is(:hover,:active) { background-color: #ef4444 !important; }
+  }
+}
+
+@media screen {
+  .jaad-quote-spaced > :is(thead,tbody) > tr > :is(th,td):is(:nth-child(4),:nth-child(6),:nth-child(7)):not([colspan]) { text-align: center; }
+}
+
+/* Final correction: scoped column spacing, preserving shared screen register styles. */
+@media screen {
+  .jaad-register-table.jaad-final-admin-roles {
+    --jaad-equal-w1: 0.95; --jaad-equal-w2: 1.4; --jaad-equal-w3: 1.7; --jaad-equal-w4: 0.45; --jaad-equal-w5: 0.5;
+  }
+  .jaad-register-table.jaad-final-invoices {
+    --jaad-equal-w1: 0.84; --jaad-equal-w2: 1.4; --jaad-equal-w3: 0.91; --jaad-equal-w4: 0.84; --jaad-equal-w5: 0.91; --jaad-equal-w6: 1.19; --jaad-equal-w7: 0.91;
+  }
+  .jaad-register-table.jaad-final-expenses {
+    --jaad-equal-w1: 0.84; --jaad-equal-w2: 1.12; --jaad-equal-w3: 1.54; --jaad-equal-w4: 1.05; --jaad-equal-w5: 0.91; --jaad-equal-w6: 0.7; --jaad-equal-w7: 0.84;
+  }
+  .jaad-register-table.jaad-final-purchase-orders {
+    --jaad-equal-w1: 0.81; --jaad-equal-w2: 1.26; --jaad-equal-w3: 0.9; --jaad-equal-w4: 1.71; --jaad-equal-w5: 0.9; --jaad-equal-w6: 0.9; --jaad-equal-w7: 0.9; --jaad-equal-w8: 0.81; --jaad-equal-w9: 0.81;
+  }
+  .jaad-register-table.jaad-final-quotations {
+    --jaad-equal-w1: 0.8; --jaad-equal-w2: 1.28; --jaad-equal-w3: 1.52; --jaad-equal-w4: 0.88; --jaad-equal-w5: 0.96; --jaad-equal-w6: 0.88; --jaad-equal-w7: 0.88; --jaad-equal-w8: 0.8;
+  }
+  .jaad-register-table.jaad-roles-register {
+    --jaad-equal-w1: 0.95; --jaad-equal-w2: 1.3; --jaad-equal-w3: 1.75; --jaad-equal-w4: 0.55; --jaad-equal-w5: 0.45;
+  }
+}

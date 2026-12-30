@@ -155,6 +155,8 @@ export async function createExpense(formData: FormData) {
   const supabase = await createClient();
   const category = String(formData.get('category') ?? '').trim();
   const vendor = String(formData.get('vendor') ?? '').trim();
+  const vendor_address = String(formData.get('vendor_address') ?? '').trim();
+  if (vendor_address.length > 500) return { error: 'Vendor address must be 500 characters or fewer.' };
   const amountRaw = String(formData.get('amount') ?? '').trim();
   const amount = amountRaw ? Number(amountRaw) : 0;
   const expense_date = String(formData.get('expense_date') ?? '').trim();
@@ -169,7 +171,7 @@ export async function createExpense(formData: FormData) {
     return { error: 'Unable to load authorized workspace currency.' };
   }
 
-  const { error } = await supabase.from('expenses').insert({ category, vendor, amount, expense_date, status, ...money });
+  const { error } = await supabase.from('expenses').insert({ category, vendor, vendor_address: vendor_address || null, amount, expense_date, status, ...money });
   if (error) return { error: error.message };
   revalidateFinance();
   return { error: null };

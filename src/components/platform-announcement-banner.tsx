@@ -66,7 +66,7 @@ export default function PlatformAnnouncementBanner({ portal, initial }: { portal
         <Image src="/logo.png" alt="JAAD Logistics" width={36} height={36} className="h-auto max-h-9 w-auto max-w-9 object-contain"/>
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-bold uppercase tracking-wide text-red-300">{notice.audience === 'external' ? 'JAAD Platform Announcement' : 'JAAD Internal Announcement'}</p>
+        <p className="text-[11px] font-bold uppercase tracking-wide text-red-300">{notice.audience === 'external' ? 'JAAD Platform Announcement' : 'JAAD Internal Announcement'} · {notice.priority === 'urgent' ? 'Priority' : 'Normal'}</p>
         <h2 className="mt-0.5 break-words text-sm font-semibold text-white">{notice.title}</h2>
         <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-5 text-slate-100">{notice.body}</p>
       </div>

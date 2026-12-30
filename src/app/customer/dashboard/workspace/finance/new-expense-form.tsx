@@ -72,6 +72,9 @@ export default function NewExpenseForm() {
                 </div>
               </div>
 
+              <label className="block text-xs font-medium text-neutral-500">Vendor address
+                <textarea name="vendor_address" rows={2} maxLength={500} placeholder="Street, city, state" className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"/>
+              </label>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-neutral-500">Amount ({currency})</label>

@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server';
+import { workspaceScope } from '@/lib/jaad-workspace-scope';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -56,12 +56,10 @@ function makePdf(lines: string[]) {
 }
 
 export async function GET() {
-  const supabase = await createClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return new Response('Please sign in to download your time report.', { status: 401 });
-  }
+  const scope=await workspaceScope('internal','clock');
+  if(!scope)return Response.json({error:'Clock report access denied.'},{status:403});
+  const supabase=scope.db;
+  const user={id:scope.userId,email:''};
 
   const { data: profile } = await supabase
     .from('profiles').select('full_name').eq('id', user.id).maybeSingle();
@@ -69,7 +67,7 @@ export async function GET() {
   const { data: entries, error } = await supabase
     .from('clock_entries')
     .select('clock_in, clock_out, duration_minutes, notes, user_name')
-    .eq('user_id', user.id)
+    .eq('user_id', user.id).eq('company_id',scope.companyId)
     .order('clock_in', { ascending: false })
     .limit(1000);
 

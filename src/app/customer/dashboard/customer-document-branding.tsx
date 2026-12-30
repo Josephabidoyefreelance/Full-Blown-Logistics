@@ -15,8 +15,10 @@ type Branding = {
 
 export default function CustomerDocumentBranding({
   details = false,
+  hideEmail = false,
 }: {
   details?: boolean;
+  hideEmail?: boolean;
 }) {
   const pathname = usePathname();
   const shared = useWorkspaceBranding();
@@ -144,7 +146,7 @@ export default function CustomerDocumentBranding({
           {branding?.company_name ?? ''}
         </div>
 
-        {branding?.business_email && (
+        {!hideEmail && branding?.business_email && (
           <div className="break-all text-sm">
             {branding.business_email}
           </div>

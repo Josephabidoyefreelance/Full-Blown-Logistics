@@ -84,7 +84,7 @@ export default async function AdminPage({
       ? db.from('audit_log').select('id, actor_name, action, entity_type, entity_id, details, created_at').order('created_at', { ascending: false }).limit(100)
       : Promise.resolve(null),
     view === 'announcements'
-      ? db.from('announcements').select('id, title, body, created_at, publish_at, expires_at, audience').order('created_at', { ascending: false })
+      ? db.from('announcements').select('id, title, body, created_at, publish_at, expires_at, audience, priority').order('created_at', { ascending: false })
       : Promise.resolve(null),
   ]);
 
@@ -253,13 +253,14 @@ export default async function AdminPage({
             <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Changes apply to the permissions array saved for each role.</p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[800px] table-fixed text-sm jaad-register-table">
-              <colgroup><col className="w-[18%]" /><col className="w-[24%]" /><col className="w-[40%]" /><col className="w-[18%]" /></colgroup>
+            <table className="jaad-final-admin-roles w-full min-w-[800px] table-fixed text-sm jaad-register-table">
+              <colgroup><col className="w-[19%]" /><col className="w-[28%]" /><col className="w-[34%]" /><col className="w-[9%]" /><col className="w-[10%]" /></colgroup>
               <thead>
                 <tr className="bg-neutral-50 text-left text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:bg-neutral-800/80 dark:text-neutral-400">
                   <th scope="col" className="px-4 py-3">Role</th>
                   <th scope="col" className="px-4 py-3">Description</th>
                   <th scope="col" className="px-4 py-3">Modules granted</th>
+                  <th scope="col" className="px-4 py-3 text-center">Total modules</th>
                   <th scope="col" className="px-4 py-3 text-right">Manage</th>
                 </tr>
               </thead>
@@ -275,11 +276,12 @@ export default async function AdminPage({
                         )) : <span className="text-xs text-neutral-400">No modules assigned</span>}
                       </div>
                     </td>
+                    <td className="px-4 py-3 text-center tabular-nums">{new Set(role.permitted_modules ?? []).size}</td>
                     <td className="px-4 py-3 text-right"><EditRoleAccess roleId={role.id} roleName={role.name} current={role.permitted_modules ?? []} /></td>
                   </tr>
                 ))}
                 {!rolesResult?.data?.length && (
-                  <tr><td colSpan={4} className="px-4 py-10 text-center text-sm text-neutral-500 dark:text-neutral-400">No roles found.</td></tr>
+                  <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-neutral-500 dark:text-neutral-400">No roles found.</td></tr>
                 )}
               </tbody>
             </table>
@@ -309,7 +311,7 @@ export default async function AdminPage({
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-50 text-sm font-bold text-red-600 dark:bg-red-950/40 dark:text-red-300">!</div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700 dark:bg-red-950/40 dark:text-red-300">{announcement.audience === 'external' ? 'External · All ERP accounts' : 'Internal · JAAD staff only'}</span>
+                    <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700 dark:bg-red-950/40 dark:text-red-300">{announcement.audience === 'external' ? 'External · All ERP accounts' : 'Internal · JAAD staff only'}</span><span className={announcement.priority === 'urgent' ? 'font-semibold text-red-600' : 'text-xs text-neutral-500'}>{announcement.priority === 'urgent' ? 'Priority' : 'Normal'}</span>
                     <time dateTime={announcement.created_at} className="text-xs text-neutral-500 dark:text-neutral-400">{formatDate(announcement.publish_at ?? announcement.created_at, true)}</time>
                     <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs dark:bg-neutral-800">{announcement.expires_at && Date.parse(announcement.expires_at) <= Date.now() ? 'Expired' : Date.parse(announcement.publish_at ?? announcement.created_at) > Date.now() ? 'Scheduled' : 'Published'}</span>
                   </div>

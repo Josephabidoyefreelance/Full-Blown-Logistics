@@ -22,7 +22,7 @@ export default function CustomerAnnouncementComposer() {
     setMessage('');
     startTransition(async () => {
       try {
-        const result = await publishCustomerAnnouncement({ title: String(data.get('title') ?? ''), body: String(data.get('body') ?? ''), publishAt, expiresInHours: autoExpire ? Number(hours) : null });
+        const result = await publishCustomerAnnouncement({ title: String(data.get('title') ?? ''), body: String(data.get('body') ?? ''), publishAt, priority: data.get('priority') === 'urgent' ? 'urgent' : 'normal', expiresInHours: autoExpire ? Number(hours) : null });
         if (result.error) { setMessage(result.error); return; }
         setMode(null); setMessage(result.message ?? 'Announcement saved.'); router.refresh();
       } catch { setMessage('Could not save the announcement. Please retry.'); }
@@ -40,6 +40,7 @@ export default function CustomerAnnouncementComposer() {
         <h3 id="customer-announcement-title" className="mb-4 font-semibold">{mode === 'schedule' ? 'Schedule announcement' : 'Post announcement'}</h3>
         <p className="mb-4 text-sm text-neutral-500">Only employees of your own company can see this announcement. Choose when to publish and whether it should expire.</p>
         <form onSubmit={submit} className="space-y-4">
+          <label className="block text-sm">Priority<select name="priority" className={field} defaultValue="normal"><option value="normal">Normal</option><option value="urgent">Priority</option></select></label>
           <label className="block text-sm">Title<input name="title" required minLength={3} maxLength={120} className={field}/></label>
           <label className="block text-sm">Message<textarea name="body" required minLength={3} maxLength={5000} rows={4} className={field}/></label>
           {mode === 'schedule' && <label className="block text-sm">Publish date and time (local)<input name="publishAt" required type="datetime-local" className={field}/></label>}

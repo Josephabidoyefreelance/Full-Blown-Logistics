@@ -64,7 +64,7 @@ export default async function SubscriptionReview({
   }
 
   const { admin } = result.context;
-  const size = 100;
+  const size = 100; // Fixed server-side page size; never use a client-supplied page size.
   const selectedFilter = normalizeSubscriptionFilter(filter);
   const now = Date.now();
   const cutoff = new Date(now).toISOString();
@@ -387,7 +387,7 @@ export default async function SubscriptionReview({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-neutral-500">
-          Showing {subscriptions.length ? (current - 1) * size + 1 : 0}-{subscriptions.length ? (current - 1) * size + subscriptions.length : 0} of {count || 0} companies | Page {current} of {Math.max(1, Math.ceil((count || 0) / size))}
+          Showing {subscriptions.length ? (current - 1) * size + 1 : 0}-{subscriptions.length ? (current - 1) * size + subscriptions.length : 0} of {count || 0} companies | 100 per page | Page {current} of {Math.max(1, Math.ceil((count || 0) / size))}
         </p>
 
         <form action={searchSubscriptions} className="flex gap-2">

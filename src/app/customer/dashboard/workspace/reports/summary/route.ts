@@ -12,7 +12,11 @@ export async function GET() {
   await Promise.all(Object.entries(REPORTS).map(async ([key, config]) => {
     const allowed = await requireCustomerModule(config.module);
     if (!allowed.ok || allowed.context.companyId !== access.context.companyId || allowed.context.customerId !== access.context.customerId) return;
-    const { count, error } = await supabase.from(config.table).select('id', { count: 'exact', head: true }).eq('company_id', access.context.companyId);
+    if(key==='packages' && (!access.context.isCustomerOwner || !access.context.isBillingOwner))return;
+    let q=supabase.from(config.table).select(key==='packages'?'company_id':'id',{count:'exact',head:true}).eq('company_id',access.context.companyId);
+    if(key==='clock' && !access.context.isCustomerOwner)q=q.eq('user_id',access.context.userId);
+    if(key==='payroll')q=q.not('gross_pay','is',null);
+    const {count,error}=await q;
     if (error || count === null) errors.push(key);
     else counts[key] = count;
   }));

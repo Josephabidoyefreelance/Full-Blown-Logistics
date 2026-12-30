@@ -7,12 +7,14 @@ import { useState } from 'react';
 export default function ExpenseReceiptModal({ currency,
   category,
   vendor,
+  vendorAddress,
   amount,
   date,
   status,
 }: { currency: string | null;
   category: string;
   vendor: string;
+  vendorAddress?: string | null;
   amount: number;
   date: string;
   status: string;
@@ -74,7 +76,7 @@ export default function ExpenseReceiptModal({ currency,
                   <div className="bg-neutral-900 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white">
                     Paid to
                   </div>
-                  <div className="px-4 py-3 text-sm text-neutral-700">{vendor}</div>
+                  <div className="px-4 py-3 text-sm text-neutral-700">{vendor}{vendorAddress && <div className="mt-1 whitespace-pre-wrap break-words text-xs text-neutral-500">{vendorAddress}</div>}</div>
                 </div>
 
                 <div className="mb-6 overflow-hidden rounded-lg border border-neutral-200">

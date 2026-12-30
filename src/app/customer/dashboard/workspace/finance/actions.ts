@@ -136,6 +136,8 @@ export async function createExpense(formData: FormData) {
   const supabase = await createClient();
   const category = String(formData.get('category') ?? '').trim();
   const vendor = String(formData.get('vendor') ?? '').trim();
+  const vendor_address = String(formData.get('vendor_address') ?? '').trim();
+  if (vendor_address.length > 500) return { error: 'Vendor address must be 500 characters or fewer.' };
   const amountRaw = String(formData.get('amount') ?? '').trim();
   const amount = amountRaw ? Number(amountRaw) : 0;
   const expense_date = String(formData.get('expense_date') ?? '').trim();
@@ -146,7 +148,7 @@ export async function createExpense(formData: FormData) {
   if (!validExpenseStatus(status)) return { error: 'Invalid expense status.' };
 
   const { currency } = await loadWorkspaceMoney(supabase, tenantCompanyId);
-  const { error } = await supabase.from('expenses').insert({ company_id: tenantCompanyId, currency, category, vendor, amount, expense_date, status });
+  const { error } = await supabase.from('expenses').insert({ company_id: tenantCompanyId, currency, category, vendor, vendor_address: vendor_address || null, amount, expense_date, status });
   if (error) return { error: error.message };
   revalidateFinance();
   return { error: null };

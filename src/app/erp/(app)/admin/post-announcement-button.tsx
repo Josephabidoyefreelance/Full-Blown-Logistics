@@ -75,6 +75,7 @@ export default function PostAnnouncementButton() {
           body: String(fd.get('body') ?? ''),
           publishAt,
           audience,
+          priority: fd.get('priority') === 'urgent' ? 'urgent' : 'normal',
           expiresInHours: expiryDuration,
         });
         if (result?.error) {
@@ -130,6 +131,7 @@ export default function PostAnnouncementButton() {
                 </div>
               </fieldset>
               <div>
+                <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Priority<select name="priority" defaultValue="normal" className={fieldClass}><option value="normal">Normal</option><option value="urgent">Priority</option></select></label>
                 <label htmlFor="announcement-title" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Announcement title</label>
                 <input id="announcement-title" name="title" required minLength={3} maxLength={120} placeholder="e.g. Updated warehouse operating hours" className={fieldClass} />
                 <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Use a short, specific title (up to 120 characters).</p>
