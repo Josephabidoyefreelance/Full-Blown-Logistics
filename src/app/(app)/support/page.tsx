@@ -13,6 +13,7 @@ import NewTicketForm from './new-ticket-form';
 import TicketDetailsPopup from './ticket-details-popup';
 import JaadTeamsChat from '@/components/jaad-teams-chat';
 import NewKbForm from './new-kb-form';
+import KbPdfImportGate from './kb-pdf-import-gate';
 import EditKbForm from './edit-kb-form';
 
 export default async function SupportPage({
@@ -149,7 +150,8 @@ export default async function SupportPage({
 
       {view === 'kb' && (
         <div className="space-y-3">
-          <div className="flex justify-end">
+          <div className="flex justify-end flex-wrap gap-2">
+            <KbPdfImportGate />
             <NewKbForm />
           </div>
           {(kb?.data ?? []).map((k) => (
