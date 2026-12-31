@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 type Exchange = (chatId: string, typing: boolean | null) => Promise<boolean | null>;
 
@@ -82,13 +82,34 @@ export function useVisitorChatTyping(chatId: string | null, exchange: Exchange) 
   return { remoteTyping: Boolean(chatId && remote?.id === chatId && remote.typing), markTyping };
 }
 
-export function VisitorChatAvatar({ support = false, initials = 'Y' }: {
-  support?: boolean; initials?: string;
+// These presentation components are used by the public visitor chat only.
+export function VisitorChatAvatar({ support = false, initials = 'Y', size = 'message' }: {
+  support?: boolean; initials?: string; size?: 'message' | 'header';
 }) {
+  const dimensions = size === 'header' ? 'h-10 w-10' : 'h-9 w-9';
   return (
-    <span className={`flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-[11px] font-bold ${support ? 'bg-black ring-1 ring-neutral-200' : 'bg-neutral-200 text-neutral-900'}`} title={support ? 'JAAD Logistics' : 'Visitor profile'}>
-      {support ? <Image src="/logo.png" alt="JAAD Logistics" width={32} height={32} unoptimized className="h-full w-full object-contain p-0.5" /> : <span aria-hidden="true">{initials.slice(0, 6) || 'Y'}</span>}
+    <span data-jaad-avatar={support ? 'support' : 'visitor'} className={`flex ${dimensions} shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold ${support ? 'bg-black ring-1 ring-neutral-200' : 'bg-neutral-200 text-neutral-900'}`} title={support ? 'JAAD Logistics' : 'Visitor profile'}>
+      {support ? <Image src="/logo.png" alt="JAAD Logistics" width={40} height={40} unoptimized className="h-full w-full object-contain p-0.5" /> : <span aria-label="Visitor initials">{initials.slice(0, 6) || 'Y'}</span>}
     </span>
+  );
+}
+
+export function VisitorMessageRow({ sender, initials, children }: {
+  sender: string; initials: string; children: ReactNode;
+}) {
+  // Trust the server-assigned sender, not the visitor's display name.
+  const support = sender === 'agent' || sender === 'bot';
+  const name = sender === 'bot' ? 'JAAD Virtual Assistant' : support ? 'JAAD Support' : 'You';
+  return (
+    <div data-jaad-message-side={support ? 'support' : 'visitor'} className={`flex w-full min-w-0 items-end gap-2 ${support ? 'justify-start' : 'flex-row-reverse justify-start'}`}>
+      <VisitorChatAvatar support={support} initials={initials} />
+      <div className={`flex min-w-0 max-w-[calc(100%-2.75rem)] flex-col ${support ? 'items-start' : 'items-end'}`}>
+        <div className="mb-1 px-1 text-[11px] font-semibold text-neutral-700">{name}</div>
+        <div className={`w-fit max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed ${support ? 'bg-[#eceef0] text-[#0b0b0d]' : 'bg-[#e5231b] text-white'}`}>
+          {children}
+        </div>
+      </div>
+    </div>
   );
 }
 

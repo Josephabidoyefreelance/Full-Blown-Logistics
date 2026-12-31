@@ -348,7 +348,7 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
               const mine = m.sender === 'agent' || m.sender === 'bot';
               const name = m.sender === 'bot' ? 'JAAD Virtual Assistant' : m.sender === 'agent' ? 'JAAD Support' : displayName(selected);
               const badge = m.sender === 'agent' && selected.source === 'Registered Customer' ? 'official' : !mine && selected.source === 'Registered Customer' ? selected.badge_color : null;
-              return <ChatMessage key={m.id} mine={mine} name={name} badge={badge} officialSupport={m.sender === 'agent'} avatarUrl={mine ? null : avatar(selected)}>
+              return <ChatMessage key={m.id} mine={mine} name={name} badge={badge} officialSupport={m.sender === 'agent' || (m.sender === 'bot' && selected.source === 'Website visitor')} avatarUrl={mine ? null : avatar(selected)}>
                 {selected.source === 'Registered Customer' ? <RegisteredSupportVoiceMessage messageId={m.id} message={m.message} /> : <MessageContent message={m.message} />}
                 <div className={`mt-1.5 text-[10px] ${mine ? 'text-red-100' : 'text-neutral-500 dark:text-neutral-400'}`}>{m.id.startsWith('pending-') ? 'Sending...' : stamp(m.created_at)}</div>
               </ChatMessage>;

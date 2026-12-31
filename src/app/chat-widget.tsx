@@ -2,8 +2,7 @@
 import { SecureChatImage } from '@/components/secure-chat-attachment';
 
 import { useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
-import { VisitorChatAvatar, VisitorTypingIndicator, useVisitorChatTyping } from '@/components/visitor-chat-presence';
+import { VisitorChatAvatar, VisitorMessageRow, VisitorTypingIndicator, useVisitorChatTyping } from '@/components/visitor-chat-presence';
 import VoiceNoteRecorder from './voice-note-recorder';
 import ChatPdfPreview from './chat-pdf-preview';
 import VisitorVoiceMessage from './visitor-voice-message';
@@ -370,11 +369,9 @@ export default function ChatWidget() {
       </button>
 
       {open && (
-        <div className={`fixed bottom-24 right-4 z-[9999] flex ${started ? "h-[min(640px,calc(100dvh-120px))]" : "h-auto max-h-[calc(100dvh-120px)]"} w-[92vw] max-w-[400px] flex-col overflow-hidden rounded-[24px] border border-neutral-200 bg-white shadow-[0_12px_40px_rgba(0,0,0,.18)]`}>
+        <div data-jaad-public-chat="branded-v2" className={`fixed bottom-24 right-4 z-[9999] flex ${started ? "h-[min(640px,calc(100dvh-120px))]" : "h-auto max-h-[calc(100dvh-120px)]"} w-[92vw] max-w-[400px] flex-col overflow-hidden rounded-[24px] border border-neutral-200 bg-white shadow-[0_12px_40px_rgba(0,0,0,.18)]`}>
           <div className="flex shrink-0 items-center gap-3 bg-[#0b0b0d] px-5 py-5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/70 bg-black">
-              <Image src="/logo.png" alt="JAAD Logistics" width={36} height={36} className="object-contain" />
-            </span>
+            <VisitorChatAvatar support size="header" />
             <div className="min-w-0 flex-1">
               <span className="block text-sm font-bold text-white">Chat with JAAD Logistics</span>
               <span className="block text-xs text-neutral-300">Support</span>
@@ -430,15 +427,8 @@ export default function ChatWidget() {
                 )}
                 {messages.map((m) => {
                   const isFile = m.message.startsWith('/api/chat-attachments/visitor?path=') || /^https?:\/\/.*\.(png|jpe?g|gif|webp|pdf|docx?|xlsx?)/i.test(m.message);
-                  const support = m.sender === 'agent' || m.sender === 'bot';
                   return (
-                    <div key={m.id} className={`flex items-end gap-2 ${support ? 'justify-start' : 'justify-end'}`}>
-                      {support && <VisitorChatAvatar support />}
-                      <div className={`min-w-0 max-w-[80%] ${support ? '' : 'flex flex-col items-end'}`}>
-                        <div className="mb-1 px-1 text-[11px] font-semibold text-neutral-700">
-                          {m.sender === 'bot' ? 'JAAD Virtual Assistant' : support ? 'JAAD Support' : 'You'}
-                        </div>
-                        <div className={`w-fit max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed ${support ? 'bg-[#eceef0] text-[#0b0b0d]' : 'bg-[#e5231b] text-white'}`}>
+                    <VisitorMessageRow key={m.id} sender={m.sender} initials={visitorInitials}>
                       {m.message.startsWith('/api/chat-attachments/visitor?path=') && /\.(webm|ogg|m4a)$/i.test(m.message) ? (
                         <VisitorVoiceMessage key={m.message} url={m.message} />
                       ) : m.message.startsWith('/api/chat-attachments/visitor?path=') && /\.pdf$/i.test(m.message) ? (
@@ -460,10 +450,7 @@ export default function ChatWidget() {
                           Sending...
                         </div>
                       )}
-                        </div>
-                      </div>
-                      {!support && <VisitorChatAvatar initials={visitorInitials} />}
-                    </div>
+                    </VisitorMessageRow>
                   );
                 })}
                 {remoteTyping && <VisitorTypingIndicator support label="JAAD Support is typing…" />}
