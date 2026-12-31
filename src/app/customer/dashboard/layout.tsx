@@ -90,9 +90,17 @@ function NavItem({ item, compact = false }: { item: Item; compact?: boolean }) {
 export default async function CustomerErpLayout({ children }: { children: React.ReactNode }) {
  const supabase = await createClient();
  const { data: { user }, error: authError } = await supabase.auth.getUser();
+ if (authError && (authError.name === 'AuthRetryableFetchError' || (authError.status ?? 0) >= 500)) {
+   return <main className="m-6 rounded-xl bg-white p-6 text-neutral-900"><h1 className="font-bold">Sign-in verification temporarily unavailable</h1><p className="mt-2">Refresh the page to retry. Your protected workspace cannot be loaded until verification succeeds.</p></main>;
+ }
  if (authError || !user) redirect('/customer/login');
  const { data: verified, error: verificationError } = await supabase.rpc('jaad_customer_session_is_verified');
- if (verificationError || verified !== true) redirect('/customer/login');
+ if (verificationError) {
+   // Fail closed on RPC errors; do not redirect a potentially valid session
+   // to a new OTP flow due to a database/network error.
+   return <main className="m-6 rounded-xl bg-white p-6 text-neutral-900"><h1 className="font-bold">Workspace verification temporarily unavailable</h1><p className="mt-2">Refresh the page to retry. Your protected workspace cannot be loaded until verification succeeds.</p></main>;
+ }
+ if (verified !== true) redirect('/customer/login');
  const { data: profile } = await supabase.from('profiles').select('full_name,email,avatar_url').eq('id',user.id).maybeSingle();
  const displayFromAuth = [user.user_metadata?.first_name, user.user_metadata?.last_name].filter(Boolean).join(' ').trim();
  const name = profile?.full_name?.trim() || displayFromAuth || user.user_metadata?.full_name || user.email || 'Company member';

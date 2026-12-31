@@ -31,6 +31,7 @@ export default function JaadSupportPanel({ companyId, companyName, companyBadge 
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [receipt, setReceipt] = useState<string | null>(null);
   const [mode, setMode] = useState<'normal' | 'minimized' | 'maximized'>('normal');
 
   const busy = useRef(false);
@@ -134,15 +135,15 @@ export default function JaadSupportPanel({ companyId, companyName, companyBadge 
     try {
       const result = await sendJaadSupport(message);
 
-      if (result.error) throw new Error(result.error);
-
-      const history = await readJaadSupport();
-
-      if (history.error) {
-        setError('Message sent. History will refresh shortly.');
-      } else {
-        setChats(history.chats as Chat[]);
-      }
+      if (result.error || !result.chatId) throw new Error(result.error || 'Delivery unconfirmed.');
+      setReceipt(result.chatId);
+      // Confirm the saved conversation before reading history. A failed
+      // history refresh must not cause a successfully sent message to be resent.
+      try {
+        const history = await readJaadSupport();
+        if (history.error) setError('Message received. History will refresh shortly.');
+        else setChats(history.chats as Chat[]);
+      } catch { setError('Message received. History will refresh shortly.'); }
     } catch (e) {
       setDraft(current => current || message);
       setError(e instanceof Error ? e.message : 'Delivery unconfirmed.');
@@ -163,7 +164,7 @@ export default function JaadSupportPanel({ companyId, companyName, companyBadge 
           </div>
         </div>
         <p className="mt-1 text-xs text-neutral-500">
-          Communicate directly with the JAAD support team.
+          Communicate with the JAAD support team. A conversation reference confirms receipt; agent replies appear here.
         </p>
       </header>
 
@@ -181,6 +182,11 @@ export default function JaadSupportPanel({ companyId, companyName, companyBadge 
             <div className="text-center text-xs text-neutral-400">
               {new Date(chat.created_at).toLocaleString()} · {chat.status}
             </div>
+            {chat.messages.some(message => message.sender === 'customer') && <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-2 text-xs dark:border-neutral-800 dark:bg-neutral-900">
+              <p className="font-semibold">Support request received</p>
+              <p className="break-all">Conversation reference: {chat.id}</p>
+              {!chat.messages.some(message => message.sender === 'agent') && <p className="mt-1 text-neutral-500">No agent reply yet. You can add more details here.</p>}
+            </div>}
 
             {chat.messages.map(message => {
               const mine = message.sender === 'customer';
@@ -203,6 +209,7 @@ export default function JaadSupportPanel({ companyId, companyName, companyBadge 
         <div ref={bottom} />
       </div>
 
+      {receipt && mode !== 'minimized' && <div role="status" className="shrink-0 border-t border-green-200 bg-green-50 px-4 py-2 text-xs text-green-800 dark:bg-green-950 dark:text-green-200">Message received. Conversation reference: <span className="break-all font-semibold">{receipt}</span></div>}
       {error && (
         <div role="alert" className="px-4 py-2 text-xs text-red-600">
           {error}

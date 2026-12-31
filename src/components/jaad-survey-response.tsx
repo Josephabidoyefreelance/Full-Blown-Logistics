@@ -23,7 +23,7 @@ export default function SurveyResponse({token,revision,title,description,questio
   setBusy(true);setError('');
   try{const r=await submitSurvey(token,submission.current,answers,challenge,revision);if(r.ok)setDone(true);else setError(r.error||'Response not sent.');}catch{setError('Could not submit. Try again.');}finally{setBusy(false);setChallenge('');setReset(n=>n+1);}
  }
- return <main className="jaad-public-survey min-h-screen bg-neutral-100 px-4 py-8 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100 sm:py-12"><div className="mx-auto max-w-2xl space-y-5">
+ return <main className="jaad-public-survey bg-neutral-100 px-4 py-8 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100 sm:py-12"><div className="mx-auto max-w-2xl space-y-5">
  <header className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm dark:bg-neutral-900 dark:border-neutral-800">
  <div className="flex min-h-32 items-center justify-center border-b-4 border-red-600 bg-black px-6 py-5 text-center">
  {logo?<img src={logo} alt={companyName+' logo'} className="block h-24 w-auto max-w-full object-contain"/>:<p className="break-words text-xl font-bold text-white">{companyName}</p>}
@@ -39,5 +39,5 @@ export default function SurveyResponse({token,revision,title,description,questio
  {page>0?<button type="button" disabled={busy} onClick={()=>go(page-1)} className="rounded-lg border border-neutral-300 px-6 py-3 font-semibold dark:border-neutral-700">Back</button>:<span/>}
  {last?<button type="submit" disabled={busy||!challenge} className="rounded-lg bg-red-600 px-6 py-3 font-semibold text-white disabled:opacity-50">{busy?'Submitting…':'Submit response'}</button>:<button type="submit" className="rounded-lg bg-red-600 px-6 py-3 font-semibold text-white">Next page</button>}
  </div></section></form>}
- <footer className="py-3 text-center text-xs text-neutral-500">Survey supplied by {companyName} · Powered by JAAD CRM</footer></div></main>;
+ <p className="py-3 text-center text-xs text-neutral-500">Survey supplied by {companyName} · Powered by JAAD CRM</p></div></main>;
 }

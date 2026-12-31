@@ -101,13 +101,26 @@ export async function proxy(request: NextRequest) {
 
   const {
     data: { user },
+    error: authError,
   } = await supabase.auth.getUser();
+
+  const customerPage = pathname === '/customer/dashboard' || pathname.startsWith('/customer/dashboard/');
+  // A temporary Auth transport failure must never be interpreted as a valid
+  // session or as a deliberate sign-out. Retry without exposing protected data.
+  if (customerPage && authError && (authError.name === 'AuthRetryableFetchError' || (authError.status ?? 0) >= 500)) {
+    const retry = new NextResponse('Sign-in verification is temporarily unavailable. Refresh this page to retry.', {
+      status: 503, headers: { 'Cache-Control': 'private, no-store', 'Retry-After': '5' }
+    });
+    for (const cookie of response.cookies.getAll()) retry.cookies.set(cookie);
+    return retry;
+  }
 
   if (!user) {
     // JAAD_CUSTOMER_API_AUTH_RESPONSE
     if (
       pathname === '/api/customer' ||
-      pathname.startsWith('/api/customer/')
+      pathname.startsWith('/api/customer/') ||
+      (pathname === '/api/billing/checkout' && request.method === 'POST')
     ) {
       const denied = NextResponse.json(
         { error: 'Authentication required' },
@@ -131,13 +144,24 @@ export async function proxy(request: NextRequest) {
     // Keep admin and customer authentication separate.
     const url = request.nextUrl.clone();
 
-    url.pathname = pathname.startsWith("/customer")
+    const billingReturn = pathname === '/api/billing/callback' && request.method === 'GET';
+    url.pathname = pathname.startsWith("/customer") || billingReturn
       ? "/customer/login"
       : "/admin/login";
-
-    return NextResponse.redirect(url);
+    if (billingReturn) {
+      // No attempt is activated here, even when a transaction reference is present.
+      url.search = '';
+      url.searchParams.set('next', '/customer/dashboard/packages');
+    }
+    const denied = NextResponse.redirect(url);
+    if (customerPage || billingReturn) {
+      for (const cookie of response.cookies.getAll()) denied.cookies.set(cookie);
+      denied.headers.set('Cache-Control', 'private, no-store');
+    }
+    return denied;
   }
 
+  if (customerPage || pathname === '/api/billing/callback') response.headers.set('Cache-Control', 'private, no-store');
   return response;
 }
 

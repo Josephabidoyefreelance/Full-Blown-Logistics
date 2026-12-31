@@ -3,6 +3,8 @@ import DashboardLiveRefresh from './tenant-dashboard-refresh';
 import { requireCustomerModule } from '@/lib/customer-tenant';
 import { redirect } from 'next/navigation';
 import DashboardAnnouncements from './tenant-dashboard-announcements';
+import { loadWorkspaceMoney } from '@/lib/customer-workspace-money';
+import { createReportingMoney } from '@/lib/workspace-reporting-money';
 
 export const dynamic = 'force-dynamic';
 
@@ -475,7 +477,7 @@ export default async function TenantOperationsDashboard({
   }
   const tenant = access.context;
   const supabase = await createClient();
-  const modules = ['shipments', 'fleet', 'crm', 'drivers', 'support', 'customers', 'warehouse'] as const;
+  const modules = ['shipments', 'fleet', 'crm', 'drivers', 'support', 'customers', 'warehouse', 'finance'] as const;
   const checks = await Promise.all(modules.map(module => requireCustomerModule(module)));
   const allowed = (module: typeof modules[number]) => {
     const check = checks[modules.indexOf(module)];
@@ -492,8 +494,8 @@ export default async function TenantOperationsDashboard({
     }
   }
 
-  // The dashboard is operational only. Financial amounts are deliberately not
-  // queried here; revenue and expenses belong exclusively to the Finance module.
+  // Financial data is queried only after the same finance gate as the Finance
+  // page, matching both the current dashboard user and company.
   const [bookings, fleet, leads, drivers, tickets, customers, inventory] = await Promise.all([
     read('shipments', 'bookings', 'status, created_at'),
     read('fleet', 'fleet_vehicles', 'status'),
@@ -504,6 +506,20 @@ export default async function TenantOperationsDashboard({
     read('warehouse', 'inventory_items', 'id, qty, reorder_level, location'),
   ]);
 
+  let finance: { paid: string; outstanding: string } | null = null;
+  let financeUnavailable = false;
+  if (activeView === 'overview' && allowed('finance')) {
+    try {
+      const invoices = await read('finance', 'invoices', 'amount,total_amount,status,currency');
+      if (invoices.error) throw new Error('Invoice summary unavailable');
+      const { currency } = await loadWorkspaceMoney(supabase, tenant.companyId);
+      const reporting = await createReportingMoney(currency);
+      finance = {
+        paid: reporting.summarize(invoices.data.filter(i => i.status === 'Paid'), i => i.amount),
+        outstanding: reporting.summarize(invoices.data.filter(i => i.status === 'Pending' || i.status === 'Overdue'), i => i.total_amount),
+      };
+    } catch { financeUnavailable = true; }
+  }
   const shipmentRows = bookings.data ?? [];
   const fleetRows = fleet.data ?? [];
   const leadRows = leads.data ?? [];
@@ -619,6 +635,14 @@ export default async function TenantOperationsDashboard({
         {activeView === 'overview' ? (
           <>
             <DashboardAnnouncements customerId={tenant.customerId} canManage={false} />
+            {finance && <section className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+              <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-bold">Finance overview</h2><a className="text-xs font-semibold text-red-600" href="/customer/dashboard/workspace/finance">Open Finance</a></div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg bg-neutral-50 p-3 dark:bg-neutral-800"><p className="text-xs text-neutral-500">Paid invoice revenue (excluding tax)</p><p className="mt-1 text-lg font-bold text-green-600">{finance.paid}</p></div>
+                <div className="rounded-lg bg-neutral-50 p-3 dark:bg-neutral-800"><p className="text-xs text-neutral-500">Outstanding invoices (including tax)</p><p className="mt-1 text-lg font-bold text-amber-600">{finance.outstanding}</p></div>
+              </div>
+            </section>}
+            {financeUnavailable && <p role="status" className="rounded-lg border p-3 text-xs">Finance summary is temporarily unavailable. Open Finance to retry.</p>}
 
             <section className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
               <div className="mb-3 flex items-end justify-between">
@@ -640,21 +664,18 @@ export default async function TenantOperationsDashboard({
                   <div className="flex items-start justify-between"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icon name="shipment" size={18} /></span><Icon name="arrow" size={14} /></div>
                   <p className="mt-3 text-xs font-bold text-neutral-900 dark:text-white">Shipment & Fleet</p>
                   <p className="mt-0.5 text-[10px] text-neutral-400">Movement, delivery and vehicles.</p>
-                  <div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-lg bg-neutral-50 px-2.5 py-2 dark:bg-neutral-800/60"><span className="block text-[9px] text-neutral-400">Active shipments</span><span className="text-sm font-bold text-neutral-900 dark:text-white">{activeShipments}</span></div><div className="rounded-lg bg-neutral-50 px-2.5 py-2 dark:bg-neutral-800/60"><span className="block text-[9px] text-neutral-400">Active fleet</span><span className="text-sm font-bold text-neutral-900 dark:text-white">{activeFleet}</span></div></div>
                 </a>
 
                 <a href="/customer/dashboard/workspace/drivers" className="group rounded-xl border border-neutral-200 p-3.5 transition-all hover:-translate-y-0.5 hover:border-purple-300 hover:shadow-md dark:border-neutral-800 dark:hover:border-purple-900/60">
                   <div className="flex items-start justify-between"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-50 text-purple-600"><Icon name="driver" size={18} /></span><Icon name="arrow" size={14} /></div>
                   <p className="mt-3 text-xs font-bold text-neutral-900 dark:text-white">Driver Management</p>
                   <p className="mt-0.5 text-[10px] text-neutral-400">Availability and active trips.</p>
-                  <div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-lg bg-neutral-50 px-2.5 py-2 dark:bg-neutral-800/60"><span className="block text-[9px] text-neutral-400">Total drivers</span><span className="text-sm font-bold text-neutral-900 dark:text-white">{driverRows.length}</span></div><div className="rounded-lg bg-neutral-50 px-2.5 py-2 dark:bg-neutral-800/60"><span className="block text-[9px] text-neutral-400">Available</span><span className="text-sm font-bold text-neutral-900 dark:text-white">{availableDrivers}</span></div></div>
                 </a>
 
                 <a href="/customer/dashboard/workspace/warehouse" className="group rounded-xl border border-neutral-200 p-3.5 transition-all hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md dark:border-neutral-800 dark:hover:border-amber-900/60">
                   <div className="flex items-start justify-between"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 text-amber-600"><Icon name="warehouse" size={18} /></span><Icon name="arrow" size={14} /></div>
                   <p className="mt-3 text-xs font-bold text-neutral-900 dark:text-white">Warehouse</p>
                   <p className="mt-0.5 text-[10px] text-neutral-400">Inventory and stock control.</p>
-                  <div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-lg bg-neutral-50 px-2.5 py-2 dark:bg-neutral-800/60"><span className="block text-[9px] text-neutral-400">Items</span><span className="text-sm font-bold text-neutral-900 dark:text-white">{inventoryRows.length}</span></div><div className="rounded-lg bg-neutral-50 px-2.5 py-2 dark:bg-neutral-800/60"><span className="block text-[9px] text-neutral-400">Low stock</span><span className={`text-sm font-bold ${lowStockCount ? 'text-red-600' : 'text-green-600'}`}>{lowStockCount}</span></div></div>
                 </a>
               </div>
             </section>
@@ -732,33 +753,14 @@ export default async function TenantOperationsDashboard({
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
               <section className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
                 <h2 className="text-sm font-bold text-neutral-950 dark:text-white">
-                  Operations Snapshot
+                  Driver Management
                 </h2>
-                <p className="mb-4 text-[10px] text-neutral-400">Operational workload at a glance</p>
-                <ProgressRow
-                  label="Delivered"
-                  value={shipmentCounts.Delivered ?? 0}
-                  total={totalShipments}
-                  tone="green"
-                />
-                <ProgressRow
-                  label="In Transit"
-                  value={shipmentCounts['In Transit'] ?? 0}
-                  total={totalShipments}
-                  tone="blue"
-                />
-                <ProgressRow
-                  label="Assigned"
-                  value={shipmentCounts.Assigned ?? 0}
-                  total={totalShipments}
-                  tone="purple"
-                />
-                <ProgressRow
-                  label="Pending"
-                  value={shipmentCounts.Pending ?? 0}
-                  total={totalShipments}
-                  tone="amber"
-                />
+                <p className="mb-4 text-[10px] text-neutral-400">Driver availability</p>
+                <div className="mb-3 text-xs font-semibold">Total drivers: {driverRows.length}</div>
+                <ProgressRow label="Available" value={driverCounts.Available ?? 0} total={driverRows.length} tone="green" />
+                <ProgressRow label="On trip" value={driverCounts['On trip'] ?? 0} total={driverRows.length} tone="blue" />
+                <ProgressRow label="Off duty" value={driverCounts['Off duty'] ?? 0} total={driverRows.length} tone="amber" />
+                <a href="/customer/dashboard/workspace/drivers" className="text-[10px] font-semibold text-red-600">Manage drivers</a>
               </section>
 
               <section className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
@@ -977,7 +979,7 @@ export default async function TenantOperationsDashboard({
                 <div>
                   <h3 className="text-sm font-bold text-neutral-950 dark:text-white">Financial Performance</h3>
                   <p className="mt-1 text-[11px] leading-5 text-neutral-500 dark:text-neutral-400">
-                    Revenue, expenses and profit trends are protected and remain inside the Finance module. This dashboard intentionally does not expose company financial totals to general operational users.
+                    Detailed revenue, expenses and profit trends remain in the Finance module. Invoice totals on Overview are visible only to users authorized for Finance.
                   </p>
                   <a href="/customer/dashboard/workspace/finance" className="mt-2 inline-block text-[10px] font-bold text-red-600 hover:text-red-700">
                     Open Finance analytics →
