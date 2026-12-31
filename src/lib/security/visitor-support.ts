@@ -82,5 +82,5 @@ export async function readPublicVisitorChats() {
     messages.push(...(result.data || []));
   }
 
-  return { chats: rows, messages };
+  return { chats: rows.map(row => ({ ...row, source: 'Website visitor' })), messages };
 }

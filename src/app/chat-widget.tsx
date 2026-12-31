@@ -3,6 +3,7 @@ import { SecureChatImage } from '@/components/secure-chat-attachment';
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import { VisitorChatAvatar, VisitorTypingIndicator, useVisitorChatTyping } from '@/components/visitor-chat-presence';
 import VoiceNoteRecorder from './voice-note-recorder';
 import ChatPdfPreview from './chat-pdf-preview';
 import VisitorVoiceMessage from './visitor-voice-message';
@@ -21,6 +22,14 @@ export default function ChatWidget() {
   const [formError, setFormError] = useState<string | null>(null);
   const [started, setStarted] = useState(false);
   const [chatId, setChatId] = useState<string | null>(null);
+  const [visitorInitials, setVisitorInitials] = useState('Y');
+  const { remoteTyping, markTyping } = useVisitorChatTyping(
+    open && started ? chatId : null,
+    async (id, typing) => {
+      const result = await visitorRequest({ action: 'typing', chatId: id, typing });
+      return typeof result.typing === 'boolean' ? result.typing : null;
+    }
+  );
   const [messages, setMessages] = useState<Msg[]>([]);
   const [draft, setDraft] = useState('');
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -38,6 +47,7 @@ export default function ChatWidget() {
     const start = el?.selectionStart ?? draft.length;
     const end = el?.selectionEnd ?? start;
     setDraft(draft.slice(0, start) + emoji + draft.slice(end));
+    markTyping(true);
     setEmojiOpen(false);
     requestAnimationFrame(() => {
       el?.focus();
@@ -77,6 +87,7 @@ export default function ChatWidget() {
   function closeResolvedChat() {
     activeChatRef.current = null;
     setChatId(null);
+    setVisitorInitials('Y');
     setStarted(false);
     setMessages([]);
     setDraft('');
@@ -110,6 +121,7 @@ export default function ChatWidget() {
           activeChatRef.current = result.chatId;
           setChatId(result.chatId);
           setStarted(true);
+          if (typeof result.visitorInitials === 'string') setVisitorInitials(result.visitorInitials);
           setMessages(result.messages || []);
         } else if (activeChatRef.current) {
           closeResolvedChat();
@@ -138,6 +150,13 @@ export default function ChatWidget() {
     });
   }, [messages]);
 
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (remoteTyping && el && el.scrollHeight - el.scrollTop - el.clientHeight < 140) {
+      el.scrollTo({ top: el.scrollHeight });
+    }
+  }, [remoteTyping]);
+
   async function loadMessages() {
     const result = await visitorRequest();
 
@@ -148,6 +167,7 @@ export default function ChatWidget() {
 
     if (result.chatId === activeChatRef.current) {
       setMessages(result.messages || []);
+      if (typeof result.visitorInitials === 'string') setVisitorInitials(result.visitorInitials);
     }
   }
 
@@ -178,6 +198,8 @@ export default function ChatWidget() {
 
       activeChatRef.current = result.chatId;
       setChatId(result.chatId);
+      setVisitorInitials(name.trim().split(/\s+/u).filter(Boolean).slice(0, 2)
+        .map(part => Array.from(part)[0]?.toUpperCase() || '').join('') || 'Y');
       setStarted(true);
       setDraft(initialMessage);
 
@@ -224,6 +246,7 @@ export default function ChatWidget() {
 
     setMessages(current => [...current, optimisticMessage]);
     setDraft('');
+    markTyping(false);
 
     try {
       const result = await visitorRequest({
@@ -349,8 +372,16 @@ export default function ChatWidget() {
       {open && (
         <div className={`fixed bottom-24 right-4 z-[9999] flex ${started ? "h-[min(640px,calc(100dvh-120px))]" : "h-auto max-h-[calc(100dvh-120px)]"} w-[92vw] max-w-[400px] flex-col overflow-hidden rounded-[24px] border border-neutral-200 bg-white shadow-[0_12px_40px_rgba(0,0,0,.18)]`}>
           <div className="flex shrink-0 items-center gap-3 bg-[#0b0b0d] px-5 py-5">
-            <Image src="/logo.png" alt="JAAD Logistics" width={36} height={36} />
-            <span className="text-sm font-bold text-white">Chat with JAAD Logistics</span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/70 bg-black">
+              <Image src="/logo.png" alt="JAAD Logistics" width={36} height={36} className="object-contain" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <span className="block text-sm font-bold text-white">Chat with JAAD Logistics</span>
+              <span className="block text-xs text-neutral-300">Support</span>
+            </div>
+            <button type="button" aria-label="Close chat" onClick={() => { markTyping(false); setOpen(false); }} className="shrink-0 rounded-full p-1 text-white hover:bg-white/10">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
           </div>
 
           {!started ? (
@@ -399,18 +430,15 @@ export default function ChatWidget() {
                 )}
                 {messages.map((m) => {
                   const isFile = m.message.startsWith('/api/chat-attachments/visitor?path=') || /^https?:\/\/.*\.(png|jpe?g|gif|webp|pdf|docx?|xlsx?)/i.test(m.message);
+                  const support = m.sender === 'agent' || m.sender === 'bot';
                   return (
-                    <div
-                      key={m.id}
-                      className={`w-fit max-w-[80%] whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed ${
-                        (m.sender === 'agent' || m.sender === 'bot') ? 'bg-[#eceef0] text-[#0b0b0d]' : 'ml-auto bg-[#e5231b] text-white'
-                      }`}
-                    >
-                      {m.sender === 'bot' && (
-                        <div className="mb-1 text-[10px] font-semibold opacity-70">
-                          JAAD Virtual Assistant
+                    <div key={m.id} className={`flex items-end gap-2 ${support ? 'justify-start' : 'justify-end'}`}>
+                      {support && <VisitorChatAvatar support />}
+                      <div className={`min-w-0 max-w-[80%] ${support ? '' : 'flex flex-col items-end'}`}>
+                        <div className="mb-1 px-1 text-[11px] font-semibold text-neutral-700">
+                          {m.sender === 'bot' ? 'JAAD Virtual Assistant' : support ? 'JAAD Support' : 'You'}
                         </div>
-                      )}
+                        <div className={`w-fit max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed ${support ? 'bg-[#eceef0] text-[#0b0b0d]' : 'bg-[#e5231b] text-white'}`}>
                       {m.message.startsWith('/api/chat-attachments/visitor?path=') && /\.(webm|ogg|m4a)$/i.test(m.message) ? (
                         <VisitorVoiceMessage key={m.message} url={m.message} />
                       ) : m.message.startsWith('/api/chat-attachments/visitor?path=') && /\.pdf$/i.test(m.message) ? (
@@ -432,9 +460,13 @@ export default function ChatWidget() {
                           Sending...
                         </div>
                       )}
+                        </div>
+                      </div>
+                      {!support && <VisitorChatAvatar initials={visitorInitials} />}
                     </div>
                   );
                 })}
+                {remoteTyping && <VisitorTypingIndicator support label="JAAD Support is typing…" />}
               </div>
               {emojiOpen && (
                 <div className="grid grid-cols-8 gap-1 border-t border-gray-200 bg-white p-2">
@@ -480,7 +512,8 @@ export default function ChatWidget() {
                   ref={draftRef}
                   value={draft}
                   rows={1}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => { setDraft(e.target.value); markTyping(Boolean(e.target.value.trim())); }}
+                  onBlur={() => markTyping(false)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                       e.preventDefault();

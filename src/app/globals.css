@@ -611,3 +611,29 @@ select option, select optgroup { background-color: #fff; color: #171717; }
     --jaad-equal-w1: 0.95; --jaad-equal-w2: 1.3; --jaad-equal-w3: 1.75; --jaad-equal-w4: 0.55; --jaad-equal-w5: 0.45;
   }
 }
+
+/* Customer workspace only: apply the navigation's explicit JAAD red scrollbar
+   treatment to page content, horizontal registers, and body-mounted dialogs.
+   The root marker disappears when leaving the customer dashboard. Preserve
+   existing widths, overflow, hidden-scrollbar rules and print styling. */
+@media screen and (forced-colors: none) {
+  :is(html:has(.jaad-customer-theme), html:has(.jaad-customer-theme) body, html:has(.jaad-customer-theme) body *) {
+    scrollbar-color: #dc2626 transparent !important;
+  }
+  @supports selector(::-webkit-scrollbar) {
+    /* A non-auto standard color suppresses WebKit scrollbar painting in Chromium. */
+    :is(html:has(.jaad-customer-theme), html:has(.jaad-customer-theme) body, html:has(.jaad-customer-theme) body *) {
+      scrollbar-color: auto !important;
+    }
+    :is(html:has(.jaad-customer-theme), html:has(.jaad-customer-theme) body, html:has(.jaad-customer-theme) body *)::-webkit-scrollbar-track {
+      background: transparent !important;
+    }
+    :is(html:has(.jaad-customer-theme), html:has(.jaad-customer-theme) body, html:has(.jaad-customer-theme) body *)::-webkit-scrollbar-thumb {
+      background: #dc2626 !important;
+      border-radius: 9999px !important;
+    }
+    :is(html:has(.jaad-customer-theme), html:has(.jaad-customer-theme) body, html:has(.jaad-customer-theme) body *)::-webkit-scrollbar-thumb:is(:hover,:active) {
+      background: #ef4444 !important;
+    }
+  }
+}

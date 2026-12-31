@@ -3,6 +3,9 @@
 import { ChatAvatar, ChatMessage, ChatSendButton, ChatIdentityBadge, chatBadgeLabel, chatBadgePriority, chatAvatarUrl, useChatAvatarRevision } from '@/components/jaad-chat-presentation';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { VisitorTypingIndicator, useVisitorChatTyping } from '@/components/visitor-chat-presence';
+import { exchangeStaffVisitorTyping } from './visitor-typing-actions';
+import { chatInitials } from '@/components/jaad-chat-presentation';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -65,7 +68,13 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
     ? chatAvatarUrl('internal', { kind: 'support', chat: chat.id }, avatarRevision) : null;
   const [filter, setFilter] = useState<ChatStatus>('Open');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [draft, setDraft] = useState('');
+  // A draft belongs to its selected conversation, never to another visitor.
+  const [draftState, setDraftState] = useState<{ chatId: string | null; text: string }>({ chatId: null, text: '' });
+  const draft = draftState.chatId === selectedId ? draftState.text : '';
+  function setDraft(value: string | ((current: string) => string)) {
+    const id = selectedId;
+    setDraftState(current => ({ chatId: id, text: typeof value === 'function' ? value(current.chatId === id ? current.text : '') : value }));
+  }
   const [localMessages, setLocalMessages] = useState<Message[]>([]);
   const [sendingMessage, setSendingMessage] = useState(false);
   const sendingRef = useRef(false);
@@ -131,6 +140,10 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
       return tier || activityTime(latest.get(b.id)?.created_at ?? b.created_at) - activityTime(latest.get(a.id)?.created_at ?? a.created_at);
     });
   const selected = chats.find(c => c.id === selectedId && c.status === filter) ?? null;
+  const { remoteTyping, markTyping } = useVisitorChatTyping(
+    selected?.source === 'Website visitor' && selected.status !== 'Resolved' ? selected.id : null,
+    exchangeStaffVisitorTyping
+  );
   // A newly opened or switched queue defaults to its highest-priority conversation.
   // Keep the current conversation selected while new messages arrive.
   const firstFilteredId = filtered[0]?.id ?? null;
@@ -166,6 +179,7 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
 
     setLocalMessages(current => [...current, optimisticMessage]);
     setDraft('');
+    markTyping(false);
 
     try {
       const res = await sendLiveChatMessage(targetChat, message);
@@ -339,6 +353,9 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
                 <div className={`mt-1.5 text-[10px] ${mine ? 'text-red-100' : 'text-neutral-500 dark:text-neutral-400'}`}>{m.id.startsWith('pending-') ? 'Sending...' : stamp(m.created_at)}</div>
               </ChatMessage>;
             })}
+            {remoteTyping && selected.source === 'Website visitor' && (
+              <VisitorTypingIndicator support={false} initials={chatInitials(displayName(selected))} label="Visitor is typing…" />
+            )}
           </div>}
         </div>
 
@@ -379,7 +396,7 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
                 }}
               />
           )}
-          <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} disabled={!selected || isPending} placeholder={selected ? 'Type a message...' : 'Select a chat to reply'} aria-label="Type a chat message" className="h-11 min-w-0 flex-1 rounded-xl border border-neutral-200 bg-white px-3.5 text-sm text-neutral-900 outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100 disabled:cursor-not-allowed disabled:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:disabled:bg-neutral-900" />
+          <input value={draft} onChange={(e) => { setDraft(e.target.value); markTyping(Boolean(e.target.value.trim())); }} onBlur={() => markTyping(false)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} disabled={!selected || isPending} placeholder={selected ? 'Type a message...' : 'Select a chat to reply'} aria-label="Type a chat message" className="h-11 min-w-0 flex-1 rounded-xl border border-neutral-200 bg-white px-3.5 text-sm text-neutral-900 outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100 disabled:cursor-not-allowed disabled:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:disabled:bg-neutral-900" />
           <ChatSendButton disabled={!selected || !draft.trim() || isPending || sendingMessage} pending={isPending || sendingMessage}/>
         </form>
       </section>

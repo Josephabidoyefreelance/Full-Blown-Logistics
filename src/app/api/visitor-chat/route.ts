@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
 
     const { data: chat, error } = await db
       .from('live_chats')
-      .select('id,status')
+      .select('id,status,customer_name')
       .eq('id', chatId)
       .is('company_id', null)
       .is('user_id', null)
@@ -81,6 +81,8 @@ export async function GET(req: NextRequest) {
       chatId,
       status: chat.status,
       messages: result.data || [],
+      visitorInitials: (String(chat.customer_name || '').trim().split(/\s+/u)
+        .filter(Boolean).slice(0, 2).map(part => Array.from(part)[0]?.toUpperCase() || '').join('') || 'Y'),
     });
   } catch {
     return reply({ error: 'Chat service unavailable.' }, 503);
@@ -179,6 +181,23 @@ export async function POST(req: NextRequest) {
       });
 
       return response;
+    }
+
+    if (body.action === 'typing') {
+      // The cookie is the authority; chatId only prevents stale-tab mismatches.
+      if (!/^[0-9a-f]{64}$/.test(token)) return reply({ error: 'Visitor session unavailable.' }, 401);
+      if (typeof body.chatId !== 'string' ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.chatId) ||
+          (body.typing !== null && typeof body.typing !== 'boolean')) {
+        return reply({ error: 'Invalid typing request.' }, 400);
+      }
+      const { data, error } = await db.rpc('jaad_visitor_typing_v1', {
+        p_token_hash: hashVisitorToken(token),
+        p_chat_id: body.chatId,
+        p_typing: body.typing,
+      });
+      if (error || typeof data !== 'boolean') return reply({ error: 'Typing unavailable.' }, 403);
+      return reply({ typing: data });
     }
 
     if (body.action === 'send') {
