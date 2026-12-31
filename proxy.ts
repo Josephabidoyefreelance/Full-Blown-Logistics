@@ -60,7 +60,17 @@ export async function proxy(request: NextRequest) {
     pathname === "/api/twilio/status";
 
   const isVisitorChat = pathname === "/api/visitor-chat" && (request.method === "GET" || request.method === "POST");
-  if (isPublicPage || isPublicAsset || isWebhook || isVisitorChat) {
+  // Public visitor attachments use their own HttpOnly session, not CRM login.
+  // Only the exact attachment endpoint and methods are exempted; its handler
+  // must still validate the cookie, conversation and recorded attachment.
+  const visitorToken = request.cookies.get('jaad_visitor_session')?.value || '';
+  const isVisitorAttachment =
+    pathname === '/api/chat-attachments/visitor' &&
+    /^[0-9a-f]{64}$/.test(visitorToken) &&
+    (request.method === 'POST' ||
+      (request.method === 'GET' &&
+        (request.nextUrl.searchParams.get('path') || '').startsWith('public-visitor/')));
+  if (isPublicPage || isPublicAsset || isWebhook || isVisitorChat || isVisitorAttachment) {
     return NextResponse.next({ request });
   }
 

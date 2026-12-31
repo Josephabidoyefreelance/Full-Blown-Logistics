@@ -19,12 +19,12 @@ export async function loadSurveys(portal:Portal,expected:string):Promise<SurveyA
   return {ok:true,data:data as Survey[]};
  }catch{return unavailable;}
 }
-export async function saveSurvey(portal:Portal,expected:string,id:string|null,title:string,description:string,questions:SurveyQuestion[],publish:boolean,branding:FormData):Promise<SurveyActionResult<Survey>> {
+export async function saveSurvey(portal:Portal,expected:string,id:string|null,title:string,description:string,questions:SurveyQuestion[],publish:boolean,branding:FormData,expectedRevision:number|null):Promise<SurveyActionResult<Survey>> {
  try{
   const s=await scope(portal,expected);if(!s)return unavailable;
   const validation=surveyValidation(title,description,questions);
   if(validation)return {ok:false,error:validation};
-  if(typeof publish!=='boolean'||(id!==null&&!/^[0-9a-f-]{36}$/i.test(id)))return {ok:false,error:'Invalid survey request.'};
+  if((id===null?expectedRevision!==null:!Number.isSafeInteger(expectedRevision)||Number(expectedRevision)<1)||typeof publish!=='boolean'||(id!==null&&!/^[0-9a-f-]{36}$/i.test(id)))return {ok:false,error:'Invalid survey request.'};
   const mode=branding.get('mode');
   if((mode!=='keep'&&mode!=='remove'&&mode!=='replace')||(portal==='internal'&&mode!=='keep'))return {ok:false,error:'Invalid branding selection.'};
   let logo:string|null=null;
@@ -38,7 +38,7 @@ export async function saveSurvey(portal:Portal,expected:string,id:string|null,ti
    if(logo.length>131072)return {ok:false,error:'Choose a simpler or smaller logo.'};
   }
   const normalized=questions.map(q=>({id:q.id,label:q.label.trim(),type:q.type,required:q.required,options:['single','multiple'].includes(q.type)?q.options.map(x=>x.trim()):[]}));
-  const {data,error}=await s.db.rpc('jaad_survey_store_branded',{p_company:s.companyId,p_customer:s.customerId,p_id:id,p_title:title.trim(),p_description:description,p_questions:normalized,p_publish:publish,p_logo_mode:mode,p_logo_webp:logo});
+  const {data,error}=await s.db.rpc('jaad_survey_store_branded_v2',{p_company:s.companyId,p_customer:s.customerId,p_id:id,p_title:title.trim(),p_description:description,p_questions:normalized,p_publish:publish,p_logo_mode:mode,p_logo_webp:logo,p_expected_revision:expectedRevision});
   if(error||!data){console.error('[JAAD survey save]',error?.code);return {ok:false,error:'Survey could not be saved. Verify its title, questions and access, then retry.'};}
   return {ok:true,data:data as Survey};
  }catch(e){console.error('[JAAD survey save failed]',e instanceof Error?e.name:'unknown');return {ok:false,error:'Survey could not be saved. Please try again.'};}
@@ -51,10 +51,10 @@ export async function setSurveyStatus(portal:Portal,expected:string,id:string,st
   return {ok:true,data:true};
  }catch{return unavailable;}
 }
-export async function getSurveyResults(portal:Portal,expected:string,id:string):Promise<SurveyActionResult<SurveyResults>> {
+export async function getSurveyResults(portal:Portal,expected:string,id:string,revision:number|null=null):Promise<SurveyActionResult<SurveyResults>> {
  try{
   const s=await scope(portal,expected);if(!s)return unavailable;
-  const {data,error}=await s.db.rpc('jaad_survey_results_v2',{p_company:s.companyId,p_customer:s.customerId,p_id:id});
+  const {data,error}=await s.db.rpc('jaad_survey_results_v3',{p_company:s.companyId,p_customer:s.customerId,p_id:id,p_revision:revision});
   if(error||!data)return {ok:false,error:'Survey results unavailable.'};
   return {ok:true,data:data as SurveyResults};
  }catch{return unavailable;}

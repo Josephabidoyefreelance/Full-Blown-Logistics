@@ -612,28 +612,23 @@ select option, select optgroup { background-color: #fff; color: #171717; }
   }
 }
 
-/* Customer workspace only: apply the navigation's explicit JAAD red scrollbar
-   treatment to page content, horizontal registers, and body-mounted dialogs.
-   The root marker disappears when leaving the customer dashboard. Preserve
-   existing widths, overflow, hidden-scrollbar rules and print styling. */
+/* Customer workspace only: explicit red scrollbars on every actual scrolling
+   surface, including portals and nested tables. Standard color must stay red
+   rather than auto on Chromium/Edge; WebKit styling remains a fallback. */
 @media screen and (forced-colors: none) {
-  :is(html:has(.jaad-customer-theme), html:has(.jaad-customer-theme) body, html:has(.jaad-customer-theme) body *) {
+  html:has(.jaad-customer-theme),
+  html:has(.jaad-customer-theme) body,
+  html:has(.jaad-customer-theme) body *,
+  html:has(.jaad-customer-theme) .jaad-customer-theme :is(nav,main).jaad-customer-scroll {
     scrollbar-color: #dc2626 transparent !important;
   }
-  @supports selector(::-webkit-scrollbar) {
-    /* A non-auto standard color suppresses WebKit scrollbar painting in Chromium. */
-    :is(html:has(.jaad-customer-theme), html:has(.jaad-customer-theme) body, html:has(.jaad-customer-theme) body *) {
-      scrollbar-color: auto !important;
-    }
-    :is(html:has(.jaad-customer-theme), html:has(.jaad-customer-theme) body, html:has(.jaad-customer-theme) body *)::-webkit-scrollbar-track {
-      background: transparent !important;
-    }
-    :is(html:has(.jaad-customer-theme), html:has(.jaad-customer-theme) body, html:has(.jaad-customer-theme) body *)::-webkit-scrollbar-thumb {
-      background: #dc2626 !important;
-      border-radius: 9999px !important;
-    }
-    :is(html:has(.jaad-customer-theme), html:has(.jaad-customer-theme) body, html:has(.jaad-customer-theme) body *)::-webkit-scrollbar-thumb:is(:hover,:active) {
-      background: #ef4444 !important;
-    }
+  html:has(.jaad-customer-theme)::-webkit-scrollbar-thumb,
+  html:has(.jaad-customer-theme) body::-webkit-scrollbar-thumb,
+  html:has(.jaad-customer-theme) body *::-webkit-scrollbar-thumb {
+    background: #dc2626 !important;
+    border-radius: 9999px !important;
+  }
+  html:has(.jaad-customer-theme) body *::-webkit-scrollbar-thumb:is(:hover,:active) {
+    background: #b91c1c !important;
   }
 }

@@ -10,6 +10,41 @@ import VisitorVoiceMessage from './visitor-voice-message';
 
 type Msg = { id: string; sender: string; message: string; created_at: string };
 
+// Visitor attachments use the same confidential, cookie-bound conversation as text chat.
+async function uploadVisitorAttachment(chatId: string, file: File) {
+  const form = new FormData();
+  form.set('chatId', chatId);
+  form.set('file', file);
+
+  const response = await fetch('/api/chat-attachments/visitor', {
+    method: 'POST',
+    credentials: 'same-origin',
+    redirect: 'manual',
+    cache: 'no-store',
+    body: form,
+  });
+
+  if (response.redirected || response.type === 'opaqueredirect' ||
+      response.status === 401 || (response.status >= 300 && response.status < 400)) {
+    throw new Error('Chat session unavailable. Refresh the page and reopen your conversation.');
+  }
+  if (response.status === 413) throw new Error('This file is too large. Choose a smaller attachment.');
+  if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
+    throw new Error('Attachment delivery could not be confirmed. Check your conversation before retrying.');
+  }
+
+  const result = await response.json().catch(() => null);
+  if (!result || typeof result !== 'object') {
+    throw new Error('Attachment delivery could not be confirmed. Check your conversation before retrying.');
+  }
+  if (!response.ok || result.error) {
+    throw new Error(typeof result.error === 'string' ? result.error : 'Attachment delivery failed.');
+  }
+  if (typeof result.url !== 'string' || !result.url.startsWith('/api/chat-attachments/visitor?path=')) {
+    throw new Error('Attachment delivery could not be confirmed. Check your conversation before retrying.');
+  }
+}
+
 export default function ChatWidget() {
 
   const [open, setOpen] = useState(false);
@@ -292,22 +327,7 @@ export default function ChatWidget() {
     messageRevisionRef.current++;
 
     try {
-      const form = new FormData();
-      form.set('chatId', target);
-      form.set('file', file);
-
-      const response = await fetch('/api/chat-attachments/visitor', {
-        method: 'POST',
-        credentials: 'same-origin',
-        body: form
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || result.error) {
-        throw new Error(result.error || 'Voice note delivery failed.');
-      }
-
+      await uploadVisitorAttachment(target, file);
       await loadMessages().catch(() => {});
     } finally {
       busyRef.current = false;
@@ -318,30 +338,18 @@ export default function ChatWidget() {
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
+    const target = activeChatRef.current;
 
-    if (!file || !activeChatRef.current || busyRef.current) return;
+    if (!file || !target || busyRef.current) return;
 
     busyRef.current = true;
     setUploading(true);
+    messageRevisionRef.current++;
 
     try {
-      const form = new FormData();
-      form.set('chatId',activeChatRef.current);
-      form.set('file',file);
-
-      const response = await fetch('/api/chat-attachments/visitor',{
-        method:'POST',
-        credentials:'same-origin',
-        body:form,
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || result.error) {
-        throw new Error(result.error || 'Attachment failed.');
-      }
-
-      await loadMessages();
+      await uploadVisitorAttachment(target, file);
+      // The attachment was saved; a transient refresh failure is not a failed upload.
+      if (activeChatRef.current === target) await loadMessages().catch(() => {});
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Attachment failed.');
     } finally {

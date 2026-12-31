@@ -41,51 +41,69 @@ async function owner(chatId: string) {
 
 /** Public/anonymous visitor uploads are NOT given direct Storage policies. */
 export async function POST(req: NextRequest) {
-  const configured = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL;
+  try {
+    const configured = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL;
+    const canonical = configured ? new URL(configured).origin : null;
+    const origin = req.headers.get('origin');
+    const official = ['https://jaadlogistics.com', 'https://www.jaadlogistics.com'];
+    const exactOrigin = canonical !== null && origin === canonical;
+    const officialAlias = canonical !== null && origin !== null &&
+      official.includes(canonical) && official.includes(origin);
 
-  if (!configured || req.headers.get('origin') !== new URL(configured).origin) {
-    return NextResponse.json({ error: 'Unauthorized origin.' }, {
-      status: 403, headers: NO_CACHE,
-    });
-  }
-
-  const length = Number(req.headers.get('content-length') || 0);
-
-  if (length > 6 * 1024 * 1024) {
-    return NextResponse.json({ error: 'File too large.' }, {
-      status: 413, headers: NO_CACHE,
-    });
-  }
-
-  const token = req.cookies.get('jaad_visitor_session')?.value || '';
-  const visitorId = await validateVisitorToken(token);
-
-  if (visitorId) {
-    const form = await req.formData().catch(() => null);
-    const file = form?.get('file');
-
-    if (!(file instanceof File) || form?.get('chatId') !== visitorId) {
-      return NextResponse.json({ error: 'Invalid attachment request.' }, {
-        status: 400, headers: NO_CACHE,
+    if (!exactOrigin && !officialAlias) {
+      return NextResponse.json({ error: 'Unauthorized origin.' }, {
+        status: 403, headers: NO_CACHE,
       });
     }
 
-    const result = await saveVisitorAttachment(visitorId,file,async message => {
-      const { error } = await visitorService().rpc('jaad_send_visitor_message',{
-        p_token_hash: hashVisitorToken(token),
-        p_message: message,
+    const length = Number(req.headers.get('content-length') || 0);
+    if (length > 6 * 1024 * 1024) {
+      return NextResponse.json({ error: 'File too large.' }, {
+        status: 413, headers: NO_CACHE,
       });
+    }
 
-      return !error;
-    });
+    const token = req.cookies.get('jaad_visitor_session')?.value || '';
+    const visitorId = await validateVisitorToken(token);
 
-    return NextResponse.json(result,{
-      status: result.error ? 400 : 200,
-      headers: NO_CACHE,
+    // Only a verified public visitor may use the other official website host.
+    // Keep the existing exact-origin rule for authenticated legacy uploads.
+    if (!exactOrigin && !visitorId) {
+      return NextResponse.json({ error: 'Unauthorized origin.' }, {
+        status: 403, headers: NO_CACHE,
+      });
+    }
+
+    if (visitorId) {
+      const form = await req.formData().catch(() => null);
+      const file = form?.get('file');
+
+      if (!(file instanceof File) || form?.get('chatId') !== visitorId) {
+        return NextResponse.json({ error: 'Invalid attachment request.' }, {
+          status: 400, headers: NO_CACHE,
+        });
+      }
+
+      const result = await saveVisitorAttachment(visitorId,file,async message => {
+        const { error } = await visitorService().rpc('jaad_send_visitor_message',{
+          p_token_hash: hashVisitorToken(token),
+          p_message: message,
+        });
+
+        return !error;
+      });
+      return NextResponse.json(result,{
+        status: result.error ? 400 : 200,
+        headers: NO_CACHE,
+      });
+    }
+
+    return await legacyUpload(req);
+  } catch {
+    return NextResponse.json({ error: 'Attachment service unavailable. Please try again.' }, {
+      status: 503, headers: NO_CACHE,
     });
   }
-
-  return legacyUpload(req);
 }
 
 async function legacyUpload(req: NextRequest) {
