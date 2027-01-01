@@ -1,3 +1,4 @@
+import JaadPublicAnalytics from "@/components/jaad-public-analytics";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PublicHeader, PublicFooter } from "@/components/homepage/PublicSiteChrome";
@@ -33,5 +34,6 @@ export default async function ServicePage({ params }: Props) {
       <ul style={{ display: "grid", gap: 14, fontSize: 16 }}>{SERVICES.filter(other => other.slug !== s.slug).map(other => <li key={other.slug}><Link href={"/services/" + other.slug}>{other.title} →</Link></li>)}</ul>
     </section>
     <PublicFooter />
+    <JaadPublicAnalytics />
   </main>;
 }

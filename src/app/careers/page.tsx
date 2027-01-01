@@ -1,3 +1,4 @@
+import JaadPublicAnalytics from "@/components/jaad-public-analytics";
 import Link from 'next/link';
 import {createClient} from '@/lib/supabase/server';
 
@@ -123,6 +124,7 @@ export default async function CareersPage({
             </section>
 
 
+        <JaadPublicAnalytics />
         </main>
     );
 }
