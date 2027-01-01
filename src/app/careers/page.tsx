@@ -1,6 +1,10 @@
 import Link from 'next/link';
 import {createClient} from '@/lib/supabase/server';
 
+import { publicMetadata } from "@/lib/jaad-public-seo";
+
+export const metadata = publicMetadata("/careers", "Careers | JAAD Logistics", "Explore current job opportunities and application requirements at JAAD Logistics.");
+
 export const dynamic = 'force-dynamic';
 
 export default async function CareersPage({

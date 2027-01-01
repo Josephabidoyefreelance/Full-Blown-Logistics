@@ -7,6 +7,9 @@ import "./jaad-homepage.css";
 export const metadata: Metadata = {
   title: "JAAD Logistics ERP",
   description: "Operations ERP for JAAD Logistics",
+  metadataBase: new URL("https://www.jaadlogistics.com"),
+  // Protected and duplicate routes are not search landing pages.
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({

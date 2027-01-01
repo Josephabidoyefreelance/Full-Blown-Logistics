@@ -4,6 +4,15 @@ import { NextResponse, type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  // Only these anonymous, read-only public discovery and marketing routes.
+  const seoPublicPaths = new Set([
+    "/robots.txt", "/sitemap.xml", "/services/haulage-freight",
+    "/services/delivery-coordination", "/services/shipment-visibility",
+    "/services/business-logistics-support",
+  ]);
+  if ((request.method === "GET" || request.method === "HEAD") && seoPublicPaths.has(pathname)) {
+    return NextResponse.next({ request });
+  }
 
   // Do not expose copied customer ERP APIs before tenant isolation is verified.
   // This also blocks direct HTTP calls that bypass the workspace React layout.

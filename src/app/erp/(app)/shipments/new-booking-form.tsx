@@ -1,4 +1,6 @@
 'use client';
+import { MoneyInput, LocationInput, TransportSelect, WeightInput, Picker } from '@/components/jaad-operations-fields';
+
 
 import { useRef, useState, useTransition } from 'react';
 import { createBooking } from './actions';
@@ -21,7 +23,7 @@ const emptyItem = (): CargoItem => ({
   chargeable_weight: '',
 });
 
-export default function NewBookingForm() {
+export default function NewBookingForm({currency}:{currency:string}) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +55,9 @@ export default function NewBookingForm() {
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-black/50 p-4">
       <form
         ref={formRef}
-        action={(fd) => {
+        onSubmit={(event) => {
+          event.preventDefault(); if(isPending)return;
+          const fd = new FormData(event.currentTarget);
           setError(null);
           fd.set('cargo_items', JSON.stringify(items));
           startTransition(async () => {
@@ -79,11 +83,11 @@ export default function NewBookingForm() {
         <div className="mb-3 grid grid-cols-2 gap-2">
           <div>
             <label className={labelClass}>Origin</label>
-            <input name="origin" required className={inputClass} />
+            <LocationInput name="origin" required className={inputClass} />
           </div>
           <div>
             <label className={labelClass}>Destination</label>
-            <input name="destination" required className={inputClass} />
+            <LocationInput name="destination" required className={inputClass} />
           </div>
         </div>
 
@@ -99,18 +103,22 @@ export default function NewBookingForm() {
           </div>
           <div>
             <label className={labelClass}>Pickup date</label>
-            <input type="date" name="pickup_date" required className={inputClass} />
+            <Picker type="date" name="pickup_date" required className={inputClass} />
+          </div>
+          <div><label className={labelClass}>Pickup time</label><Picker type="time" name="pickup_time" className={inputClass} /></div>
+          <div><label className={labelClass}>Delivery date</label><Picker type="date" name="delivery_date" className={inputClass} /></div>
+          <div><label className={labelClass}>Delivery time</label><Picker type="time" name="delivery_time" className={inputClass} />
           </div>
         </div>
 
         <div className="mb-5 grid grid-cols-2 gap-2">
           <div>
             <label className={labelClass}>Weight</label>
-            <input name="weight" placeholder="e.g. 2.4t" className={inputClass} />
+            <WeightInput name="weight" className={inputClass} />
           </div>
           <div>
-            <label className={labelClass}>Declared value, NGN</label>
-            <input type="number" name="declared_value" className={inputClass} />
+            <label className={labelClass}>Declared value ({currency})</label>
+            <MoneyInput name="declared_value" className={inputClass} />
           </div>
 
       <div className="space-y-2">
@@ -120,16 +128,7 @@ export default function NewBookingForm() {
         >
           Freight charge
         </label>
-        <input
-          id="freight_charge"
-          name="freight_charge"
-          type="number"
-          min="0"
-          max="999999999999.99"
-          step="0.01"
-          placeholder="Enter shipment service charge"
-          className="w-full rounded-md border  px-3 py-2 bg-white text-zinc-900 border-zinc-300 placeholder:text-zinc-400 dark:bg-zinc-900 dark:text-white dark:border-zinc-700"
-        />
+        <MoneyInput name="freight_charge" className={inputClass} placeholder="Enter shipment service charge" />
         <p className="text-xs text-muted-foreground">
           Amount charged for transportation in the shipment currency.
           Excludes the declared cargo value.
@@ -255,8 +254,8 @@ export default function NewBookingForm() {
             <input name="declared_value_customs" placeholder="e.g. NCV" className={inputClass} />
           </div>
           <div>
-            <label className={labelClass}>Insurance amount, NGN</label>
-            <input type="number" name="insurance_amount" className={inputClass} />
+            <label className={labelClass}>Insurance amount ({currency})</label>
+            <MoneyInput name="insurance_amount" className={inputClass} />
           </div>
           <div>
             <label className={labelClass}>Freight terms</label>

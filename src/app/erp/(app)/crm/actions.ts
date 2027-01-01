@@ -8,8 +8,9 @@ const VALID_LEAD_STATUSES = ['New', 'Contacted', 'Qualified', 'Proposal Sent', '
 
 export async function createLead(formData: FormData) {
   const supabase = await createClient();
-  const value = Number(formData.get('value') || 0);
-  if (!Number.isFinite(value) || value < 0) return { error: 'Invalid lead value.' };
+  const rawValue = String(formData.get('value') || '0').trim();
+  const value = Number(rawValue);
+  if (!/^\d{1,12}(\.\d{1,2})?$/.test(rawValue) || !Number.isFinite(value) || value < 0) return { error: 'Invalid lead value.' };
 
   const money = await loadInternalMoney(supabase);
   const { error } = await supabase.from('leads').insert({
@@ -23,7 +24,7 @@ export async function createLead(formData: FormData) {
     source: String(formData.get('source') || 'Website'),
     priority: String(formData.get('priority') || 'Warm'),
     status: 'New',
-    transport_mode: String(formData.get('transport_mode') || ''),
+    transport_mode: String(formData.get('transport_mode') || '').trim() || null,
     origin: String(formData.get('origin') || ''),
     destination: String(formData.get('destination') || ''),
     value,
@@ -68,11 +69,16 @@ export async function updateLeadAssignedTo(id: string, assignedTo: string | null
 
 export async function updateLeadDetails(id: string, formData: FormData) {
   const supabase = await createClient();
-  const { companyId } = await loadInternalMoney(supabase);
-  const value = Number(formData.get('value') || 0);
-  if (!Number.isFinite(value) || value < 0) return { error: 'Invalid lead value.' };
+  const { companyId, currency } = await loadInternalMoney(supabase);
+  const rawValue = String(formData.get('value') || '0').trim();
+  const value = Number(rawValue);
+  if (!/^\d{1,12}(\.\d{1,2})?$/.test(rawValue) || !Number.isFinite(value) || value < 0) return { error: 'Invalid lead value.' };
 
-  const { data: updated, error } = await supabase
+
+  const {data: prior, error: priorError} = await supabase.from('leads').select('value,currency').eq('id',id).eq('company_id',companyId).maybeSingle();
+  if(priorError || !prior) return {error:'Lead not found in your workspace.'};
+  const recordCurrency = prior.currency == null && Number(prior.value ?? 0) === 0 && value > 0;
+  const query = supabase
     .from('leads')
     .update({
       company: String(formData.get('company')),
@@ -80,12 +86,15 @@ export async function updateLeadDetails(id: string, formData: FormData) {
       job_title: String(formData.get('job_title') || ''),
       email: String(formData.get('email') || ''),
       phone: String(formData.get('phone') || ''),
-      transport_mode: String(formData.get('transport_mode') || ''),
+      transport_mode: String(formData.get('transport_mode') || '').trim() || null,
       origin: String(formData.get('origin') || ''),
       destination: String(formData.get('destination') || ''),
       value,
+      ...(recordCurrency ? {currency} : {}),
     })
-    .eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
+    .eq('id', id).eq('company_id', companyId);
+  if(recordCurrency) { query.is('currency',null); if(prior.value == null)query.is('value',null);else query.eq('value',prior.value); }
+  const {data:updated,error} = await query.select('id').maybeSingle();
 
   if (error) return { error: error.message };
   if (!updated) return { error: 'Lead not found in your workspace.' };

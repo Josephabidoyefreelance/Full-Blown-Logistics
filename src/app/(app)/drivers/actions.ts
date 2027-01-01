@@ -25,9 +25,9 @@ function fileFrom(formData: FormData, name: string) {
   return value;
 }
 
-async function uploadFile(supabase: Awaited<ReturnType<typeof createClient>>, driverId: string, file: File, kind: string) {
+async function uploadFile(supabase: Awaited<ReturnType<typeof createClient>>, companyId: string, driverId: string, file: File, kind: string) {
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').slice(-120);
-  const path = `${driverId}/${kind}-${Date.now()}-${safeName}`;
+  const path = `${companyId}/${driverId}/${kind}-${Date.now()}-${safeName}`;
   const { error } = await supabase.storage.from('driver-documents').upload(path, file, {
     contentType: file.type || 'application/octet-stream',
     upsert: false,
@@ -76,6 +76,7 @@ export async function createDriver(formData: FormData) {
   const idDocument = fileFrom(formData, 'id_document');
   const licenseDocument = fileFrom(formData, 'license_document');
   const files = [photo, idDocument, licenseDocument].filter(Boolean) as File[];
+  if(files.reduce((n,f)=>n+f.size,0)>3*1024*1024)return {error:"Combined driver documents must be 3 MB or smaller."};
   for (const file of files) {
     if (file.size > 8 * 1024 * 1024) return { error: 'Each uploaded document/photo must be 8MB or smaller.' };
   }
@@ -87,7 +88,7 @@ export async function createDriver(formData: FormData) {
 
   for (const [file, kind] of [[photo, 'photo'], [idDocument, 'id'], [licenseDocument, 'licence']] as const) {
     if (!file) continue;
-    const result = await uploadFile(supabase, driverId, file, kind);
+    const result = await uploadFile(supabase, companyId, driverId, file, kind);
     if (result.error || !result.path) {
       for (const path of uploaded) await supabase.storage.from('driver-documents').remove([path]);
       return { error: result.error ?? 'Could not upload driver document.' };

@@ -1,4 +1,6 @@
 'use client';
+import { MoneyInput, LocationInput, TransportSelect, WeightInput, Picker } from '@/components/jaad-operations-fields';
+
 import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useEffect, useState, useTransition } from 'react';
@@ -65,17 +67,17 @@ function EditField({
   return (
     <div>
       <label className="mb-1 block text-xs font-semibold text-neutral-600 dark:text-neutral-400">{label}</label>
-      <input
+      {name==='value'?<MoneyInput name={name} defaultValue={defaultValue} className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" />:name==='transport_mode'?<TransportSelect name={name} defaultValue={defaultValue} className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" />:['origin','destination'].includes(name)?<LocationInput name={name} defaultValue={defaultValue} className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100" />:(<input
         name={name}
         type={type}
         defaultValue={defaultValue}
         className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-      />
+      />)}
     </div>
   );
 }
 
-export default function LeadDetailTrigger({ lead, staff }: { lead: Lead; staff: Staff[] }) {
+export default function LeadDetailTrigger({ lead, staff, currency }: { lead: Lead; staff: Staff[]; currency:string }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -215,7 +217,7 @@ export default function LeadDetailTrigger({ lead, staff }: { lead: Lead; staff: 
                     </dd>
                   </div>
 
-                  <Field label="Deal value" value={formatRecordedMoney(lead.value == null ? null : Number(lead.value), lead.currency)} />
+                  <Field label="Deal value" value={lead.currency ? formatRecordedMoney(lead.value == null ? null : Number(lead.value), lead.currency) : (lead.value == null ? "Not recorded" : Number(lead.value).toLocaleString("en", {minimumFractionDigits:2,maximumFractionDigits:2}) + " (currency unrecorded)")} />
                 </dl>
 
                 <div className="mt-5 border-t border-neutral-100 pt-5 dark:border-neutral-800">
@@ -291,7 +293,9 @@ export default function LeadDetailTrigger({ lead, staff }: { lead: Lead; staff: 
               </div>
             ) : (
               <form
-                action={(fd) => {
+                onSubmit={(event) => {
+                  event.preventDefault(); if(isPending)return;
+                  const fd = new FormData(event.currentTarget);
                   setError(null);
                   startTransition(async () => {
                     const res = await updateLeadDetails(lead.id, fd);
@@ -310,7 +314,7 @@ export default function LeadDetailTrigger({ lead, staff }: { lead: Lead; staff: 
                   <EditField label="Transport mode" name="transport_mode" defaultValue={lead.transport_mode ?? ''} />
                   <EditField label="Origin" name="origin" defaultValue={lead.origin ?? ''} />
                   <EditField label="Destination" name="destination" defaultValue={lead.destination ?? ''} />
-                  <EditField label={`Deal value (${lead.currency ?? "currency unrecorded"})`} name="value" defaultValue={String(lead.value ?? '')} type="number" />
+                  <EditField label={`Deal value (${lead.currency ?? (Number(lead.value || 0) === 0 ? currency : "currency unrecorded")})`} name="value" defaultValue={String(lead.value ?? '')} type="number" />
                 </div>
 
                 {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}

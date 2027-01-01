@@ -35,17 +35,18 @@ export default async function CRMPage({
   const { view = 'leads', sort: requestedSort = 'newest' } = await searchParams;
   const sort = leadSortOptions.some(([key]) => key === requestedSort) ? requestedSort : 'newest';
   const supabase = await createClient();
-  const reporting = await createReportingMoney((await loadInternalMoney(supabase)).currency);
+  const {currency, companyId} = await loadInternalMoney(supabase);
+  const reporting = await createReportingMoney(currency);
 
   const [{ data: rawLeads, error }, { data: staff }, { data: noteRows }] = await Promise.all([
     supabase
       .from('leads')
       .select(
         'id, company, contact_name, job_title, email, phone, priority, status, value, currency, assigned_to, source, transport_mode, origin, destination, callback_date'
-      )
+      ).eq('company_id',companyId)
       .order('created_at', { ascending: false }),
-    supabase.from('profiles').select('id, full_name').order('full_name'),
-    supabase.from('lead_notes').select('lead_id'),
+    supabase.from('profiles').select('id, full_name').eq('company_id',companyId).order('full_name'),
+    supabase.from('lead_notes').select('lead_id').eq('company_id',companyId),
   ]);
 
   const leads = sortCrmLeads(rawLeads ?? [], sort);
@@ -73,7 +74,7 @@ export default async function CRMPage({
         </div>
         <div className="flex gap-2">
           <ImportLeadsButton /> <ExportLeadsButton leads={leads ?? []} /> <CrmLeadSort sort={sort} />
-          <NewLeadForm />
+          <NewLeadForm currency={currency} />
         </div>
       </div>
 
@@ -106,7 +107,7 @@ export default async function CRMPage({
 
       {error && <p className="text-sm text-red-600 dark:text-red-400">Could not load leads: {error.message}</p>}
 
-      {view === 'kanban' && <KanbanBoard leads={leads ?? []} staff={staff ?? []} />}
+      {view === 'kanban' && <KanbanBoard leads={leads ?? []} staff={staff ?? []} currency={currency} />}
 
       {view === 'sheet' && <SheetView />}
 
@@ -192,7 +193,7 @@ export default async function CRMPage({
                 key={l.id}
                 className="grid grid-cols-[repeat(8,minmax(0,1fr))_88px] items-center border-t border-neutral-100 px-4 py-2.5 text-sm dark:border-neutral-800 jaad-register-grid jaad-register-grid-9 jaad-polish-leads jaad-polish-row"
               >
-                <LeadDetailTrigger lead={l} staff={staff ?? []} />
+                <LeadDetailTrigger lead={l} staff={staff ?? []} currency={currency} />
                 <div className="truncate text-neutral-700 dark:text-neutral-300">{l.contact_name}</div>
                 <div>
                   <LeadPrioritySwitch id={l.id} priority={l.priority} />

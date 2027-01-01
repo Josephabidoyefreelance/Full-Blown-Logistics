@@ -1,4 +1,5 @@
 'use client';
+import { Picker } from '@/components/jaad-operations-fields';
 
 import { useRef, useState, useTransition } from 'react';
 import { createManifest } from './actions';
@@ -41,7 +42,9 @@ export default function CreateManifestForm({ eligibleBookings }: { eligibleBooki
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-8">
       <form
         ref={formRef}
-        action={(fd) => {
+        onSubmit={(event) => {
+          event.preventDefault(); if(isPending)return;
+          const fd=new FormData(event.currentTarget);
           setError(null);
           fd.set('booking_ids', JSON.stringify(selected));
           startTransition(async () => {
@@ -77,7 +80,7 @@ export default function CreateManifestForm({ eligibleBookings }: { eligibleBooki
           </div>
           <div>
             <label className={labelClass}>Manifest date</label>
-            <input type="date" name="manifest_date" required className={inputClass} />
+            <Picker type="date" name="manifest_date" required className={inputClass} />
           </div>
         </div>
 

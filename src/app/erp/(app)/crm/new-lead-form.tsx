@@ -1,10 +1,12 @@
 'use client';
+import { MoneyInput, LocationInput, TransportSelect, WeightInput, Picker } from '@/components/jaad-operations-fields';
+
 
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { createLead } from './actions';
 
-export default function NewLeadForm() {
+export default function NewLeadForm({currency}:{currency:string}) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +32,9 @@ export default function NewLeadForm() {
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-8">
       <form
         ref={formRef}
-        action={(fd) => {
+        onSubmit={(event) => {
+          event.preventDefault(); if(isPending)return;
+          const fd = new FormData(event.currentTarget);
           setError(null);
           startTransition(async () => {
             const res = await createLead(fd);
@@ -68,6 +72,7 @@ export default function NewLeadForm() {
           </div>
         </div>
 
+        <div className="mb-3"><label className={labelClass}>Job title</label><input name="job_title" className={inputClass} /></div>
         <div className="mb-3 grid grid-cols-3 gap-2">
           <div>
             <label className={labelClass}>Source</label>
@@ -90,29 +95,23 @@ export default function NewLeadForm() {
           </div>
           <div>
             <label className={labelClass}>Transport mode</label>
-            <select name="transport_mode" className={inputClass}>
-              <option>Trucks / Haulage</option>
-              <option>RORO</option>
-              <option>Sea Freight</option>
-              <option>Air Freight</option>
-              <option>Cargo</option>
-            </select>
+            <TransportSelect name="transport_mode" className={inputClass} />
           </div>
         </div>
 
         <div className="mb-3 grid grid-cols-2 gap-2">
           <div>
             <label className={labelClass}>Origin</label>
-            <input name="origin" className={inputClass} />
+            <LocationInput name="origin" className={inputClass} />
           </div>
           <div>
             <label className={labelClass}>Destination</label>
-            <input name="destination" className={inputClass} />
+            <LocationInput name="destination" className={inputClass} />
           </div>
         </div>
 
-        <label className={labelClass}>Estimated deal value</label>
-        <input type="number" name="value" className={`mb-3 ${inputClass}`} />
+        <label className={labelClass}>Estimated deal value ({currency})</label>
+        <MoneyInput name="value" className={`mb-3 ${inputClass}`} />
 
         {error && <p className="mb-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
 

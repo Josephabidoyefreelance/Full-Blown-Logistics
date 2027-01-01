@@ -43,7 +43,7 @@ export default async function ShipmentsPage({
   const { data: bookings, error } = await supabase
     .from('bookings')
     .select(
-      'id, tracking_no, customer_name, origin, destination, type, status, pickup_date, declared_value, freight_charge, currency, weight, sender_name, sender_address, sender_email, sender_phone, receiver_name, receiver_address, receiver_phone, vehicle_number, driver_name, driver_phone, checked_by, dispatched_by, declared_value_customs, insurance_amount, freight_terms'
+      'id, tracking_no, customer_name, origin, destination, type, status, pickup_date, pickup_time, delivery_date, delivery_time, declared_value, freight_charge, currency, weight, sender_name, sender_address, sender_email, sender_phone, receiver_name, receiver_address, receiver_phone, vehicle_number, driver_name, driver_phone, checked_by, dispatched_by, declared_value_customs, insurance_amount, freight_terms'
     )
     .eq('company_id', companyId)
     .order('pickup_date', { ascending: false });
@@ -167,7 +167,7 @@ export default async function ShipmentsPage({
         {view === 'bookings' && (
           <div className="flex gap-2">
             <ExportBookingsButton bookings={bookings ?? []} />
-            <NewBookingForm />
+            <NewBookingForm currency={currency} />
           </div>
         )}
       </div>
@@ -244,7 +244,7 @@ export default async function ShipmentsPage({
                     {b.origin} &rarr; {b.destination}
                   </div>
                   <div className="text-neutral-700 dark:text-neutral-300">{b.type}</div>
-                  <div className="text-neutral-700 dark:text-neutral-300">{b.pickup_date}</div>
+                  <div className="text-neutral-700 dark:text-neutral-300">{b.pickup_date}{b.pickup_time ? " " + b.pickup_time.slice(0,5) : ""}{b.delivery_date && <div className="text-xs text-neutral-500">Delivery: {b.delivery_date}{b.delivery_time ? " " + b.delivery_time.slice(0,5) : ""}</div>}</div>
                   <div className="text-neutral-900 dark:text-neutral-100">{reporting.format(b.declared_value, b.currency)}</div>
                   <div>
                     <StatusSwitch id={b.id} status={b.status} />
@@ -329,7 +329,7 @@ export default async function ShipmentsPage({
                 </div>
                 <div>
                   <dt className="text-[10px] uppercase text-neutral-400 dark:text-neutral-500">Pickup</dt>
-                  <dd className="text-neutral-900 dark:text-neutral-100">{trackedBooking.pickup_date}</dd>
+                  <dd className="text-neutral-900 dark:text-neutral-100">{trackedBooking.pickup_date}{trackedBooking.pickup_time ? " " + trackedBooking.pickup_time.slice(0,5) : ""}</dd>
                 </div>
               </dl>
             </div>

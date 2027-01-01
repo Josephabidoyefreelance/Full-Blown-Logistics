@@ -43,7 +43,7 @@ function laneForStatus(status: string) {
   return 'Contacted';
 }
 
-export default function KanbanBoard({ leads, staff }: { leads: Lead[]; staff: Staff[] }) {
+export default function KanbanBoard({ leads, staff, currency }: { leads: Lead[]; staff: Staff[]; currency:string }) {
   const router = useRouter();
   const [items, setItems] = useState(leads);
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -167,7 +167,7 @@ export default function KanbanBoard({ leads, staff }: { leads: Lead[]; staff: St
                   }`}
                 >
                   <div onClick={(event) => event.stopPropagation()}>
-                    <LeadDetailTrigger lead={{ ...lead, value: Number(lead.value) || 0 }} staff={staff} />
+                    <LeadDetailTrigger lead={{ ...lead, value: Number(lead.value) || 0 }} staff={staff} currency={currency} />
                   </div>
                   <div className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
                     {lead.contact_name} · {formatRecordedMoney(lead.value == null ? null : Number(lead.value), lead.currency)}

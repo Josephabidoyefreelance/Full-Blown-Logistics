@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { updateBookingStatus } from './actions';
 
@@ -28,6 +28,10 @@ export default function DispatchBoard({ bookings }: { bookings: Booking[] }) {
   const [dragOverStatus, setDragOverStatus] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+
+  const [move,setMove]=useState<{id:string,status:string}|null>(null);
+  const visible=bookings.map(b=>move?.id===b.id?{...b,status:move.status}:b);
+  useEffect(()=>{if(move&&bookings.some(b=>b.id===move.id&&b.status===move.status))setMove(null);},[bookings,move]);
 
   function handleDragStart(event: React.DragEvent<HTMLDivElement>, bookingId: string) {
     setDraggedId(bookingId);
@@ -68,7 +72,8 @@ export default function DispatchBoard({ bookings }: { bookings: Booking[] }) {
       return;
     }
 
-    const booking = bookings.find((b) => b.id === bookingId);
+    if(isPending || move)return;
+    const booking = visible.find((b) => b.id === bookingId);
     if (!booking) {
       setError('Shipment could not be found. Please refresh and try again.');
       return;
@@ -77,13 +82,14 @@ export default function DispatchBoard({ bookings }: { bookings: Booking[] }) {
     if (booking.status === status) return;
 
     setError(null);
+    setMove({id:booking.id,status});
     startTransition(async () => {
-      const result = await updateBookingStatus(booking.id, status);
-      if (result?.error) {
-        setError(result.error);
-        return;
-      }
-      router.refresh();
+      try {
+        const result=await updateBookingStatus(booking.id,status);
+        if(result?.error){setMove(null);setError(result.error);return;}
+        router.refresh();
+        setTimeout(()=>setMove(current=>current?.id===booking.id&&current.status===status?null:current),5000);
+      } catch {setMove(null);setError('Dispatch update failed. Please try again.');}
     });
   }
 
@@ -106,7 +112,7 @@ export default function DispatchBoard({ bookings }: { bookings: Booking[] }) {
       <div className="overflow-x-auto pb-2">
         <div className="grid min-w-[1260px] grid-cols-6 gap-3">
           {LANES.map((lane) => {
-            const items = bookings.filter((b) => b.status === lane.status);
+            const items = visible.filter((b) => b.status === lane.status);
             const isDropTarget = dragOverStatus === lane.status;
 
             return (
@@ -140,7 +146,7 @@ export default function DispatchBoard({ bookings }: { bookings: Booking[] }) {
                   {items.map((booking) => (
                     <div
                       key={booking.id}
-                      draggable={!isPending}
+                      draggable={!isPending && !move}
                       onDragStart={(event) => handleDragStart(event, booking.id)}
                       onDragEnd={handleDragEnd}
                       className={`cursor-grab rounded-lg border border-neutral-200 bg-white p-3 shadow-sm select-none active:cursor-grabbing dark:border-neutral-800 dark:bg-neutral-800 ${

@@ -62,24 +62,32 @@ export async function createBooking(formData: FormData) {
   }[] = [];
   try {
     cargoItems = JSON.parse(String(formData.get('cargo_items') || '[]'));
-  } catch {
-    cargoItems = [];
-  }
+  } catch { return {error:'Invalid cargo items.'}; }
+  if (!Array.isArray(cargoItems) || cargoItems.length > 100 || cargoItems.some(it=>!it || typeof it !== 'object' || Array.isArray(it) || Object.values(it).some(v=>typeof v!=='string'))) return {error:'Invalid cargo items.'};
+  cargoItems = cargoItems.filter(it=>Object.values(it).some(v=>v.trim()));
+  if(cargoItems.some(it=>!it.description?.trim())) return {error:'Each cargo item must have a description.'};
+  for(const key of ['declared_value','insurance_amount']){const val=String(formData.get(key)||'0').trim();if(!/^\d{1,12}(\.\d{1,2})?$/.test(val))return {error:'Enter valid monetary amounts.'};}
+  const pickupTime=String(formData.get('pickup_time')||'')||null;
+  const deliveryDate=String(formData.get('delivery_date')||'')||null;
+  const deliveryTime=String(formData.get('delivery_time')||'')||null;
+  if(deliveryTime&&!deliveryDate)return {error:'Select the delivery date.'};
+  if(deliveryDate&&(deliveryDate<pickupDate||deliveryDate===pickupDate&&pickupTime&&deliveryTime&&deliveryTime<pickupTime))return {error:'Delivery cannot be before pickup.'};
 
   const money = await requireInternalOperations(supabase, 'shipments');
   // tracking_no is intentionally omitted: the bookings_set_tracking_no trigger
   // generates it server-side from pickup_date, so it can never be spoofed by the client.
-  const { data: booking, error } = await supabase
-    .from('bookings')
-    .insert({
+  const {data: booking, error} = await supabase.rpc('jaad_create_operations_booking', {
+    p_company: money.companyId, p_booking: {
       customer_name: customerName,
       origin,
       destination,
       type,
       pickup_date: pickupDate,
+      pickup_time: pickupTime,
+      delivery_date: deliveryDate,
+      delivery_time: deliveryTime,
       weight,
       currency: money.currency,
-      company_id: money.companyId,
       declared_value: declaredValue,
       freight_charge: freightCharge,
       sender_name: senderName,
@@ -97,35 +105,9 @@ export async function createBooking(formData: FormData) {
       declared_value_customs: declaredValueCustoms,
       insurance_amount: insuranceAmount,
       freight_terms: freightTerms,
-    })
-    .select('id')
-    .single();
-
-  if (error || !booking) {
-    return { error: error?.message ?? 'Could not create booking' };
-  }
-
-  if (cargoItems.length > 0) {
-    const rows = cargoItems
-      .filter((it) => it.description?.trim())
-      .map((it) => ({
-        company_id: money.companyId,
-        booking_id: booking.id,
-        description: it.description,
-        quantity: it.quantity,
-        gross_weight: it.gross_weight,
-        unit: it.unit,
-        rate_class: it.rate_class,
-        chargeable_weight: it.chargeable_weight,
-      }));
-
-    if (rows.length > 0) {
-      const { error: itemsError } = await supabase.from('booking_cargo_items').insert(rows);
-      if (itemsError) {
-        return { error: itemsError.message };
-      }
-    }
-  }
+    }, p_cargo: cargoItems
+  });
+  if(error || !booking) return {error:error?.message || 'Could not create booking.'};
 
   revalidateShipmentViews();
   return { error: null };
@@ -305,66 +287,14 @@ export async function createManifest(formData: FormData) {
   const route = String(formData.get('route') || '');
   const manifestDate = String(formData.get('manifest_date') || new Date().toISOString().slice(0, 10));
 
-  let bookingIds: string[] = [];
-  try {
-    bookingIds = JSON.parse(String(formData.get('booking_ids') || '[]'));
-  } catch {
-    bookingIds = [];
-  }
-
-  if (bookingIds.length === 0) {
-    return { error: 'Select at least one shipment to include on this manifest.' };
-  }
-
-  if (!Array.isArray(bookingIds) || bookingIds.some(id => typeof id !== 'string')) return { error: 'Invalid booking selection.' };
-  bookingIds = [...new Set(bookingIds)];
-  const { data: owned, error: ownershipError } = await supabase.from('bookings').select('id')
-    .eq('company_id', companyId).in('id', bookingIds);
-  if (ownershipError || owned?.length !== bookingIds.length) return { error: 'Shipment not found in this company.' };
-  const { data: latest } = await supabase
-    .from('manifests')
-    .select('manifest_no')
-    .eq('company_id', companyId).order('manifest_no', { ascending: false })
-    .limit(1);
-
-  let nextNum = 1;
-  const lastNo = latest?.[0]?.manifest_no;
-  if (lastNo) {
-    const match = String(lastNo).match(/(\d+)$/);
-    if (match) nextNum = parseInt(match[1], 10) + 1;
-  }
-
-  const d = new Date(manifestDate);
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const yyyy = d.getFullYear();
-  const manifestNo = `MNF/JAAD/${dd}${mm}/${yyyy}/${String(nextNum).padStart(3, '0')}`;
-
-  const { data: manifest, error } = await supabase
-    .from('manifests')
-    .insert({
-      company_id: companyId,
-      manifest_no: manifestNo,
-      driver_name: driverName,
-      vehicle_number: vehicleNumber,
-      route,
-      manifest_date: manifestDate,
-    })
-    .select('id')
-    .single();
-
-  if (error || !manifest) {
-    return { error: error?.message ?? 'Could not create manifest' };
-  }
-
-  const links = bookingIds.map((id) => ({ company_id: companyId, manifest_id: manifest.id, booking_id: id }));
-  const { error: linkError } = await supabase.from('manifest_bookings').insert(links);
-  if (linkError) {
-    return { error: linkError.message };
-  }
-
+  let bookingIds: string[];
+  try { bookingIds = JSON.parse(String(formData.get('booking_ids') || '[]')); }
+  catch { return {error:'Invalid shipment selection.'}; }
+  if(!Array.isArray(bookingIds)||!bookingIds.length||bookingIds.length>100||bookingIds.some(id=>typeof id!=='string'||!/^[-0-9a-f]{36}$/i.test(id))) return {error:'Select at least one valid shipment.'};
+  const {error} = await supabase.rpc('jaad_create_operations_manifest', {p_company:companyId,p_driver:driverName,p_vehicle:vehicleNumber,p_route:route,p_date:manifestDate,p_booking_ids:[...new Set(bookingIds)]});
+  if(error) return {error:error.message};
   revalidateShipmentViews();
-  return { error: null };
+  return {error:null};
 }
 
 export async function recordProofOfDelivery(formData: FormData) {

@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { printManifest } from '@/components/jaad-operations-fields';
 import Image from 'next/image';
 
 type ManifestBooking = {
@@ -28,6 +29,7 @@ export default function ManifestDetailTrigger({
   bookings: ManifestBooking[];
 }) {
   const [open, setOpen] = useState(false);
+  const printRef=useRef<HTMLDivElement>(null);
 
   return (
     <>
@@ -41,6 +43,7 @@ export default function ManifestDetailTrigger({
           onClick={() => setOpen(false)}
         >
           <div
+            ref={printRef}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-xl overflow-hidden rounded-xl bg-white shadow-2xl"
           >
@@ -49,6 +52,7 @@ export default function ManifestDetailTrigger({
                 <Image src="/logo.png" alt="JAAD Logistics" width={36} height={36} className="rounded" />
                 <div className="text-sm font-bold text-neutral-900">Dispatch manifest</div>
               </div>
+              <button type="button" onClick={()=>printManifest(printRef.current)} className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white">Print manifest</button>
               <button onClick={() => setOpen(false)} className="text-sm text-neutral-400 hover:text-neutral-600">
                 Close
               </button>

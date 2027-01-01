@@ -1,3 +1,4 @@
+import { DriverSafeForm } from '@/components/jaad-operations-fields';
 import { customerOperationsPath } from '@/lib/customer-operations-path';
 import { createClient } from '@/lib/supabase/server';
 import { requireCustomerModule, redirectIfNotCustomerModule } from '@/lib/customer-tenant';
@@ -64,7 +65,7 @@ function AddDriverForm() {
         <div className="flex max-h-[72vh] w-full flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl dark:border-neutral-800 dark:bg-neutral-950">
           <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 px-4 py-2.5 dark:border-neutral-800"><div><h2 className="text-sm font-semibold">Add driver</h2><p className="text-[10px] text-neutral-500">Biodata, identity, documents, next of kin and employment.</p></div><span className="text-xs text-neutral-400">Scroll to complete</span></div>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-            <form action={async (formData: FormData) => { "use server"; const result = await createDriver(formData); if (result?.error) throw new Error(result.error); }} className="space-y-3">
+            <DriverSafeForm action={createDriver} className="space-y-3">
               <section><h3 className={sectionTitle}>Personal details</h3><div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <div className="sm:col-span-2"><label className={labelClass}>Full name *</label><input name="name" required className={inputClass} /></div>
                 <div><label className={labelClass}>Status</label><select name="status" defaultValue="Available" className={inputClass}>{STATUS_OPTIONS.map(s => <option key={s}>{s}</option>)}</select></div>
@@ -79,7 +80,7 @@ function AddDriverForm() {
               <section className={sectionClass}><h3 className={sectionTitle}>Next of kin</h3><div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><div><label className={labelClass}>Name</label><input name="next_of_kin_name" className={inputClass} /></div><div><label className={labelClass}>Relationship</label><input name="next_of_kin_relationship" className={inputClass} /></div><div><label className={labelClass}>Phone</label><input name="next_of_kin_phone" className={inputClass} /></div><div><label className={labelClass}>Address</label><input name="next_of_kin_address" className={inputClass} /></div></div></section>
               <section className={sectionClass}><h3 className={sectionTitle}>Previous employment</h3><div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><div><label className={labelClass}>Previous employer</label><input name="previous_employer" className={inputClass} /></div><div><label className={labelClass}>Employer phone</label><input name="previous_employer_phone" className={inputClass} /></div><div><label className={labelClass}>Start date</label><input name="previous_employment_start" type="date" className={inputClass} /></div><div><label className={labelClass}>End date</label><input name="previous_employment_end" type="date" className={inputClass} /></div><div><label className={labelClass}>Employer address</label><textarea name="previous_employer_address" rows={1} className={inputClass} /></div><div><label className={labelClass}>Emergency / additional notes</label><textarea name="emergency_notes" rows={1} className={inputClass} /></div></div></section>
               <div className="flex justify-end border-t border-neutral-200 pt-3 dark:border-neutral-800"><button type="submit" className="rounded-md bg-red-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-red-700">Add driver</button></div>
-            </form>
+            </DriverSafeForm>
           </div>
         </div>
       </div>

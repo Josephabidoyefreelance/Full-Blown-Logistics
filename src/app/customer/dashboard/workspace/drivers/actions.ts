@@ -86,6 +86,7 @@ export async function createDriver(formData: FormData) {
   const idDocument = fileFrom(formData, 'id_document');
   const licenseDocument = fileFrom(formData, 'license_document');
   const files = [photo, idDocument, licenseDocument].filter(Boolean) as File[];
+  if(files.reduce((n,f)=>n+f.size,0)>3*1024*1024)return {error:"Combined driver documents must be 3 MB or smaller."};
   for (const file of files) {
     if (file.size > 8 * 1024 * 1024) return { error: 'Each uploaded document/photo must be 8MB or smaller.' };
   }

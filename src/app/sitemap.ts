@@ -1,26 +1,6 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL, PUBLIC_INDEX_PATHS } from "@/lib/jaad-public-seo";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://full-blown-logistics.vercel.app"; // TODO: swap to your real domain once connected
-
-  return [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 1,
-    },
-    {
-      url: `${baseUrl}/customer/login`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.6,
-    },
-    {
-      url: `${baseUrl}/customer/signup`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.8,
-    },
-  ];
+  return PUBLIC_INDEX_PATHS.map(path => ({ url: new URL(path, SITE_URL).href }));
 }
