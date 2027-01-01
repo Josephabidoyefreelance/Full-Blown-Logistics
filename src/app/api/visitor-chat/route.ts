@@ -64,6 +64,9 @@ export async function GET(req: NextRequest) {
       return reply({ active: false, resolved: true });
     }
 
+    // The database enforces the 90-second delay and deduplicates replies.
+    const delayed = await db.rpc('jaad_delayed_visitor_kb_v1',{p_token_hash:hashVisitorToken(token)});
+    if (delayed.error) console.error('[VISITOR-KB-DEFERRED]', delayed.error.code);
     const result = await db.rpc(
       'jaad_read_visitor_messages',
       {
@@ -226,26 +229,7 @@ export async function POST(req: NextRequest) {
         return reply({ error: 'Message could not be sent.' }, 409);
       }
 
-      try {
-        const { data: botResult, error: botError } = await db.rpc(
-          'jaad_visitor_kb_reply',
-          {
-            p_token_hash: hashVisitorToken(token),
-            p_message_id: data,
-          }
-        );
-
-        if (botError) {
-          console.error('[VISITOR-KB-REPLY]', {
-            code: botError.code,
-            message: botError.message
-          });
-        } else {
-          console.info('[VISITOR-KB-RESULT]', botResult);
-        }
-      } catch {
-        console.error('[VISITOR-KB-REPLY] Automatic response unavailable.');
-      }
+      // A later authenticated visitor poll processes the reply only when due.
 
       return reply({ messageId: data });
     }

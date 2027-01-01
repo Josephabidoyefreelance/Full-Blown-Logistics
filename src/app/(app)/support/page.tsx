@@ -19,9 +19,11 @@ import EditKbForm from './edit-kb-form';
 export default async function SupportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; kbPage?: string }>;
 }) {
-  const { view = 'tickets' } = await searchParams;
+  const { view = 'tickets', kbPage } = await searchParams;
+  const kbNumber = /^\d{1,5}$/.test(kbPage || '') ? Math.max(1,Number(kbPage)) : 1;
+  const kbStart = (kbNumber - 1) * 100;
   const supabase = await createClient();
 
   // Teams Chat is rendered through a single verified company context.
@@ -42,7 +44,7 @@ export default async function SupportPage({
     ? await supabase.from('tickets').select('id, ticket_no, customer_name, subject, message, priority, status, channel, opened_at, closed_at, chat_id').eq('company_id',ticketScope.companyId).order('opened_at', { ascending: false })
     : null;
   const kb = view === 'kb'
-    ? await supabase.from('kb_articles').select('id, question, answer, is_public').order('created_at', { ascending: false })
+    ? await supabase.from('kb_articles').select('id, question, answer, is_public',{count:'exact'}).order('created_at', { ascending: false }).order('id').range(kbStart,kbStart+99)
     : null;
 
   const chats = view === 'livechat'
@@ -149,10 +151,17 @@ export default async function SupportPage({
 
 
       {view === 'kb' && (
-        <div className="space-y-3">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1">
           <div className="flex justify-end flex-wrap gap-2">
             <KbPdfImportGate />
             <NewKbForm />
+          </div>
+          {kb?.error && <p role="alert" className="text-sm text-red-600">Knowledge base could not be loaded. Please refresh.</p>}
+          <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-500">
+            <span>{kb?.count ?? 0} articles</span>
+            {kbNumber > 1 && <a className="text-red-600 underline" href={`?view=kb&kbPage=${kbNumber-1}`}>Previous page</a>}
+            <span>Page {kbNumber}</span>
+            {kbStart + 100 < (kb?.count ?? 0) && <a className="text-red-600 underline" href={`?view=kb&kbPage=${kbNumber+1}`}>Next page</a>}
           </div>
           {(kb?.data ?? []).map((k) => (
             <div key={k.id} className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">

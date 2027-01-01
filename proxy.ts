@@ -14,6 +14,14 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
+  // Exact anonymous intake routes; their server actions verify Turnstile and scope every insert.
+  if (['GET','HEAD','POST'].includes(request.method) && ['/request-quote','/book-shipment'].includes(pathname)) {
+    const response = NextResponse.next({ request });
+    response.headers.set('Cache-Control', 'private, no-store');
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    return response;
+  }
+
   // Do not expose copied customer ERP APIs before tenant isolation is verified.
   // This also blocks direct HTTP calls that bypass the workspace React layout.
   if (

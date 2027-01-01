@@ -43,7 +43,7 @@ export default async function ShipmentsPage({
   const { data: bookings, error } = await supabase
     .from('bookings')
     .select(
-      'id, tracking_no, customer_name, origin, destination, type, status, pickup_date, pickup_time, delivery_date, delivery_time, declared_value, freight_charge, currency, weight, sender_name, sender_address, sender_email, sender_phone, receiver_name, receiver_address, receiver_phone, vehicle_number, driver_name, driver_phone, checked_by, dispatched_by, declared_value_customs, insurance_amount, freight_terms'
+      'id, tracking_no, customer_name, origin, destination, type, status, pickup_date, pickup_time, delivery_date, delivery_time, declared_value, freight_charge, currency, weight, sender_name, sender_address, sender_email, sender_phone, receiver_name, receiver_address, receiver_phone, vehicle_number, driver_name, driver_phone, checked_by, dispatched_by, declared_value_customs, insurance_amount, freight_terms, sender_phone_2, receiver_phone_2, public_intake_source, requested_service, notes'
     )
     .eq('company_id', companyId)
     .order('pickup_date', { ascending: false });

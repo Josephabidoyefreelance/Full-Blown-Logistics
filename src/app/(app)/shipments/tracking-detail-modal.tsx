@@ -33,6 +33,14 @@ type Booking = {
   sender_address?: string | null;
   sender_email?: string | null;
   sender_phone?: string | null;
+  sender_phone_2?: string | null;
+  receiver_phone_2?: string | null;
+  pickup_time?: string | null;
+  delivery_date?: string | null;
+  delivery_time?: string | null;
+  public_intake_source?: string | null;
+  requested_service?: string | null;
+  notes?: string | null;
   receiver_name?: string | null;
   receiver_address?: string | null;
   receiver_phone?: string | null;
@@ -206,6 +214,14 @@ export default function TrackingDetailTrigger({
               </div>
             </div>
 
+            {booking.public_intake_source && <div className="mb-3 space-y-1 break-words rounded-xl bg-white p-4 text-sm text-neutral-900">
+              <p className="font-semibold">Public booking request · {booking.public_intake_source}</p>
+              <p>Requested service: {booking.requested_service || booking.type}</p>
+              <p>Sender phone 1: {booking.sender_phone || '—'} · Phone 2: {booking.sender_phone_2 || '—'}</p>
+              <p>Receiver phone 1: {booking.receiver_phone || '—'} · Phone 2: {booking.receiver_phone_2 || '—'}</p>
+              <p>Pickup: {booking.pickup_date} {booking.pickup_time || ''} · Delivery: {booking.delivery_date || 'Not specified'} {booking.delivery_time || ''}</p>
+              {booking.notes && <p className="whitespace-pre-wrap">Instructions: {booking.notes}</p>}
+            </div>}
             <div ref={printRef} className="max-h-[75vh] overflow-y-auto rounded-xl bg-white p-8 shadow-2xl">
               {isAir ? (
                 <AirWaybill booking={booking} cargoItems={cargoItems} />

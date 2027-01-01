@@ -344,6 +344,8 @@ export async function readJaadSupport() {
 
   const supabase = await createClient();
 
+  const delayed = await supabase.rpc('jaad_delayed_registered_kb_v1',{p_customer_id:access.customerId,p_company_id:access.companyId});
+  if (delayed.error) console.error('[REGISTERED-KB-DEFERRED]',delayed.error.code);
   const { data, error } = await supabase.rpc(
     'jaad_registered_support_read',
     {

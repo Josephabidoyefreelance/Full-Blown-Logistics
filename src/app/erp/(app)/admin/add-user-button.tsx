@@ -41,7 +41,7 @@ export default function AddUserButton() {
         }
         setOpen(false);
         setFeedbackIsWarning(Boolean(result?.warning));
-        setFeedback(result?.warning || 'User account created successfully.');
+        setFeedback(result?.warning || result?.message || 'User account created successfully.');
         router.refresh();
       } catch {
         setError('The user could not be created. Check your connection and try again.');

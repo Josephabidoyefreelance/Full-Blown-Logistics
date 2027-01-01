@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { requireAdminContext } from '@/lib/admin-security';
 import EditRoleAccess from './edit-role-access';
 import UserStatusSwitch from './user-status-switch';
+import InternalStaffWelcomeButton from '@/components/internal-staff-welcome-button';
+import { resendUserWelcome } from './actions';
 import AddUserButton from './add-user-button';
 import PostAnnouncementButton from './post-announcement-button';
 import DeleteAnnouncementButton from '@/components/delete-announcement-button';
@@ -157,7 +159,7 @@ export default async function AdminPage({
                       <td className="truncate px-4 py-3 text-neutral-600 dark:text-neutral-400" title={user.email ?? ''}>{user.email || '—'}</td>
                       <td className="truncate px-4 py-3 text-neutral-600 dark:text-neutral-400" title={role?.name ?? ''}>{role?.name ?? 'Unassigned'}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-neutral-500 dark:text-neutral-400">{formatDate(user.created_at)}</td>
-                      <td className="px-4 py-3 text-right"><UserStatusSwitch id={user.id} status={user.status} /></td>
+                      <td className="px-4 py-3 text-right"><UserStatusSwitch id={user.id} status={user.status} />{user.status === 'Active' && <InternalStaffWelcomeButton userId={user.id} send={resendUserWelcome} />}</td>
                     </tr>
                   );
                 })}

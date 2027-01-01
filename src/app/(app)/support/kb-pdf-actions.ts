@@ -40,6 +40,8 @@ export async function saveKbPdfArticles(input: unknown): Promise<{ saved: number
   try {
     const db = await authorizedKbImportClient();
     if (!db) return { error: 'Knowledge base import access denied.' };
+    const { data: companyId, error: companyError } = await db.rpc('jaad_current_company_id');
+    if (companyError || typeof companyId !== 'string') return { error: 'Company context unavailable.' };
     const checked = validateFaqDrafts(input);
     if (checked.error !== undefined) return { error: checked.error };
     const drafts = checked.drafts;
@@ -48,7 +50,7 @@ export async function saveKbPdfArticles(input: unknown): Promise<{ saved: number
     // Keyset paging avoids the provider's per-request row limit.
     let last = '';
     for (let page = 0; page < 200; page++) {
-      let query = db.from('kb_articles').select('id,question').order('id').limit(500);
+      let query = db.from('kb_articles').select('id,question').or(`company_id.eq.${companyId},company_id.is.null`).order('id').limit(500);
       if (last) query = query.gt('id', last);
       const { data, error } = await query;
       if (error || !data) return { error: 'Existing articles could not be checked. Nothing was saved.' };
@@ -66,10 +68,11 @@ export async function saveKbPdfArticles(input: unknown): Promise<{ saved: number
     // A single INSERT is atomic; server-controlled publication state and IDs.
     // Never accept ownership, status, publication or extra fields from the client.
     const { error } = await db.from('kb_articles').insert(
-      drafts.map(d => ({ id: importArticleId(d.question), question: d.question, answer: d.answer, is_public: false })),
+      drafts.map(d => ({ id: importArticleId(d.question), question: d.question, answer: d.answer, company_id: companyId, is_public: true })),
     );
     if (error) return { error: 'The articles could not be saved. Refresh the knowledge base before retrying.' };
     revalidatePath('/support');
+    revalidatePath('/erp/support');
     return { saved: drafts.length };
   } catch {
     return { error: 'The import could not be confirmed. Refresh the knowledge base before trying again.' };

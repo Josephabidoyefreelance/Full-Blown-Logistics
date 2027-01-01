@@ -68,7 +68,7 @@ export default function KbPdfImport() {
     try {
       const result = await saveKbPdfArticles(checked.drafts);
       if (result.error !== undefined) { setError(result.error); return; }
-      setSuccess(`${result.saved} FAQ article${result.saved === 1 ? '' : 's'} added as private drafts.`);
+      setSuccess(`${result.saved} FAQ article${result.saved === 1 ? '' : 's'} published successfully.`);
       dialog.current?.close();
       router.refresh();
     } catch {
@@ -89,13 +89,13 @@ export default function KbPdfImport() {
       <dialog ref={dialog} aria-labelledby="kb-pdf-title" onCancel={event => {
         if (busyRef.current) event.preventDefault();
       }} className="m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-3xl overflow-hidden rounded-xl bg-white p-0 text-neutral-900 shadow-xl backdrop:bg-black/50 dark:bg-neutral-900 dark:text-neutral-100">
-        <div className="flex max-h-[90dvh] flex-col">
+        <div className="flex h-[90dvh] min-h-0 flex-col">
           <header className="flex shrink-0 items-center justify-between border-b border-neutral-200 px-5 py-4 dark:border-neutral-800">
             <h2 id="kb-pdf-title" className="text-lg font-semibold">Import FAQ from PDF</h2>
             <button type="button" onClick={close} disabled={!!busy} aria-label="Close import" className="text-xl text-neutral-500 hover:text-red-600 disabled:opacity-50">×</button>
           </header>
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-            <p className="text-sm text-neutral-500 dark:text-neutral-400">Upload a text-based PDF containing questions followed by answers (up to 3 MB, 40 pages, 100 articles). Review the extracted text before adding it. Articles start as private.</p>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+            <p className="text-sm text-neutral-500 dark:text-neutral-400">Upload a text-based PDF containing questions followed by answers (up to 3 MB, 40 pages, 100 articles). Review and edit every extracted question and answer. Confirm once to publish all reviewed articles immediately.</p>
             <div className="rounded-lg border border-dashed border-neutral-300 p-4 dark:border-neutral-700">
               <label htmlFor="kb-faq-pdf" className="mb-2 block text-sm font-medium">FAQ document</label>
               <input ref={inputRef} id="kb-faq-pdf" type="file" accept=".pdf,application/pdf" disabled={!!busy || rows.length > 0}
@@ -129,7 +129,7 @@ export default function KbPdfImport() {
           </div>
           <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-neutral-200 px-5 py-4 dark:border-neutral-800">
             <button type="button" disabled={!!busy} onClick={close} className={secondary}>Cancel</button>
-            <button type="button" disabled={!!busy || !rows.length} onClick={() => void save()} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50">{busy === 'saving' ? 'Saving…' : `Add ${rows.length} article${rows.length === 1 ? '' : 's'}`}</button>
+            <button type="button" disabled={!!busy || !rows.length} onClick={() => void save()} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50">{busy === 'saving' ? 'Saving…' : `Publish ${rows.length} article${rows.length === 1 ? '' : 's'}`}</button>
           </footer>
         </div>
       </dialog>

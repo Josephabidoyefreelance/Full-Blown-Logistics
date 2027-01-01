@@ -42,7 +42,7 @@ export default async function CRMPage({
     supabase
       .from('leads')
       .select(
-        'id, company, contact_name, job_title, email, phone, priority, status, value, currency, assigned_to, source, transport_mode, origin, destination, callback_date'
+        'id, company, contact_name, job_title, email, phone, priority, status, value, currency, assigned_to, source, transport_mode, origin, destination, callback_date, requirements, public_intake_source'
       ).eq('company_id',companyId)
       .order('created_at', { ascending: false }),
     supabase.from('profiles').select('id, full_name').eq('company_id',companyId).order('full_name'),

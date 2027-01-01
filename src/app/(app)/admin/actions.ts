@@ -1,6 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { randomUUID } from 'node:crypto';
+import { createClient as createSessionClient } from '@/lib/supabase/server';
+import { sendInternalStaffWelcome } from '@/lib/security/internal-staff-welcome';
 import { getActorContext, requireAdminContext, writeAuditEvent } from '@/lib/admin-security';
 
 const VALID_MODULES = new Set([
@@ -168,45 +171,42 @@ export async function createUser({
   if (roleError) return { error: 'Unable to verify the selected role.' };
   if (!role) return { error: 'The selected role does not exist. Refresh the page and choose an available role.' };
 
+  if (!['Staff','Manager','Super Admin'].includes(cleanRoleName)) return {error:'Select an internal staff role.'};
+
   const { data: authData, error: authError } = await access.context.admin.auth.admin.createUser({
     email: cleanEmail,
     password: cleanPassword,
     email_confirm: true,
     user_metadata: { full_name: cleanName },
-  });
-
-  if (authError || !authData.user) {
-    return { error: authError?.message ?? 'Supabase did not return the newly created user.' };
-  }
-
-  const { error: profileError } = await access.context.admin.from('profiles').upsert({
-    id: authData.user.id,
-    full_name: cleanName,
-    email: cleanEmail,
-    status: 'Active',
-    role_id: role.id,
-  });
-
-  if (profileError) {
-    await access.context.admin.auth.admin.deleteUser(authData.user.id);
-    return { error: `The profile could not be created, so the new authentication account was removed. ${profileError.message}` };
-  }
-
-  const warning = await writeAuditEvent(access.context, {
-    action: 'User created',
-    entityType: 'user',
-    entityId: authData.user.id,
-    details: {
-      summary: `Created ${cleanName} (${cleanEmail}) with the ${role.name} role.`,
-      email: cleanEmail,
-      roleName: role.name,
-      status: 'Active',
+    app_metadata: {
+      jaad_staff_creator_v1: access.context.actor.id,
+      jaad_staff_role_v1: role.id,
+      jaad_staff_nonce_v1: randomUUID(),
     },
   });
-
+  // A retry may finish our own previously interrupted creation, but never
+  // promotes an arbitrary registered customer or resets an existing password.
+  if (authError && !['email_exists','user_already_exists'].includes(authError.code ?? '')) {
+    return {error:authError.message};
+  }
+  if (!authError && !authData.user) return {error:'Authentication creation could not be confirmed.'};
+  const session = await createSessionClient();
+  const enrolled = await session.rpc('jaad_complete_internal_staff_v1',{
+    p_email: cleanEmail,p_name: cleanName,p_role: role.id,
+  });
+  if (enrolled.error || typeof enrolled.data !== 'string' || (!authError && authData.user?.id !== enrolled.data)) {
+    return {error:'Staff enrollment could not be confirmed. If this was an interrupted creation, retry using the original email and role. Existing accounts are not modified.'};
+  }
   revalidatePath('/admin');
-  return auditWarning(warning);
+  revalidatePath('/erp/admin');
+  const mail = await sendInternalStaffWelcome(enrolled.data);
+  return {error:null,message:mail.message || 'User account created successfully.',warning:mail.error ? 'User account is active. '+mail.error : mail.warning};
 }
+
+export async function resendUserWelcome(userId:string): Promise<ActionResult> {
+  return sendInternalStaffWelcome(userId);
+}
+
 
 export async function postAnnouncement({
   title,

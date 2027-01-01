@@ -17,6 +17,8 @@ type Lead = {
   email?: string | null;
   phone?: string | null;
   source?: string | null;
+  public_intake_source?: string | null;
+  requirements?: string | null;
   priority: string;
   status: string;
   transport_mode?: string | null;
@@ -184,7 +186,7 @@ export default function LeadDetailTrigger({ lead, staff, currency }: { lead: Lea
                   <Field label="Job title" value={lead.job_title || '—'} />
                   <Field label="Email" value={lead.email || '—'} />
                   <Field label="Phone" value={lead.phone || '—'} />
-                  <Field label="Source" value={lead.source || '—'} />
+                  <Field label="Source" value={lead.public_intake_source ? `Public link: ${lead.public_intake_source}` : lead.source || '—'} />
 
                   <div>
                     <dt className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400 dark:text-neutral-500">
@@ -207,6 +209,7 @@ export default function LeadDetailTrigger({ lead, staff, currency }: { lead: Lea
                   <Field label="Transport mode" value={lead.transport_mode || '—'} />
                   <Field label="Origin" value={lead.origin || '—'} />
                   <Field label="Destination" value={lead.destination || '—'} />
+                  {lead.public_intake_source && lead.requirements && <div className="col-span-2 whitespace-pre-wrap break-words"><Field label="Customer requirements" value={lead.requirements} /></div>}
 
                   <div>
                     <dt className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400 dark:text-neutral-500">
