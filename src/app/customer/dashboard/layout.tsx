@@ -38,6 +38,7 @@ const GROUPS: Group[] = [
    {label:'Clock Tracker',href:'/customer/dashboard/workspace/clock-tracker',icon:'clock'},
    {label:'Calendar',href:'/customer/dashboard/workspace/calendar',icon:'calendar'},
    {label:'AI Assistant',href:'/customer/dashboard/workspace/ai-chat',icon:'ai'},
+   {label:'Automation',href:'/customer/dashboard/workspace/automation',icon:'clock'},
    {label:'Reports',href:'/customer/dashboard/workspace/reports',icon:'reports'},
  ]},
 ];

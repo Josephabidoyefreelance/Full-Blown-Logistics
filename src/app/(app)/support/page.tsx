@@ -19,9 +19,9 @@ import EditKbForm from './edit-kb-form';
 export default async function SupportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; kbPage?: string }>;
+  searchParams: Promise<{ view?: string; kbPage?: string; ticket?: string }>;
 }) {
-  const { view = 'tickets', kbPage } = await searchParams;
+  const { view = 'tickets', kbPage, ticket } = await searchParams;
   const kbNumber = /^\d{1,5}$/.test(kbPage || '') ? Math.max(1,Number(kbPage)) : 1;
   const kbStart = (kbNumber - 1) * 100;
   const supabase = await createClient();
@@ -40,6 +40,15 @@ export default async function SupportPage({
 
   const ticketScope = view === 'tickets' ? await workspaceScope('internal','support') : null;
   if (view === 'tickets' && !ticketScope) return <p role='alert'>Ticket access denied.</p>;
+  if(view==='tickets' && ticketScope && ticket){
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ticket))return <p role="alert">Invalid ticket.</p>;
+    const result=await supabase.from('tickets').select('id,ticket_no,customer_name,subject,message,priority,status,channel,opened_at,closed_at,chat_id,jaad_assigned_staff_id').eq('company_id',ticketScope.companyId).eq('id',ticket).maybeSingle();
+    if(result.error||!result.data)return <p role="alert">Ticket not available.</p>;
+    const assigned=result.data.jaad_assigned_staff_id;
+    const staff=assigned && assigned!==ticketScope.userId ? await supabase.rpc('jaad_team_chat_directory',{p_company_id:ticketScope.companyId,p_search:assigned,p_offset:0}) : null;
+    const label=assigned===ticketScope.userId?'You':staff?.data?.find((m:{user_id:string})=>m.user_id===assigned)?.display_name;
+    return <section className="space-y-4"><a href="/support?view=tickets" className="text-sm text-red-600">Back to tickets</a><h1 className="text-xl font-semibold">Ticket {result.data.ticket_no}</h1><div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"><h2 className="font-semibold">{result.data.subject}</h2><p className="mt-1 text-sm text-neutral-500">Assigned to: {assigned?(label||'Staff member'): 'Unassigned'}</p><p className="mt-3 whitespace-pre-wrap break-words text-sm">{result.data.message}</p></div><OpenTicketTable rows={[result.data]}/></section>;
+  }
   const tickets = view === 'tickets' && ticketScope
     ? await supabase.from('tickets').select('id, ticket_no, customer_name, subject, message, priority, status, channel, opened_at, closed_at, chat_id').eq('company_id',ticketScope.companyId).order('opened_at', { ascending: false })
     : null;
@@ -47,20 +56,13 @@ export default async function SupportPage({
     ? await supabase.from('kb_articles').select('id, question, answer, is_public',{count:'exact'}).order('created_at', { ascending: false }).order('id').range(kbStart,kbStart+99)
     : null;
 
-  const chats = view === 'livechat'
-    ? await supabase.from('live_chats').select('id, customer_name, customer_email, customer_phone, status').order('created_at', { ascending: false })
-    : null;
-  const chatMessages = view === 'livechat'
-    ? await supabase.from('live_chat_messages').select('id, chat_id, sender, message, created_at').order('created_at', { ascending: true })
-    : null;
-
-  const publicVisitors = view === 'livechat'
-    ? await readPublicVisitorChats()
-    : { chats: [], messages: [] };
-
-  const registered = view === 'livechat'
-    ? await readRegisteredSupportInbox()
-    : { chats: [], messages: [] };
+  const [chats,chatMessages,publicVisitors,registered] = view === 'livechat'
+    ? await Promise.all([
+      supabase.from('live_chats').select('id, customer_name, customer_email, customer_phone, status').order('created_at', { ascending: false }),
+      supabase.from('live_chat_messages').select('id, chat_id, sender, message, created_at').order('created_at', { ascending: true }),
+      readPublicVisitorChats(),
+      readRegisteredSupportInbox(),
+    ]) : [null,null,{ chats: [] as never[], messages: [] as never[] },{ chats: [] as never[], messages: [] as never[] }] as const;
 
   const emails = view === 'email'
     ? await supabase.from('support_emails').select('id, to_address, from_address, subject, body, status, direction, read, created_at, scheduled_at, attachments').order('created_at', { ascending: false })

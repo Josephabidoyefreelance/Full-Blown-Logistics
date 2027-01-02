@@ -1,4 +1,6 @@
 'use client';
+import { showNotice } from '@/lib/jaad-dialog';
+
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
@@ -143,7 +145,7 @@ export default function ChatWidget() {
       .insert({ chat_id: chatId, sender: 'customer', message: text });
 
     setSending(false);
-    if (error) { alert('Message could not be sent, please try again.'); return; }
+    if (error) { showNotice('Message could not be sent, please try again.'); return; }
 
     // Reply from the existing FAQ knowledge base when a clear keyword match exists.
     const { data: articles } = await supabase.from('kb_articles').select('question,answer');
@@ -169,7 +171,7 @@ export default function ChatWidget() {
 
     if (uploadError) {
       setUploading(false);
-      alert('File could not be uploaded, please try again.');
+      showNotice('File could not be uploaded, please try again.');
       e.target.value = '';
       return;
     }
@@ -182,7 +184,7 @@ export default function ChatWidget() {
 
     setUploading(false);
     e.target.value = '';
-    if (msgError) alert('File uploaded, but could not attach it to the chat.');
+    if (msgError) showNotice('File uploaded, but could not attach it to the chat.');
   }
 
   return (

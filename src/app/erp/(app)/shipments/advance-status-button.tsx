@@ -1,4 +1,6 @@
 'use client';
+import { showNotice } from '@/lib/jaad-dialog';
+
 
 import { useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -13,7 +15,7 @@ export default function AdvanceStatusButton({ id, nextStatus }: { id: string; ne
       onClick={() => startTransition(async () => {
         const result = await updateBookingStatus(id, nextStatus);
         if (result?.error) {
-          window.alert(result.error);
+          showNotice(result.error);
           return;
         }
         router.refresh();

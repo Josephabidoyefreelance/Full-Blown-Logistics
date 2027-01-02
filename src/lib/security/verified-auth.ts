@@ -36,8 +36,8 @@ export async function beginVerifiedChallenge(
   portal: AuthPortal,
   userId: string,
   passwordSessionId: string,
+  challenge = randomBytes(32).toString('hex'),
 ): Promise<string> {
-  const challenge = randomBytes(32).toString('hex');
 
   const rpc = portal === 'admin'
     ? 'jaad_begin_admin_verified_login'

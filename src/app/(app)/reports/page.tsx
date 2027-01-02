@@ -1,4 +1,6 @@
 'use client';
+import { showNotice } from '@/lib/jaad-dialog';
+
 
 import { useMemo, useState } from 'react';
 
@@ -73,7 +75,7 @@ export default function ReportsPage() {
         frame.contentWindow?.print();
       } catch (error) {
         console.error('Print report failed:', error);
-        window.alert('Print report failed because the API did not return printable HTML. Install the matching API route from the fix ZIP.');
+        showNotice('Print report failed because the API did not return printable HTML. Install the matching API route from the fix ZIP.');
         frame.remove();
         return;
       }
@@ -81,7 +83,7 @@ export default function ReportsPage() {
     };
     frame.onerror = () => {
       frame.remove();
-      window.alert('Could not load the report for printing. Check the report API route.');
+      showNotice('Could not load the report for printing. Check the report API route.');
     };
     document.body.appendChild(frame);
   }

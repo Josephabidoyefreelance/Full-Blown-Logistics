@@ -1,4 +1,5 @@
 'use client';
+import { InternalDocumentHeader, InternalDocumentFooter } from "@/components/jaad-internal-document-brand";
 import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useState } from 'react';
@@ -39,11 +40,8 @@ export default function PayslipModal({
           `}</style>
 
           <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white dark:bg-neutral-900">
-            <div id="payslip-print-area" className="finance-print-area">
-              <div className="flex w-full items-center justify-between bg-black px-6 py-5 text-white [print-color-adjust:exact] [-webkit-print-color-adjust:exact]">
-                <img src="/logo.png" alt="JAAD Logistics" className="h-16 w-auto max-w-[220px] object-contain" />
-                <button type="button" aria-label="Close payslip" onClick={() => setOpen(false)} className="rounded p-2 text-white print:hidden">✕</button>
-              </div>
+            <div id="payslip-print-area" className="finance-print-area bg-white text-neutral-900">
+              <InternalDocumentHeader title="Payslip"><button type="button" aria-label="Close payslip" onClick={() => setOpen(false)} className="rounded p-2 text-white print:hidden">✕</button></InternalDocumentHeader>
               <div className="p-6">
               <h3 className="mb-2 text-lg font-bold text-neutral-900">Payslip</h3>
               <div className="mb-4 text-xs text-neutral-600">Lagos State, Nigeria · +234-707-568-8573</div>
@@ -89,6 +87,7 @@ export default function PayslipModal({
 
               <div className="mt-4 text-xs text-neutral-400">Date: {today}</div>
               </div>
+            <InternalDocumentFooter />
             </div>
 
             <div className="flex justify-end gap-2 border-t border-neutral-200 px-5 py-4 dark:border-neutral-800">

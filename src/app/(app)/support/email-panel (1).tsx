@@ -1,4 +1,6 @@
 'use client';
+import { requestText } from '@/lib/jaad-dialog';
+
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -167,8 +169,13 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
     document.execCommand(command, false, value);
   }
 
-  function insertLink() {
-    const url = window.prompt('Link URL');
+  async function insertLink() {
+    const selected=window.getSelection();
+    const range=selected?.rangeCount ? selected.getRangeAt(0).cloneRange() : null;
+    const url = await requestText('Link URL');
+    if (url && range && range.commonAncestorContainer.isConnected) {
+      const next=window.getSelection(); next?.removeAllRanges(); next?.addRange(range);
+    }
     if (url) exec('createLink', url);
   }
 

@@ -303,13 +303,19 @@ export default async function SubscriptionReview({
                           <p>Payment history unavailable.</p>
                         ) : history.length ? (
                           history.map(p => (
-                            <div key={p.reference}
-                              className="rounded border p-2">
-                              <p>{money(Number(p.amount_kobo))}</p>
-                              <p>{date(p.paid_at)}</p>
-                              <p>{p.payment_provider}</p>
-                              <p className="break-all">{p.reference}</p>
-                            </div>
+                            <section key={p.reference} className="jaad-subscription-receipt rounded-xl border border-neutral-200 bg-white p-4 text-neutral-900">
+                              <div className="jaad-receipt-heading">
+                                <span>Subscription payment receipt</span>
+                                <strong>{money(Number(p.amount_kobo))}</strong>
+                                <span className="jaad-receipt-confirmed">Confirmed payment</span>
+                                <small>{date(p.paid_at)}</small>
+                              </div>
+                              <dl className="jaad-receipt-details">
+                                <dt>Customer</dt><dd>{company?.name || 'Customer company'}</dd>
+                                <dt>Payment provider</dt><dd>{p.payment_provider}</dd>
+                                <dt>Payment reference</dt><dd>{p.reference}</dd>
+                              </dl>
+                            </section>
                           ))
                         ) : (
                           <p>No confirmed payment in loaded records.</p>

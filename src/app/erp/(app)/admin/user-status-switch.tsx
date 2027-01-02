@@ -1,4 +1,6 @@
 'use client';
+import { requestConfirmation } from '@/lib/jaad-dialog';
+
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -12,9 +14,9 @@ export default function UserStatusSwitch({ id, status }: { id: string; status: s
   const isSuspended = String(status).toLowerCase() === 'suspended';
   const isActive = String(status).toLowerCase() === 'active';
 
-  function toggle() {
+  async function toggle() {
     const next = isSuspended ? 'Active' : 'Suspended';
-    const ok = window.confirm(next === 'Suspended'
+    const ok = await requestConfirmation(next === 'Suspended'
       ? 'Suspend this user? They will be blocked from starting new sessions.'
       : 'Reactivate this user account?');
     if (!ok) return;

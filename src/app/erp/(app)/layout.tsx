@@ -45,7 +45,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? NAV
     : NAV.map((group) => ({
         ...group,
-        items: group.items.filter((it) => it.key === 'clock' || permittedModules.includes(it.key) || (it.key === 'ai-chat' && permittedModules.includes('ai'))),
+        items: group.items.filter((it) => it.key === 'clock' || permittedModules.includes(it.key) || (it.key === 'ai-chat' && permittedModules.includes('ai')) || (it.key === 'automation' && (permittedModules.includes('finance') || permittedModules.includes('shipments')))),
       })).filter((group) => group.items.length > 0);
 
   return (

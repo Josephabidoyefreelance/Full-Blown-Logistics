@@ -1,9 +1,10 @@
 'use server';
+import { sanitizeSupportRaster } from '@/lib/security/support-raster-sanitizer';
 
 import { requireCustomerModule } from '@/lib/customer-tenant';
 import {createClient} from '@/lib/supabase/server'; import {revalidatePath} from 'next/cache';
 const LEAVE_STAGES=['Pending','Awaiting Approval','Approved','Declined']; const BUCKET='employee-documents'; const PUBLIC_BUCKET='employee-public';
-async function uploadFile(supabase:any,file:File|undefined,folder:string){if(!file||file.size===0)return null;if(file.size>8*1024*1024)throw new Error('Files must be 8MB or smaller.');const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const path=`${folder}/${crypto.randomUUID()}-${safe}`;const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});if(error)throw new Error(error.message);return path;}
+async function uploadFile(supabase:any,file:File|undefined,folder:string){if(!file||file.size===0)return null;if(folder.endsWith('/passport')){const max=3*1024*1024;if(file.size>max)throw new Error('Employee photograph must be 3 MB or smaller.');let raster:Buffer;try{raster=await sanitizeSupportRaster(Buffer.from(await file.arrayBuffer()),file.type,max);}catch{throw new Error('Please upload a valid PNG, JPEG or WebP photograph.');}const extension=file.type==='image/jpeg'?'jpg':file.type==='image/png'?'png':'webp';const path=`${folder}/${crypto.randomUUID()}.${extension}`;const {error}=await supabase.storage.from(BUCKET).upload(path,raster,{upsert:false,contentType:file.type});if(error)throw new Error(error.message);return path;}if(file.size>8*1024*1024)throw new Error('Files must be 8MB or smaller.');const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const path=`${folder}/${crypto.randomUUID()}-${safe}`;const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});if(error)throw new Error(error.message);return path;}
 export async function updateApplicantStage(_id:string,_stage:string){
   return {error:'Recruitment is restricted to JAAD administration.'};
 }

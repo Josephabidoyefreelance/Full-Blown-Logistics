@@ -1,4 +1,6 @@
 'use client';
+import { showNotice } from '@/lib/jaad-dialog';
+
 
 import { useState, useTransition } from 'react';
 import { updateDriverCategoryRating, type RatingColumn } from './actions';
@@ -14,7 +16,7 @@ export default function StarRating({ id, column, value }: { id: string; column: 
           setCurrent(star);
           startTransition(async () => {
             const result = await updateDriverCategoryRating(id, column, star);
-            if (result?.error) { setCurrent(previous); window.alert(result.error); }
+            if (result?.error) { setCurrent(previous); showNotice(result.error); }
           });
         }} className={`text-sm leading-none ${star <= current ? 'text-amber-500' : 'text-neutral-300 dark:text-neutral-700'}`} aria-label={`Rate ${star} of 5`}>★</button>
       ))}

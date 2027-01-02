@@ -1,4 +1,5 @@
 'use client';
+import { InternalDocumentHeader, InternalDocumentFooter } from "@/components/jaad-internal-document-brand";
 import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useState } from 'react';
@@ -57,11 +58,8 @@ export default function QuotationModal({ currency, savedTaxRate, savedTaxAmount,
               </button>
             </div>
 
-            <div className="finance-print-area p-6">
-              <div className="mb-6 flex items-center justify-between gap-6 bg-black px-6 py-5 [print-color-adjust:exact] [-webkit-print-color-adjust:exact]">
-                <img src="/logo.png" alt="JAAD Logistics" className="h-16 w-auto max-w-[220px] object-contain" />
-                <div className="text-right text-xs text-white"><div>Lagos State, Nigeria</div><div>+234-707-568-8573</div><div>support@jaadlogistics.com</div></div>
-              </div>
+            <div className="finance-print-area bg-white text-neutral-900 p-6">
+              <InternalDocumentHeader title="Quotation"></InternalDocumentHeader>
 
               <h3 className="mb-4 text-lg font-bold text-neutral-900">Quotation</h3>
 
@@ -121,6 +119,7 @@ export default function QuotationModal({ currency, savedTaxRate, savedTaxAmount,
               </div>
 
               <div className="mt-4 text-xs text-neutral-400">Date: {today}</div>
+            <InternalDocumentFooter />
             </div>
 
             <div className="flex justify-end gap-2 border-t border-neutral-200 px-5 py-4 dark:border-neutral-800">

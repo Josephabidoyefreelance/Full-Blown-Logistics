@@ -1,5 +1,6 @@
 'use server';
 
+import { internalTicketDirectory, prepareTicketAssignment, notifyTicketAssignment } from '@/lib/security/internal-ticket-assignment';
 import { workspaceScope } from '@/lib/jaad-workspace-scope';
 import { transmitSupportEmail } from '@/lib/security/support-email-send';
 import { transmitSupportSms } from '@/lib/security/support-sms-send';
@@ -374,6 +375,8 @@ async function nextTicketNo(supabase: Awaited<ReturnType<typeof createClient>>) 
   return `TCK-${maxNum + 1}`;
 }
 
+export async function listTicketAssignees(){ return internalTicketDirectory(); }
+
 export async function createTicket(formData: FormData) {
   const scope = await workspaceScope('internal', 'support');
   if (!scope) return { error: 'Unauthorized.' };
@@ -396,10 +399,15 @@ export async function createTicket(formData: FormData) {
     return { error: 'Invalid conversation reference.' };
   }
 
+  const assigned = await prepareTicketAssignment(scope,String(formData.get('assignee_id')??'').trim());
+  if(assigned.error)return {error:assigned.error};
+  const ticketId = crypto.randomUUID();
   const ticket_no = 'TCK-' + crypto.randomUUID().replace(/-/g, '').slice(0, 16).toUpperCase();
 
   const { error } = await supabase.from('tickets').insert({
     company_id: scope.companyId,
+    id: ticketId,
+    ...(assigned.id ? {jaad_assigned_staff_id:assigned.id} : {}),
     ...(chat_id ? { chat_id } : {}),
     ticket_no,
     customer_name,
@@ -413,7 +421,8 @@ export async function createTicket(formData: FormData) {
 
   if (error) { console.error("Ticket creation failed",error.code); return {error:"Ticket could not be created. Please check the inputs and try again."}; }
   revalidatePath('/support');
-  return { error: null };
+  const warning = assigned.id && assigned.thread ? await notifyTicketAssignment(scope,assigned.id,assigned.thread,ticketId,ticket_no).catch(()=> 'Ticket saved and assigned, but notification was not confirmed.') : null;
+  return { error: null, warning };
 }
 
 // ---------- Team chat ----------

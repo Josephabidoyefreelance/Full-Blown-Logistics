@@ -34,7 +34,7 @@ export default function SubscriptionModal({
     }
 
     doc.open();
-    doc.write('<!doctype html><html><head><title>Subscription record</title><style>body{font:14px Arial,sans-serif;padding:28px;color:#111}header{background:#000;color:#fff;padding:20px}p{margin:8px 0;overflow-wrap:anywhere}h1{font-size:22px}div{break-inside:auto}@page{margin:15mm}</style></head><body></body></html>');
+    doc.write('<!doctype html><html><head><title>Subscription record</title><style>body{font:14px Arial,sans-serif;padding:28px;color:#111}header{background:#000;color:#fff;padding:20px;border-bottom:3px solid #e30613;print-color-adjust:exact;-webkit-print-color-adjust:exact}p{margin:8px 0;overflow-wrap:anywhere}h1{font-size:22px}div{break-inside:auto}.jaad-subscription-receipt{border:1px solid #ddd;border-radius:12px;padding:16px;margin:12px 0;break-inside:avoid}.jaad-receipt-heading{text-align:center;border-bottom:1px dashed #ccc;padding:10px 0 18px;display:grid;gap:7px}.jaad-receipt-heading strong{font-size:28px;color:#111}.jaad-receipt-confirmed{color:#147a48;font-weight:bold}.jaad-receipt-details{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:18px}.jaad-receipt-details dd{text-align:right;overflow-wrap:anywhere;margin:0}.jaad-receipt-footer{border-top:2px solid #e30613;text-align:center;padding:12px;font-size:11px}@page{margin:15mm}</style></head><body></body></html>');
     doc.close();
 
     const header = doc.createElement('header');
@@ -63,6 +63,10 @@ export default function SubscriptionModal({
     doc.body.appendChild(printed);
 
     doc.body.appendChild(doc.importNode(body, true));
+    const footer = doc.createElement('footer');
+    footer.className = 'jaad-receipt-footer';
+    footer.textContent = 'JAAD Logistics | www.jaadlogistics.com | support@jaadlogistics.com | +234 707 568 8573';
+    doc.body.appendChild(footer);
 
     win.addEventListener('afterprint', () => frame.remove(), {once:true});
     const print = () => {
@@ -125,7 +129,7 @@ export default function SubscriptionModal({
 <button
     type="button"
     onClick={printDetails}
-    className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white"
+    className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white"
 >
     Print data
 </button>

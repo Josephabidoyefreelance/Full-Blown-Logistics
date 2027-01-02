@@ -1,4 +1,6 @@
 'use client';
+import { showNotice } from '@/lib/jaad-dialog';
+
 
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -40,7 +42,7 @@ function TicketSelect({
       const result = await updateTicket(id, field, nextValue);
       if (result?.error) {
         setSelected(previousValue);
-        window.alert(`Ticket ${field} could not be updated: ${result.error}`);
+        showNotice(`Ticket ${field} could not be updated: ${result.error}`);
         return;
       }
       router.refresh();

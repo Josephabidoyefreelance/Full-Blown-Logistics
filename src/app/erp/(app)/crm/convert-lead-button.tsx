@@ -1,4 +1,6 @@
 'use client';
+import { requestConfirmation } from '@/lib/jaad-dialog';
+
 
 import { useState, useTransition } from 'react';
 import { convertLeadToCustomer } from './actions';
@@ -7,8 +9,8 @@ export default function ConvertLeadButton({ id, company }: { id: string; company
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  function handleClick() {
-    if (!confirm(`Convert "${company}" to a customer? This moves it out of Leads.`)) return;
+  async function handleClick() {
+    if (!await requestConfirmation(`Convert "${company}" to a customer? This moves it out of Leads.`)) return;
     setError(null);
     startTransition(async () => {
       const res = await convertLeadToCustomer(id);

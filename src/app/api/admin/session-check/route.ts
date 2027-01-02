@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
       return reply('Unable to read administrator permissions.', 500);
     }
     if (!profile || profile.status !== 'Active' || !profile.role_id) {
-      return reply('This account does not have active JAAD Super Admin access.', 403);
+      return reply('This account does not have active JAAD staff access.', 403);
     }
 
     const { data: role, error: roleError } = await admin
@@ -79,9 +79,10 @@ export async function POST(request: NextRequest) {
       console.error('JAAD session-check: role lookup failed', roleError.message);
       return reply('Unable to read administrator role.', 500);
     }
-    if (role?.name?.trim().toLowerCase() !== 'super admin') {
-      return reply('This account does not have active JAAD Super Admin access.', 403);
-    }
+    const company = await verifiedClient.rpc('jaad_current_company_id');
+    if (!role?.name || company.error || typeof company.data !== 'string' || authData.user.app_metadata?.jaad_must_change_password_v1 === true) return reply('Active internal account required.',403);
+    const internal = await verifiedClient.rpc('jaad_stage10_internal_scope',{p_company:company.data});
+    if (internal.error || internal.data !== true) return reply('Active internal account required.',403);
 
     return NextResponse.json({ authorized: true }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {

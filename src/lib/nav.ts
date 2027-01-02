@@ -14,6 +14,7 @@ export type ModuleKey =
   | 'clock'
   | 'calendar'
   | 'ai-chat'
+  | 'automation'
   | 'admin';
 
 export type NavChild = { key: string; label: string; href: string; icon: string; color: string };
@@ -68,6 +69,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
       { key: 'clock', label: 'Clock Tracker', href: '/clock-tracker', icon: 'clock', color: '#f59e0b' },
       { key: 'calendar', label: 'Calendar', href: '/calendar', icon: 'calendar', color: '#8b5cf6' },
       { key: 'ai-chat', label: 'AI Assistant', href: '/ai-chat', icon: 'bot', color: '#0ea5e9' },
+      { key: 'automation', label: 'Automation', href: '/automation', icon: 'clock', color: '#22c55e' },
     ],
   },
   { section: 'System', items: [{ key: 'admin', label: 'Administration', href: '/admin', icon: 'shield', color: '#64748b' }] },

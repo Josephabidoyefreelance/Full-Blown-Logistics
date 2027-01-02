@@ -1,10 +1,18 @@
 'use client';
 
 import { useRef, useState, useTransition } from 'react';
-import { createTicket } from './actions';
+import { createTicket, listTicketAssignees } from './actions';
 
 export default function NewTicketForm({ triggerLabel = "+ New ticket", customerName = "", initialChannel = "Email", chatId }: { triggerLabel?: string; customerName?: string; initialChannel?: string; chatId?: string } = {}) {
   const [open, setOpen] = useState(false);
+  const [members,setMembers]=useState<{id:string;name:string}[]>([]);
+  const [staffLoading,setStaffLoading]=useState(false);
+  const [staffError,setStaffError]=useState('');
+  const [notice,setNotice]=useState('');
+  function openForm(){
+    setOpen(true);setNotice('');setStaffLoading(true);setStaffError('');setMembers([]);
+    void listTicketAssignees().then(r=>{setMembers(r.members);setStaffError(r.error||'');}).catch(()=>setStaffError('Staff list unavailable.')).finally(()=>setStaffLoading(false));
+  }
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -12,12 +20,13 @@ export default function NewTicketForm({ triggerLabel = "+ New ticket", customerN
   return (
     <>
       <button
-        onClick={() => setOpen(true)}
+        onClick={openForm}
         className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
       >
         {triggerLabel}
       </button>
 
+      {notice && <p role="status" className="text-xs text-amber-600">{notice}</p>}
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 px-4 py-6">
           <div className="my-auto max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 dark:bg-neutral-900">
@@ -46,6 +55,7 @@ export default function NewTicketForm({ triggerLabel = "+ New ticket", customerN
                     setError(res.error);
                     return;
                   }
+                  if(res?.warning)setNotice(res.warning);
                   formRef.current?.reset();
                   setOpen(false);
                 });
@@ -114,6 +124,15 @@ export default function NewTicketForm({ triggerLabel = "+ New ticket", customerN
                 </div>
               </div>
 
+              <div>
+                <label className="mb-1 block text-xs font-medium text-neutral-500">Assign to staff (optional)</label>
+                <select name="assignee_id" disabled={staffLoading || Boolean(staffError)} className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
+                  <option value="">Unassigned</option>
+                  {members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+                {staffLoading && <p className="text-xs text-neutral-500">Loading staff…</p>}
+                {staffError && <p className="text-xs text-amber-600">{staffError} You can still create an unassigned ticket.</p>}
+              </div>
               <button
                 type="submit"
                 disabled={isPending}

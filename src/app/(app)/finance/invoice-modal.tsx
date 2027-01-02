@@ -1,4 +1,5 @@
 'use client';
+import { InternalDocumentHeader, InternalDocumentFooter } from "@/components/jaad-internal-document-brand";
 
 import { useState } from 'react';
 import SharedInvoiceLines from '@/components/shared-invoice-lines';
@@ -72,12 +73,8 @@ export default function InvoiceModal({
               </button>
             </div>
 
-            <div className="finance-print-area">
-              <div className="flex items-center justify-between gap-6 bg-black px-6 py-5 [print-color-adjust:exact] [-webkit-print-color-adjust:exact]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/logo.png" alt="JAAD Logistics" className="h-16 w-auto max-w-[220px] object-contain" />
-                <div className="text-xl font-bold tracking-wide text-white">INVOICE</div>
-              </div>
+            <div className="finance-print-area bg-white text-neutral-900">
+              <InternalDocumentHeader title="Invoice"></InternalDocumentHeader>
 
               <div className="p-6">
                 <div className="mb-6 flex items-start justify-between text-sm">
@@ -133,6 +130,7 @@ export default function InvoiceModal({
                   </div>
                 </div>
               </div>
+            <InternalDocumentFooter />
             </div>
 
             <div className="flex justify-end gap-2 border-t border-neutral-200 px-5 py-4 dark:border-neutral-800">

@@ -1,5 +1,7 @@
 import { workspaceScope } from '@/lib/jaad-workspace-scope';
 import ClockButton from './clock-button';
+import InternalStaffClockRoster from '@/components/internal-staff-clock-roster';
+import { listInternalStaffClock } from '@/lib/security/internal-staff-clock-actions';
 import LiveWorkTime from './live-work-time';
 
 export const dynamic = 'force-dynamic';
@@ -51,6 +53,7 @@ export default async function ClockTrackerPage() {
     .order('clock_in', { ascending: true })
     .limit(5000)]);
 
+  const roster = await listInternalStaffClock();
   const isClockedIn = Boolean(activeEntry);
   const staffName = profile?.full_name || user?.email || 'Staff member';
   const entries = allEntries ?? [];
@@ -125,6 +128,7 @@ export default async function ClockTrackerPage() {
         </div>
       </section>
 
+      {roster !== null && <InternalStaffClockRoster initial={roster} />}
       <section className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">My Time Report</h2>

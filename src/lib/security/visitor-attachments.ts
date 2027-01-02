@@ -1,4 +1,5 @@
 import 'server-only';
+import { sanitizeSupportRaster } from './support-raster-sanitizer';
 import { transcribeVisitorVoice } from './visitor-voice-transcription';
 import { visitorService } from '@/lib/security/visitor-chat';
 
@@ -29,7 +30,7 @@ export async function saveVisitorAttachment(
     return { error: 'Choose a supported image, PDF or voice note. Voice notes must be under 750 KB.' };
   }
 
-  const bytes = Buffer.from(await file.arrayBuffer());
+  let bytes = Buffer.from(await file.arrayBuffer());
 
   const valid =
     (mime === 'audio/webm' &&
@@ -49,6 +50,10 @@ export async function saveVisitorAttachment(
       bytes.toString('ascii',0,5) === '%PDF-');
 
   if (!valid) return { error: 'Invalid file content.' };
+    if (mime.startsWith('image/')) {
+      try { bytes = Buffer.from(await sanitizeSupportRaster(bytes, mime, 5 * 1024 * 1024)); }
+      catch { return { error: 'Invalid, unsupported or oversized image.' }; }
+    }
 
   const { data: chat, error: chatError } = await db
     .from('live_chats')

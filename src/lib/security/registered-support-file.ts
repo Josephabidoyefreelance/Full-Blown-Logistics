@@ -1,4 +1,5 @@
 import 'server-only';
+import { sanitizeSupportRaster } from './support-raster-sanitizer';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@/lib/supabase/server';
 import { visitorService } from '@/lib/security/visitor-chat';
@@ -79,9 +80,13 @@ export async function saveRegisteredSupportFile(
 
     const extension = mime === 'application/pdf' ? 'pdf' : mime === 'image/jpeg' ? 'jpg' : mime === 'image/png' ? 'png' : null;
     if (!extension) return { error: 'Select a PDF, JPG or PNG file.' };
-    const bytes = Buffer.from(await file.arrayBuffer());
+    let bytes = Buffer.from(await file.arrayBuffer());
     const valid = extension === 'pdf' ? bytes.subarray(0,5).toString() === '%PDF-' : extension === 'jpg' ? bytes.subarray(0,3).equals(Buffer.from([255,216,255])) : bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
     if (!valid) return { error: 'Invalid file contents.' };
+    if (mime.startsWith('image/')) {
+      try { bytes = Buffer.from(await sanitizeSupportRaster(bytes, mime, 750 * 1024)); }
+      catch { return { error: 'Invalid, unsupported or oversized image.' }; }
+    }
     const name = file.name.replace(/[^a-zA-Z0-9._ -]/g, '_').slice(0, 200).trim() || `attachment.${extension}`;
 
     const service = visitorService();

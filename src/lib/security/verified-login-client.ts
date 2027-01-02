@@ -40,7 +40,7 @@ export async function beginVerifiedLogin(
   email: string,
   password: string,
   captchaToken: string
-): Promise<void> {
+): Promise<boolean> {
   const result = await submit(portal, {
     action: 'begin',
     email: email.trim().toLowerCase(),
@@ -51,6 +51,7 @@ export async function beginVerifiedLogin(
   if (result.requiresOtp !== true) {
     throw new Error('Verification challenge unavailable');
   }
+  return result.requiresPasswordChange === true;
 }
 
 export async function finishVerifiedLogin(
@@ -59,7 +60,8 @@ export async function finishVerifiedLogin(
   email: string,
   token: string,
   captchaToken: string,
-  confirmed: boolean
+  confirmed: boolean,
+  newPassword?: string
 ): Promise<void> {
   const result = await submit(portal, {
     action: 'complete',
@@ -67,6 +69,7 @@ export async function finishVerifiedLogin(
     token: token.trim(),
     captchaToken,
     confirmed: confirmed ? 'true' : 'false',
+    ...(newPassword ? {newPassword} : {}),
   });
 
   const session = result.session;

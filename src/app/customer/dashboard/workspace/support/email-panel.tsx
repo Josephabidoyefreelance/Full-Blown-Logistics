@@ -1,4 +1,6 @@
 'use client';
+import { requestConfirmation, requestText } from '@/lib/jaad-dialog';
+
 import { safeEmailHtml, escapeEmailText, safeEmailLink, safeAttachmentLink } from '@/lib/security/email-display';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
@@ -270,7 +272,7 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
 
   async function disconnectGmail() {
     if (isDisconnectingGmail || isSyncingGmail) return;
-    if (!window.confirm('Disconnect Gmail? Previously imported emails and attachments will remain available.')) return;
+    if (!await requestConfirmation('Disconnect Gmail? Previously imported emails and attachments will remain available.')) return;
     gmailPaused.current = true;
     setIsDisconnectingGmail(true);
     setGmailSyncMessage(null);
@@ -332,8 +334,13 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
     document.execCommand(command, false, value);
   }
 
-  function insertLink() {
-    const url = window.prompt('Link URL');
+  async function insertLink() {
+    const selected=window.getSelection();
+    const range=selected?.rangeCount ? selected.getRangeAt(0).cloneRange() : null;
+    const url = await requestText('Link URL');
+    if (url && range && range.commonAncestorContainer.isConnected) {
+      const next=window.getSelection(); next?.removeAllRanges(); next?.addRange(range);
+    }
     if (url) { const safe = safeEmailLink(url); if (safe) exec('createLink', safe); else setError('Only HTTP, HTTPS and mailto links are permitted.'); }
   }
 

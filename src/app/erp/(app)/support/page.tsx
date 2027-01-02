@@ -46,20 +46,13 @@ export default async function SupportPage({
     ? await supabase.from('kb_articles').select('id, question, answer, is_public',{count:'exact'}).order('created_at', { ascending: false }).order('id').range(kbStart,kbStart+99)
     : null;
 
-  const chats = view === 'livechat'
-    ? await supabase.from('live_chats').select('id, customer_name, customer_email, customer_phone, status').order('created_at', { ascending: false })
-    : null;
-  const chatMessages = view === 'livechat'
-    ? await supabase.from('live_chat_messages').select('id, chat_id, sender, message, created_at').order('created_at', { ascending: true })
-    : null;
-
-  const publicVisitors = view === 'livechat'
-    ? await readPublicVisitorChats()
-    : { chats: [], messages: [] };
-
-  const registered = view === 'livechat'
-    ? await readRegisteredSupportInbox()
-    : { chats: [], messages: [] };
+  const [chats,chatMessages,publicVisitors,registered] = view === 'livechat'
+    ? await Promise.all([
+      supabase.from('live_chats').select('id, customer_name, customer_email, customer_phone, status').order('created_at', { ascending: false }),
+      supabase.from('live_chat_messages').select('id, chat_id, sender, message, created_at').order('created_at', { ascending: true }),
+      readPublicVisitorChats(),
+      readRegisteredSupportInbox(),
+    ]) : [null,null,{ chats: [] as never[], messages: [] as never[] },{ chats: [] as never[], messages: [] as never[] }] as const;
 
   const emails = view === 'email'
     ? await supabase.from('support_emails').select('id, to_address, from_address, subject, body, status, direction, read, created_at, scheduled_at, attachments').order('created_at', { ascending: false })

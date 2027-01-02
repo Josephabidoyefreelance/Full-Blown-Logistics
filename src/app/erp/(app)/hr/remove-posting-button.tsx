@@ -1,4 +1,6 @@
 'use client';
+import { requestConfirmation, showNotice } from '@/lib/jaad-dialog';
+
 
 import { useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -11,10 +13,11 @@ export default function RemovePostingButton({ id, title }: { id: string; title: 
   return (
     <button
       disabled={isPending}
-      onClick={() => {
-        if (!confirm(`Remove "${title}" from the careers page? This can't be undone.`)) return;
+      onClick={async () => {
+        if (!await requestConfirmation(`Remove "${title}" from the careers page? This can't be undone.`)) return;
         startTransition(async () => {
-          await removeCareerPosting(id);
+          const result=await removeCareerPosting(id);
+          if(result?.error){showNotice(result.error);return;}
           router.refresh();
         });
       }}

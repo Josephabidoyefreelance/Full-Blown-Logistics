@@ -1,4 +1,6 @@
 'use client';
+import { showNotice } from '@/lib/jaad-dialog';
+
 
 
 
@@ -79,7 +81,7 @@ export default function PrintInventoryButton({ items }: { items: Item[] }) {
                     branding = await loadPrintBranding();
                 } catch {
                     win.close();
-                    window.alert('Unable to load company branding. Please try again.');
+                    showNotice('Unable to load company branding. Please try again.');
                     return;
                 }
 

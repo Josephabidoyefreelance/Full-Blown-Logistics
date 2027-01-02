@@ -1,4 +1,6 @@
 'use client';
+import { requestConfirmation } from '@/lib/jaad-dialog';
+
 
 import { useState, useTransition } from 'react';
 import { setRecognitionPublication } from './recognition-actions';
@@ -15,10 +17,10 @@ export default function RecognitionControls({
   const [message, setMessage] = useState('');
   const [pending, startTransition] = useTransition();
 
-  function changePublication() {
+  async function changePublication() {
     const next = !enabled;
 
-    if (next && !window.confirm(
+    if (next && !await requestConfirmation(
       'Publish this employee name, department and role for public voting?'
     )) return;
 

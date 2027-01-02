@@ -1,4 +1,6 @@
 'use client';
+import { showNotice } from '@/lib/jaad-dialog';
+
 
 import { useTransition } from 'react';
 import { updateMaintenanceStatus } from './actions';
@@ -17,7 +19,7 @@ export default function MaintenanceStatusSwitch({ id, status }: { id: string; st
         const next = e.target.value;
         startTransition(async () => {
           const result = await updateMaintenanceStatus(id, next);
-          if (result?.error) window.alert(result.error);
+          if (result?.error) showNotice(result.error);
         });
       }}
       className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-xs font-semibold text-neutral-700 outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"

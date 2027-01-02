@@ -1,4 +1,6 @@
 'use client';
+import { requestText } from '@/lib/jaad-dialog';
+
 
 import { useState, useTransition } from 'react';
 import {
@@ -56,7 +58,7 @@ export default function GenerateInvoiceButton({
         let result = await generateInvoiceForBooking(bookingId);
 
         if ('fxRequired' in result && result.fxRequired) {
-          const rate = window.prompt(
+          const rate = await requestText(
             `Enter the approved exchange rate: 1 ${result.sourceCurrency} = ? ${result.targetCurrency}`
           );
 

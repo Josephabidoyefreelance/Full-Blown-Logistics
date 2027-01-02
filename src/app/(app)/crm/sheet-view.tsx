@@ -1,4 +1,6 @@
 'use client';
+import { showNotice, requestText, requestConfirmation } from '@/lib/jaad-dialog';
+
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
@@ -201,22 +203,22 @@ export default function SheetView() {
   function addTab() {
     startTabTransition(async () => {
       const res = await createSheetTab();
-      if (res.error || !res.tab) return window.alert(res.error || 'Could not create sheet.');
+      if (res.error || !res.tab) return showNotice(res.error || 'Could not create sheet.');
       setTabs((prev) => [...prev, res.tab as Tab]); setActiveTab(res.tab.id);
     });
   }
-  function renameTab(tab: Tab) {
-    const nextName = window.prompt('Rename sheet', tab.name)?.trim(); if (!nextName || nextName === tab.name) return;
+  async function renameTab(tab: Tab) {
+    const nextName = (await requestText('Rename sheet', tab.name))?.trim(); if (!nextName || nextName === tab.name) return;
     startTabTransition(async () => {
-      const res = await renameSheetTab(tab.id, nextName); if (res.error) return window.alert(res.error);
+      const res = await renameSheetTab(tab.id, nextName); if (res.error) return showNotice(res.error);
       setTabs((prev) => prev.map((t) => t.id === tab.id ? { ...t, name: nextName } : t));
     });
   }
-  function deleteTab(tab: Tab) {
-    if (tabs.length <= 1) return window.alert('Excel sheets must have at least one sheet. Create another sheet before deleting this one.');
-    if (!window.confirm(`Delete “${tab.name}”? This will permanently delete the sheet and its cells.`)) return;
+  async function deleteTab(tab: Tab) {
+    if (tabs.length <= 1) return showNotice('Excel sheets must have at least one sheet. Create another sheet before deleting this one.');
+    if (!await requestConfirmation(`Delete “${tab.name}”? This will permanently delete the sheet and its cells.`)) return;
     startTabTransition(async () => {
-      const res = await deleteSheetTab(tab.id); if (res.error) return window.alert(res.error);
+      const res = await deleteSheetTab(tab.id); if (res.error) return showNotice(res.error);
       const remaining = tabs.filter((t) => t.id !== tab.id); setTabs(remaining);
       if (activeTab === tab.id) setActiveTab(remaining[0]?.id ?? null);
     });

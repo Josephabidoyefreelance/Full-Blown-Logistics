@@ -1,6 +1,9 @@
 import 'server-only';
 
 import { NextRequest, NextResponse } from 'next/server';
+import { randomBytes } from 'node:crypto';
+import { createServiceRoleClient } from '@/lib/admin-security';
+import { emailOtpGuard } from './email-otp-guard';
 import { createClient } from '@supabase/supabase-js';
 import {
   beginVerifiedChallenge,
@@ -222,14 +225,18 @@ export async function verifiedLogin(
         return response({ error: 'Authentication failed' }, 401);
       }
 
-      let challenge: string;
+      const challenge = randomBytes(32).toString('hex');
 
       try {
         phase = 'challenge-authorization';
-        challenge = await beginVerifiedChallenge(
+        const quota = await emailOtpGuard('send', portal, email, challenge, data.user.id);
+        if (quota === 'WAIT') return response({ error: 'Please wait 30 minutes between email code requests.' }, 429);
+        if (quota !== 'SEND') return response({ error: 'Authentication unavailable' }, 503);
+        await beginVerifiedChallenge(
           portal,
           data.user.id,
-          sessionId(data.session.access_token)
+          sessionId(data.session.access_token),
+          challenge
         );
       } finally {
         const { error: cleanupError } =
@@ -264,6 +271,7 @@ export async function verifiedLogin(
       const result = response({
         success: true,
         requiresOtp: true,
+        requiresPasswordChange: portal === 'admin' && data.user.app_metadata?.jaad_must_change_password_v1 === true,
       });
 
       result.cookies.set(
@@ -305,10 +313,19 @@ export async function verifiedLogin(
         !challenge ||
         !/^[a-f0-9]{64}$/.test(challenge) ||
         typeof token !== 'string' ||
-        !/^[0-9]{6,10}$/.test(token)
+        !/^[0-9]{6}$/.test(token)
       ) {
         return response({ error: 'Invalid verification request' }, 400);
       }
+
+      const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+      if (newPassword && (newPassword.length < 12 || newPassword.length > 128)) {
+        return response({error:'Choose a new password with 12–128 characters.'},400);
+      }
+      const attempt = await emailOtpGuard('attempt', portal, email, challenge);
+      if (attempt === 'WAIT') return response({ error: 'Too many attempts. Wait 30 minutes before requesting another code.' }, 429);
+      if (attempt === 'EXPIRED') return response({ error: 'This code expired after 10 minutes. Request another code after the cooldown.' }, 401);
+      if (attempt !== 'FIRST' && attempt !== 'LAST') return response({ error: 'Invalid verification request' }, 403);
 
       const { data, error } =
         await client.auth.verifyOtp({
@@ -323,16 +340,47 @@ export async function verifiedLogin(
           code: error?.code ?? 'missing_session',
           status: error?.status ?? null
         });
-        return response({ error: 'Verification failed' }, 401);
+        return attempt === 'LAST'
+          ? response({ error: 'Verification failed. Wait 30 minutes before requesting another code.' }, 429)
+          : response({ error: 'Verification failed. You have one attempt remaining.' }, 401);
+      }
+
+      // Do not issue a verified administrative session to new internal staff
+      // until their temporary password has been replaced. The trusted Auth
+      // app_metadata flag is not user-editable.
+      if (portal === 'admin' && data.user.app_metadata?.jaad_must_change_password_v1 === true) {
+        phase = 'first-password-change';
+        if (!newPassword) {
+          await client.auth.signOut({scope:'local'});
+          return response({error:'A new password is required for your first login. Restart sign-in after the cooldown.'},403);
+        }
+        const updated = await client.auth.updateUser({ password:newPassword });
+        if (updated.error || !updated.data.user) {
+          await client.auth.signOut({scope:'local'});
+          return response({error:'Password change failed. Choose a different strong password and restart sign-in after the cooldown.'},400);
+        }
+        const clear = await createServiceRoleClient().auth.admin.updateUserById(data.user.id,{
+          app_metadata:{jaad_must_change_password_v1:false}
+        });
+        if (clear.error) {
+          await client.auth.signOut({scope:'local'});
+          return response({error:'Your password was changed, but account setup could not finish. Contact support.'},503);
+        }
       }
 
       phase = 'challenge-completion';
-      const accepted = await completeVerifiedChallenge(
-        portal,
-        data.user.id,
-        sessionId(data.session.access_token),
-        challenge
-      );
+      let accepted = false;
+      try {
+        const consumed = await emailOtpGuard('success', portal, email, challenge, data.user.id);
+        if (consumed === 'COMPLETE') {
+          accepted = await completeVerifiedChallenge(
+            portal, data.user.id, sessionId(data.session.access_token), challenge
+          );
+        }
+      } catch {
+        await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        throw new Error('Authentication completion failed');
+      }
 
       if (!accepted) {
         await client.auth.signOut({ scope: 'local' });

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { printManifest } from '@/components/jaad-operations-fields';
-import Image from 'next/image';
+import { InternalDocumentHeader, InternalDocumentFooter } from '@/components/jaad-internal-document-brand';
 
 type ManifestBooking = {
   id: string;
@@ -48,16 +48,14 @@ export default function ManifestDetailTrigger({
             className="w-full max-w-xl overflow-hidden rounded-xl bg-white shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-neutral-200 px-8 py-4">
-              <div className="flex items-center gap-3">
-                <Image src="/logo.png" alt="JAAD Logistics" width={36} height={36} className="rounded" />
-                <div className="text-sm font-bold text-neutral-900">Dispatch manifest</div>
-              </div>
+              <div className="text-sm font-bold text-neutral-900">Dispatch manifest</div>
               <button type="button" onClick={()=>printManifest(printRef.current)} className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white">Print manifest</button>
               <button onClick={() => setOpen(false)} className="text-sm text-neutral-400 hover:text-neutral-600">
                 Close
               </button>
             </div>
 
+            <InternalDocumentHeader title="Dispatch manifest"/>
             <div className="px-8 py-6 text-neutral-900">
               <div className="mb-1 font-mono text-lg font-bold text-red-600">{manifest.manifest_no}</div>
               <div className="mb-5 grid grid-cols-2 gap-4 text-sm">
@@ -106,6 +104,7 @@ export default function ManifestDetailTrigger({
                   )}
                 </tbody>
               </table>
+            <InternalDocumentFooter/>
             </div>
           </div>
         </div>

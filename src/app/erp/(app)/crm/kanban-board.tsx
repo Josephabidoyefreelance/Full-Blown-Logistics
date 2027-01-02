@@ -1,4 +1,6 @@
 'use client';
+import { showNotice } from '@/lib/jaad-dialog';
+
 import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useMemo, useState, useTransition } from 'react';
@@ -73,7 +75,7 @@ export default function KanbanBoard({ leads, staff, currency }: { leads: Lead[];
       const result = await updateLeadStatus(id, nextStatus);
       if (result?.error) {
         setItems(previous);
-        window.alert(`Could not move lead: ${result.error}`);
+        showNotice(`Could not move lead: ${result.error}`);
         return;
       }
       router.refresh();
@@ -97,7 +99,7 @@ export default function KanbanBoard({ leads, staff, currency }: { leads: Lead[];
     const result = await seedDemoLeads();
     setDemoPending(false);
     if (result?.error) {
-      window.alert(`Could not load demo leads: ${result.error}`);
+      showNotice(`Could not load demo leads: ${result.error}`);
       return;
     }
     router.refresh();

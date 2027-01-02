@@ -86,6 +86,9 @@ export async function updateUserStatus(profileId: string, status: string): Promi
     return { error: 'You cannot suspend your own account.' };
   }
 
+  const session = await createSessionClient();
+  const allowed = await session.rpc('jaad_internal_staff_ids');
+  if (allowed.error || !Array.isArray(allowed.data) || !allowed.data.some(row=>row.user_id===cleanId)) return {error:'Only enrolled internal staff can be managed here.'};
   const { data: target, error: targetError } = await access.context.admin
     .from('profiles')
     .select('id, full_name, email, status')
@@ -94,7 +97,7 @@ export async function updateUserStatus(profileId: string, status: string): Promi
 
   if (targetError) return { error: 'Unable to load this user before changing the account status.' };
   if (!target) return { error: 'This user no longer exists. Refresh the page.' };
-  if (target.status === status) return { error: null };
+  if (target.status === status && status==='Active') return { error: null };
 
   const { error: profileError } = await access.context.admin
     .from('profiles')
@@ -114,10 +117,9 @@ export async function updateUserStatus(profileId: string, status: string): Promi
 
   let secondaryWarning: string | null = null;
   if (status === 'Suspended') {
-    const { error: signOutError } = await access.context.admin.auth.admin.signOut(cleanId, 'others');
-    if (signOutError) {
-      secondaryWarning = 'The account is banned from new sessions, but an existing session could not be explicitly revoked. Check the Supabase Auth logs.';
-    }
+    const clock = await access.context.admin.rpc('jaad_close_suspended_internal_clocks_v1',{p_user:cleanId});
+    if (clock.error) secondaryWarning = 'User suspended, but clock closure could not be confirmed. Review the staff clock register.';
+
   }
 
   const auditWarningMessage = await writeAuditEvent(access.context, {
@@ -182,6 +184,7 @@ export async function createUser({
       jaad_staff_creator_v1: access.context.actor.id,
       jaad_staff_role_v1: role.id,
       jaad_staff_nonce_v1: randomUUID(),
+      jaad_must_change_password_v1: true,
     },
   });
   // A retry may finish our own previously interrupted creation, but never

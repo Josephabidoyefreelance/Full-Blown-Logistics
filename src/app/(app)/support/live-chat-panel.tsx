@@ -96,22 +96,74 @@ export default function LiveChatPanel({ chats, messages }: { chats: Chat[]; mess
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
 
+  // Coalesce bursts of existing authorized realtime events, and keep the polling
+  // fallback for registered and visitor inboxes. No new realtime subscriptions.
+  const [refreshing, startRefresh] = useTransition();
+  const refreshingRef = useRef(false);
+  refreshingRef.current = refreshing;
   useEffect(() => {
+    let queued: number | undefined;
+    let last = 0;
+    function scheduleRefresh() {
+      if (document.hidden || queued !== undefined) return;
+      queued = window.setTimeout(() => {
+        queued = undefined;
+        if (document.hidden) return;
+        if (refreshingRef.current) { scheduleRefresh(); return; }
+        last = Date.now();
+        startRefresh(() => router.refresh());
+      }, Math.max(250, 750 - (Date.now() - last)));
+    }
     const channel = supabase
       .channel('agent-live-chat-updates')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'live_chats' }, () => router.refresh())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'live_chat_messages' }, () => router.refresh())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'live_chats' }, scheduleRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'live_chat_messages' }, scheduleRefresh)
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    const timer = window.setInterval(scheduleRefresh, 5000);
+    document.addEventListener('visibilitychange', scheduleRefresh);
+    return () => {
+      window.clearInterval(timer);
+      if (queued !== undefined) window.clearTimeout(queued);
+      document.removeEventListener('visibilitychange',scheduleRefresh);
+      void supabase.removeChannel(channel);
+    };
   }, [supabase, router]);
 
+  // Audio is best effort after user interaction; no sound for historical messages.
+  const audioRef = useRef<AudioContext | null>(null);
+  const seenIncoming = useRef<Set<string> | null>(null);
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') router.refresh();
-    }, 5000);
-
-    return () => window.clearInterval(timer);
-  }, [router]);
+    function unlock() {
+      try {
+        if (!audioRef.current) audioRef.current = new AudioContext();
+        void audioRef.current.resume().catch(() => {});
+      } catch { /* browser may have audio disabled */ }
+    }
+    document.addEventListener('pointerdown',unlock,{once:true});
+    document.addEventListener('keydown',unlock,{once:true});
+    return () => {
+      document.removeEventListener('pointerdown',unlock);
+      document.removeEventListener('keydown',unlock);
+      void audioRef.current?.close().catch(() => {});
+      audioRef.current=null;
+    };
+  }, []);
+  useEffect(() => {
+    const current = new Set(messages.filter(m=>m.sender==='customer').map(m=>m.id));
+    const previous = seenIncoming.current;
+    seenIncoming.current = current;
+    if (!previous || ![...current].some(id=>!previous.has(id))) return;
+    try {
+      const ctx = audioRef.current;
+      if (!ctx || ctx.state!=='running' || localStorage.getItem('jaad-sound-muted')==='true') return;
+      const oscillator=ctx.createOscillator(), gain=ctx.createGain();
+      oscillator.frequency.value=660;gain.gain.value=0.075;
+      oscillator.connect(gain);gain.connect(ctx.destination);
+      gain.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.16);
+      oscillator.start();oscillator.stop(ctx.currentTime+0.18);
+      oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+    } catch { /* notification failure must never interrupt chat */ }
+  }, [messages]);
 
   const counts: Record<ChatStatus, number> = {
     Open: chats.filter((c) => c.status === 'Open').length,

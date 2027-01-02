@@ -1,4 +1,6 @@
 'use client';
+import { requestConfirmation } from '@/lib/jaad-dialog';
+
 import CustomerRolesTab from './customer-roles-tab';
 
 import { useEffect, useRef, useState } from 'react';
@@ -459,7 +461,7 @@ export function StaffAdministration({ customerId }: { customerId: string }) {
   }
 
   async function removeMember(member: TeamMember) {
-    if (!confirm(`Remove ${member.email}? They will lose access immediately. Their record will be retained.`)) return;
+    if (!await requestConfirmation(`Remove ${member.email}? They will lose access immediately. Their record will be retained.`)) return;
     await changeStatus(member, 'Removed');
   }
 

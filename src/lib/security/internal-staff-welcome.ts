@@ -24,7 +24,7 @@ export async function sendInternalStaffWelcome(userId: string): Promise<{error: 
       from: process.env.EMAIL_FROM,
       to: identity.user.email,
       subject: 'Your JAAD CRM staff account is ready',
-      text: 'Your JAAD CRM internal staff account is ready. Sign in at https://www.jaadlogistics.com/admin/login using the work email and temporary password provided securely by your administrator. Complete the normal identity verification process. If you did not expect this account, contact support@jaadlogistics.com. Never share your password or verification code by email.',
+      text: 'Your JAAD CRM internal staff account is ready. Sign in at https://www.jaadlogistics.com/admin/login using the work email and temporary password provided securely by your administrator. Complete email identity verification and choose a new password if prompted. If you did not expect this account, contact support@jaadlogistics.com. Never share your password or verification code by email.',
     }, {idempotencyKey:'jaad-staff-welcome/'+userId+'/'+Math.floor(Date.now()/3600000)});
     if (sent.error || !sent.data?.id) return {error:'Email provider did not confirm acceptance. Use Resend welcome email to retry.'};
     const warning = await writeAuditEvent(access.context,{action:'Staff welcome email accepted',entityType:'user',entityId:userId,details:{summary:'Welcome email accepted by configured provider.',providerId:sent.data.id}});

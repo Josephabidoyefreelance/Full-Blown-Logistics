@@ -22,7 +22,7 @@ export default function NewEmployeeForm() {
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-          <div className="w-full max-w-lg rounded-xl bg-white p-6 dark:bg-neutral-900">
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 dark:bg-neutral-900">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Add employee</h2>
               <button
@@ -96,6 +96,10 @@ export default function NewEmployeeForm() {
                 </select>
               </div>
 
+              <label className="block text-xs font-medium text-neutral-500">Employee photograph (optional)
+                <input type="file" name="passport" accept="image/png,image/jpeg,image/webp" className="mt-1 block w-full rounded-lg border p-2 text-sm" />
+                <span className="mt-1 block text-xs">PNG, JPEG or WebP, up to 3 MB. Stored privately in the employee record.</span>
+              </label>
               <button
                 type="submit"
                 disabled={isPending}

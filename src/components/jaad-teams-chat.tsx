@@ -101,14 +101,20 @@ export default function JaadTeamsChat({ companyId, portal = 'internal' }: { comp
     const refresh = async () => {
       if (stopped || running || document.hidden) return;
       running = true;
-      try { await loadThreads(); }
+      try {
+        await loadThreads();
+        if (portal==='internal' && members.length<=100) {
+          const rows=await directory(search);
+          if (!stopped) { setMembers(rows);setMoreMembers(rows.length===100); }
+        }
+      }
       catch { if (!stopped) { setThreads([]); setActive(null); setError(failure); } }
       finally { running = false; }
     };
     const timer = window.setInterval(() => void refresh(), 45000);
     document.addEventListener('visibilitychange', refresh);
     return () => { stopped = true; window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
-  }, [opened, loadThreads]);
+  }, [opened, loadThreads, portal, directory, search, members.length]);
 
   async function perform(work: () => Promise<void>) {
     if (actionLock.current) return;
@@ -350,6 +356,7 @@ function ChatHistory({ db, companyId, thread, userId, members, portal, avatarRev
         const mine=m.sender_id===userId;
         return <ChatMessage key={m.id} mine={mine} name={m.sender_name || 'Company member'} avatarUrl={m.sender_id ? chatAvatarUrl(portal, { kind: 'team', company: companyId, member: m.sender_id }, avatarRevision) : null}>
           <div className="whitespace-pre-wrap break-words">{m.body}</div>
+          {portal === 'internal' && /^You have been assigned ticket TCK-[A-F0-9]{16}\.\nhttps:\/\/www\.jaadlogistics\.com\/support\?view=tickets&ticket=[a-f0-9-]{36}$/i.test(m.body) && <a className="underline" href={m.body.split('\n')[1]}>Open ticket</a>}
           <div className="mt-1 text-[10px] opacity-70">{time(m.created_at)} {mine&&(peerRead&&Date.parse(peerRead)>=Date.parse(m.created_at)?'✓✓':'✓')}</div>
         </ChatMessage>;
       })}</div>}

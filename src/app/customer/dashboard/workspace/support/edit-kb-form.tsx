@@ -1,4 +1,6 @@
 'use client';
+import { requestConfirmation } from '@/lib/jaad-dialog';
+
 
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -23,8 +25,8 @@ export default function EditKbForm({ id, question, answer }: { id: string; quest
         <button
           type="button"
           disabled={isPending}
-          onClick={() => {
-            if (!window.confirm('Delete this knowledge base article?')) return;
+          onClick={async () => {
+            if (!await requestConfirmation('Delete this knowledge base article?')) return;
             startTransition(async () => {
               const res = await deleteKbArticle(id);
               if (res?.error) { setError(res.error); setOpen(true); return; }

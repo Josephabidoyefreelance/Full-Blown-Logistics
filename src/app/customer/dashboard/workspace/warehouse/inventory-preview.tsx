@@ -1,4 +1,6 @@
 'use client';
+import { showNotice } from '@/lib/jaad-dialog';
+
 
 import React, { useState } from 'react';
 
@@ -90,7 +92,7 @@ export default function InventoryPreview({ item, children }: { item: Item; child
                     branding = await loadPrintBranding();
                 } catch {
                     win.close();
-                    window.alert('Unable to load company branding. Please try again.');
+                    showNotice('Unable to load company branding. Please try again.');
                     return;
                 }
     win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>

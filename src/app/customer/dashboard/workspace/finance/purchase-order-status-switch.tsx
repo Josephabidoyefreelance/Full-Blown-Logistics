@@ -1,4 +1,6 @@
 'use client';
+import { showNotice } from '@/lib/jaad-dialog';
+
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -16,7 +18,7 @@ export default function PurchaseOrderStatusSwitch({ id, status }: { id: string; 
       const result = await updatePurchaseOrderStatus(id, next);
       if (result?.error) {
         setCurrent(status);
-        window.alert(result.error);
+        showNotice(result.error);
         return;
       }
       router.refresh();

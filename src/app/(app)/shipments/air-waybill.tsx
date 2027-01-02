@@ -1,5 +1,5 @@
 import { formatRecordedMoney } from '@/lib/recorded-money';
-import Image from 'next/image';
+import { InternalDocumentHeader, InternalDocumentFooter } from '@/components/jaad-internal-document-brand';
 
 type CargoItem = {
   id: string;
@@ -43,16 +43,15 @@ export default function AirWaybill({ booking, cargoItems }: { booking: Booking; 
 
   return (
     <div className="relative text-neutral-900">
+      <div className="mb-4"><InternalDocumentHeader title="Air waybill"/></div>
       <div
-        className="pointer-events-none absolute right-2 top-2 -rotate-[14deg] select-none rounded-md border-4 px-4 py-1 text-xl font-black uppercase tracking-widest opacity-80"
+        className="ml-auto mb-3 w-fit select-none rounded-md border-2 px-3 py-1 text-sm font-bold uppercase tracking-widest"
         style={{ borderColor: stampColor, color: stampColor }}
       >
         {booking.status}
       </div>
 
-      <div className="mb-4 flex justify-center">
-        <Image src="/logo.png" alt="JAAD Logistics" width={64} height={64} className="rounded" />
-      </div>
+
 
       <div className="mb-4 grid grid-cols-2 border border-neutral-300 text-sm">
         <div className="border-r border-neutral-300 p-3">
@@ -162,6 +161,7 @@ export default function AirWaybill({ booking, cargoItems }: { booking: Booking; 
       <div className="mt-2 border-t border-red-600 pt-2 text-center text-xs text-neutral-500">
         Your perfect partner to bring creativity to reality
       </div>
+      <InternalDocumentFooter/>
     </div>
   );
 }

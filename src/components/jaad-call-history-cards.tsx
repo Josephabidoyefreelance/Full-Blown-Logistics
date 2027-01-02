@@ -1,4 +1,6 @@
 "use client";
+import { showNotice } from '@/lib/jaad-dialog';
+
 
 import { useMemo, useState } from "react";
 
@@ -266,7 +268,7 @@ function printCallHistory(number: string, records: CallRecord[]) {
 
   if (!preview || !frameDocument) {
     dialog.close();
-    window.alert("Unable to open the report preview.");
+    showNotice("Unable to open the report preview.");
     return;
   }
 

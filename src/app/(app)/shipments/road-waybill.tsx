@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { InternalDocumentHeader, InternalDocumentFooter } from '@/components/jaad-internal-document-brand';
 
 type CargoItem = {
   id: string;
@@ -49,16 +49,15 @@ export default function RoadWaybill({ booking, cargoItems }: { booking: Booking;
 
   return (
     <div className="relative text-neutral-900">
+      <div className="mb-4"><InternalDocumentHeader title="Road waybill"/></div>
       <div
-        className="pointer-events-none absolute right-2 top-2 -rotate-[14deg] select-none rounded-md border-4 px-4 py-1 text-xl font-black uppercase tracking-widest opacity-80"
+        className="ml-auto mb-3 w-fit select-none rounded-md border-2 px-3 py-1 text-sm font-bold uppercase tracking-widest"
         style={{ borderColor: stampColor, color: stampColor }}
       >
         {booking.status}
       </div>
 
-      <div className="mb-4 flex justify-center">
-        <Image src="/logo.png" alt="JAAD Logistics" width={64} height={64} className="rounded" />
-      </div>
+
       <h2 className="mb-5 text-center text-base font-bold">OFFICIAL WAYBILL</h2>
 
       <h3 className="mb-1 mt-4 text-sm font-bold">WAYBILL INFORMATION</h3>
@@ -123,6 +122,7 @@ export default function RoadWaybill({ booking, cargoItems }: { booking: Booking;
         <li>Company is not liable for concealed damages.</li>
         <li>Claims must be reported within 24 hours of delivery.</li>
       </ul>
+      <InternalDocumentFooter/>
     </div>
   );
 }

@@ -12,6 +12,9 @@ export default function AdminVerifyPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
+  const [firstPassword, setFirstPassword] = useState(false);
+  const [newPassword,setNewPassword]=useState('');
+  const [confirmPassword,setConfirmPassword]=useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaReset, setCaptchaReset] = useState(0);
@@ -30,6 +33,7 @@ export default function AdminVerifyPage() {
     }
 
     setEmail(pending);
+    setFirstPassword(sessionStorage.getItem('jaad-admin-first-password')==='yes');
     setReady(true);
   }, [router]);
 
@@ -45,11 +49,12 @@ export default function AdminVerifyPage() {
 
     setError('');
 
-    if (!/^\d{6,10}$/.test(otp.trim())) {
+    if (!/^\d{6}$/.test(otp.trim())) {
       setError('Enter the verification code sent to your email.');
       return;
     }
 
+    if(firstPassword && (newPassword.length<12 || newPassword.length>128 || newPassword!==confirmPassword)){setError('Enter a new password of at least 12 characters and confirm it.');return;}
     setLoading(true);
 
     const supabase = createClient();
@@ -61,7 +66,8 @@ export default function AdminVerifyPage() {
         email,
         otp,
         captchaToken,
-        confirmed
+        confirmed,
+        firstPassword?newPassword:undefined
       );
 
       const { data, error: sessionError } =
@@ -92,6 +98,8 @@ export default function AdminVerifyPage() {
       );
 
       setOtp('');
+      setNewPassword('');setConfirmPassword('');
+      sessionStorage.removeItem('jaad-admin-first-password');
       router.replace('/dashboard');
       router.refresh();
 
@@ -161,18 +169,23 @@ export default function AdminVerifyPage() {
               setOtp(
                 event.target.value
                   .replace(/\D/g, '')
-                  .slice(0, 10)
+                  .slice(0, 6)
               )
             }
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={10}
+            maxLength={6}
             required
             autoFocus
             disabled={!ready || loading}
             className="w-full rounded-xl border border-zinc-300 bg-zinc-50 p-4 text-center text-xl tracking-widest"
           />
 
+          {firstPassword&&<fieldset className="space-y-3 rounded-xl border border-zinc-300 p-4">
+            <legend className="px-1 font-semibold text-zinc-900">Welcome — change your temporary password</legend>
+            <label className="block text-sm">New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} className="mt-1 w-full rounded-lg border border-zinc-300 p-2"/></label>
+            <label className="block text-sm">Confirm password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className="mt-1 w-full rounded-lg border border-zinc-300 p-2"/></label>
+          </fieldset>}
           <label className="flex items-start gap-2 text-sm text-zinc-700">
             <input
               type="checkbox"

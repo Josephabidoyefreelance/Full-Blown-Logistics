@@ -1,4 +1,6 @@
 'use client';
+import { showNotice } from '@/lib/jaad-dialog';
+
 
 import { useState, useTransition } from 'react';
 import { updateDriverStatus } from './actions';
@@ -24,7 +26,7 @@ export default function DriverStatusSwitch({ id, status }: { id: string; status:
       const result = await updateDriverStatus(id, next);
       if (result?.error) {
         setCurrent(previous);
-        window.alert(result.error);
+        showNotice(result.error);
       }
     });
   }

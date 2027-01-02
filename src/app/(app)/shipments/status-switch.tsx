@@ -1,4 +1,6 @@
 'use client';
+import { showNotice } from '@/lib/jaad-dialog';
+
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -28,7 +30,7 @@ export default function StatusSwitch({ id, status }: { id: string; status: strin
           const result = await updateBookingStatus(id, next);
           if (result?.error) {
             setCurrent(previous);
-            window.alert(result.error);
+            showNotice(result.error);
             return;
           }
           router.refresh();

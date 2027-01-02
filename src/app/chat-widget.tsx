@@ -1,4 +1,6 @@
 'use client';
+import { showNotice } from '@/lib/jaad-dialog';
+
 import { SecureChatImage } from '@/components/secure-chat-attachment';
 
 import { useEffect, useRef, useState } from 'react';
@@ -245,7 +247,7 @@ export default function ChatWidget() {
 
         setDraft('');
       } catch {
-        alert('Conversation created. Please resend your message.');
+        showNotice('Conversation created. Please resend your message.');
       }
 
       setInitialMessage('');
@@ -307,7 +309,7 @@ export default function ChatWidget() {
           current.filter(m => m.id !== temporaryId)
         );
         setDraft(current => current || text);
-        alert('Message delivery could not be confirmed. Check the conversation before resending.');
+        showNotice('Message delivery could not be confirmed. Check the conversation before resending.');
       }
     } finally {
       busyRef.current = false;
@@ -351,7 +353,7 @@ export default function ChatWidget() {
       // The attachment was saved; a transient refresh failure is not a failed upload.
       if (activeChatRef.current === target) await loadMessages().catch(() => {});
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Attachment failed.');
+      showNotice(error instanceof Error ? error.message : 'Attachment failed.');
     } finally {
       busyRef.current = false;
       setUploading(false);

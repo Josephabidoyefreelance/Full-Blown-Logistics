@@ -1,4 +1,6 @@
 'use client';
+import { requestConfirmation } from '@/lib/jaad-dialog';
+
 
 import { useTransition } from 'react';
 import { deleteInventoryItem } from './actions';
@@ -9,8 +11,8 @@ export default function DeleteItemButton({ id, name }: { id: string; name: strin
   return (
     <button
       disabled={isPending}
-      onClick={() => {
-        if (!confirm(`Delete "${name}" from inventory? This can't be undone.`)) return;
+      onClick={async () => {
+        if (!await requestConfirmation(`Delete "${name}" from inventory? This can't be undone.`)) return;
         startTransition(() => {
           deleteInventoryItem(id);
         });

@@ -165,7 +165,7 @@ export default function CustomerLoginPage({ verificationPage = false }: { verifi
   }
 
   async function verifyRecoveryCode() {
-    if (!/^\d{6,8}$/.test(code.trim())) {
+    if (!/^\d{6}$/.test(code.trim())) {
       setError('Enter your latest email verification code.');
       return;
     }
@@ -211,7 +211,7 @@ export default function CustomerLoginPage({ verificationPage = false }: { verifi
       return;
     }
 
-    if (!/^\d{6,8}$/.test(code.trim())) {
+    if (!/^\d{6}$/.test(code.trim())) {
       setError('Enter your latest email verification code.');
       return;
     }
@@ -512,10 +512,10 @@ export default function CustomerLoginPage({ verificationPage = false }: { verifi
                 <div className="mt-6">
                   <input
                     value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     onKeyDown={(e) => e.key === 'Enter' && (step === 'recovery-code' ? verifyRecoveryCode() : verifyCode())}
                     placeholder="00000000"
-                    maxLength={8}
+                    maxLength={6}
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     className="w-full rounded-full border-0 bg-[#ececec] px-5 py-3.5 text-center text-lg tracking-[.35em] outline-none ring-1 ring-transparent transition focus:ring-[#e5231b]"

@@ -1,4 +1,6 @@
 'use client';
+import { showNotice } from '@/lib/jaad-dialog';
+
 
 import { createPortal } from 'react-dom';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -48,7 +50,7 @@ export default function DriverProfileModal({ driver }: { driver: Driver }) {
     void createDriverOnboardingLink(driver.id)
       .then(async (result) => {
         if (result.error) {
-          window.alert(result.error);
+          showNotice(result.error);
           return;
         }
         const url = `${window.location.origin}/driver-onboarding/${result.token}`;
@@ -58,7 +60,7 @@ export default function DriverProfileModal({ driver }: { driver: Driver }) {
         } catch {
           // Clipboard permission is optional.
         }
-        window.alert('Driver onboarding link created and copied.');
+        showNotice('Driver onboarding link created and copied.');
       })
       .finally(() => setBusy(false));
   }

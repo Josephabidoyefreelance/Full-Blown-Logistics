@@ -58,7 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? NAV
     : NAV.map((group) => ({
         ...group,
-        items: group.items.filter((item) => item.key === 'clock' || permittedModules.includes(item.key) || (item.key === 'ai-chat' && permittedModules.includes('ai'))),
+        items: group.items.filter((item) => item.key === 'clock' || permittedModules.includes(item.key) || (item.key === 'ai-chat' && permittedModules.includes('ai')) || (item.key === 'automation' && (permittedModules.includes('finance') || permittedModules.includes('shipments')))),
       })).filter((group) => group.items.length > 0);
 
   // Do not leave a completely blank sidebar if role permissions are empty or

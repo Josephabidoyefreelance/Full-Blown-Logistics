@@ -1,4 +1,6 @@
 'use client';
+import { showNotice } from '@/lib/jaad-dialog';
+
 
 import { useTransition } from 'react';
 import { updateFleetStatus } from './actions';
@@ -26,7 +28,7 @@ export default function FleetStatusSwitch({ id, status }: { id: string; status: 
         const next = e.target.value;
         startTransition(async () => {
           const result = await updateFleetStatus(id, next);
-          if (result?.error) window.alert(result.error);
+          if (result?.error) showNotice(result.error);
         });
       }}
       style={{ backgroundColor: color + '22', color }}

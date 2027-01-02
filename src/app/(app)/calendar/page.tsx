@@ -1,4 +1,6 @@
 "use client";
+import { requestConfirmation, showNotice } from '@/lib/jaad-dialog';
+
 
 import React, { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -304,7 +306,7 @@ export default function CalendarPage() {
   const deleteMeeting = async () => {
     if (!editingEvent || saving || disconnecting || loading) return;
 
-    const confirmed = window.confirm(
+    const confirmed = await requestConfirmation(
       "Delete this meeting from your Google Calendar? Attendees may receive a cancellation notification."
     );
 
@@ -352,7 +354,7 @@ export default function CalendarPage() {
   const disconnectGoogle = async () => {
     if (disconnecting || loading || saving) return;
 
-    const confirmed = window.confirm(
+    const confirmed = await requestConfirmation(
       "Disconnect Google Calendar from JAAD? Your existing Google Calendar meetings will not be deleted."
     );
 
@@ -442,7 +444,7 @@ export default function CalendarPage() {
         <div className="jc-spacer" />
         {searchOpen && <label className="jc-search"><span aria-hidden="true">⌕</span><input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search meetings" aria-label="Search meetings" /></label>}
         <button className="jc-icon" aria-label="Search" title="Search meetings" onClick={() => { setSearchOpen((v) => !v); if (searchOpen) setSearch(""); }}>⌕</button>
-        <button className="jc-icon" aria-label="Help" title="Calendar help" onClick={() => window.alert("Create a meeting, select a date, and choose Month, Week, Day, or Agenda.")}>?</button>
+        <button className="jc-icon" aria-label="Help" title="Calendar help" onClick={() => showNotice("Create a meeting, select a date, and choose Month, Week, Day, or Agenda.")}>?</button>
         <button className="jc-icon" aria-label="Refresh calendar" title="Refresh events" disabled={disconnecting} onClick={() => void loadEvents()}>⟳</button>
         <select className="jc-select" aria-label="Calendar view" value={view} onChange={(e) => setView(e.target.value as CalendarView)}>
           <option>Month</option><option>Week</option><option>Day</option>

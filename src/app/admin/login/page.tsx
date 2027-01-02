@@ -90,7 +90,7 @@ export default function AdminLoginPage() {
           throw new Error('Complete the Cloudflare security check first.');
         }
 
-        await beginVerifiedLogin(
+        const requiresPasswordChange = await beginVerifiedLogin(
           'admin',
           email,
           password,
@@ -98,6 +98,7 @@ export default function AdminLoginPage() {
         );
 
         setPassword('');
+        sessionStorage.setItem('jaad-admin-first-password',requiresPasswordChange?'yes':'no');
         sessionStorage.setItem(
           'jaad-admin-pending-email',
           email.trim().toLowerCase()

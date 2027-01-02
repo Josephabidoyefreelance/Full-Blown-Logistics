@@ -1,4 +1,5 @@
 'use client';
+import { InternalLetterhead, InternalDocumentFooter } from '@/components/jaad-internal-document-brand';
 
 import { useState } from 'react';
 import LetterHeadingEditor from './letter-heading-editor';
@@ -47,16 +48,12 @@ export default function OfferLetterModal({
             </div>
 
             <div className="finance-print-area">
-              <div className="flex items-center justify-between bg-black px-6 py-5">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/logo.png" alt="JAAD Logistics" className="h-10 w-10 rounded" />
-                <div className="text-xl font-bold tracking-wide text-white">OFFER LETTER</div>
-              </div>
+              <InternalLetterhead />
 
-              <div className="px-6 pb-6 pt-3 text-sm leading-relaxed text-neutral-700">
+              <div className="px-6 pb-6 pt-3 text-justify text-sm leading-relaxed text-neutral-700">
                 <div className="mb-1 text-neutral-500">
                   <div>Lagos State, Nigeria</div>
-                  <div>admin@jaadlogistics.com.ng</div>
+
                 </div>
 
                 <div className="mb-6 text-neutral-500">{today}</div>
@@ -94,6 +91,7 @@ export default function OfferLetterModal({
                   <div className="border-t border-neutral-300 pt-1 text-xs text-neutral-500">HR &amp; Careers, JAAD Logistics</div>
                 </div>
               </div>
+              <InternalDocumentFooter />
             </div>
 
             <div className="flex justify-end gap-2 border-t border-neutral-200 px-5 py-4 dark:border-neutral-800">
