@@ -46,6 +46,7 @@ const SUPPORT_ITEMS: Item[] = [
  {label:'Contact Chat Support',href:'/customer/dashboard/workspace/support?view=jaad-support',icon:'chat'},
  {label:'Surveys',href:'/customer/dashboard/workspace/support/surveys',icon:'reports'},
  {label:'Tickets',href:'/customer/dashboard/workspace/support?view=tickets',icon:'support'},
+ {label:'Email',href:'/customer/dashboard/workspace/support?view=email',icon:'email'},
  {label:'Teams Chat',href:'/customer/dashboard/workspace/support?view=teamchat',icon:'chat'},
 ];
 function Icon({ name }: { name: string }) {

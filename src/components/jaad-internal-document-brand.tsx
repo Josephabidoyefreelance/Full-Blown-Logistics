@@ -14,13 +14,10 @@ export function InternalDocumentHeader({title,children}:{title:string;children?:
 }
 
 export function InternalLetterhead() {
-  return <header className="jaad-internal-letterhead" style={{display:'flex',alignItems:'stretch',minHeight:108,background:'#fff',borderTop:'7px solid #e30613',color:'#171717',printColorAdjust:'exact',WebkitPrintColorAdjust:'exact'}}>
-    <div style={{background:'#000',width:'43%',minWidth:110,borderRadius:'0 0 54px 0',borderRight:'5px solid #e30613',borderBottom:'5px solid #e30613',padding:'18px 16px',display:'flex',alignItems:'center',justifyContent:'center'}}>
-      <img src="/logo.png" alt="JAAD Logistics" width={120} height={72} style={{width:120,height:72,maxWidth:'100%',objectFit:'contain'}}/>
-    </div>
-    <div style={{flex:1,textAlign:'right',paddingTop:0}}>
-      <div style={{background:'#000',color:'#fff',borderRadius:'24px 0 0 0',padding:'12px 15px',fontSize:11,fontWeight:600}}>www.jaadlogistics.com</div>
-      <div style={{padding:'10px 15px',fontSize:11,lineHeight:1.6,overflowWrap:'anywhere'}}>support@jaadlogistics.com<br/>+234 707 568 8573</div>
+  return <header className="jaad-internal-letterhead" style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:16,background:'#000',color:'#fff',borderBottom:'3px solid #e30613',padding:'16px 22px',printColorAdjust:'exact',WebkitPrintColorAdjust:'exact'}}>
+    <img src="/logo.png" alt="JAAD Logistics" width={92} height={58} style={{width:92,height:58,objectFit:'contain'}}/>
+    <div style={{textAlign:'right',fontSize:11,lineHeight:1.6,overflowWrap:'anywhere'}}>
+      <strong>www.jaadlogistics.com</strong><br/>support@jaadlogistics.com<br/>+234 707 568 8573
     </div>
   </header>;
 }

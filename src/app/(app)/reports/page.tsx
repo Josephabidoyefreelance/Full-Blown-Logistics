@@ -1,4 +1,5 @@
 'use client';
+import { printInternalDocument } from '@/lib/jaad-internal-print';
 import { showNotice } from '@/lib/jaad-dialog';
 
 
@@ -95,7 +96,7 @@ export default function ReportsPage() {
           <h1>Reports</h1>
           <p>Reporting and exports across JAAD ERP modules.</p>
         </div>
-        <button type="button" onClick={() => window.print()} className="jaad-button">Print page</button>
+        <button type="button" onClick={() => printInternalDocument(document.querySelector<HTMLElement>('.jaad-reports-page'), 'Reports overview', '.jaad-report-actions,.jaad-listing-tools{display:none!important}.jaad-report-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.jaad-report-card{border:1px solid #ddd;padding:12px;break-inside:avoid}')} className="jaad-button">Print page</button>
       </header>
 
       <section className="jaad-report-listings">

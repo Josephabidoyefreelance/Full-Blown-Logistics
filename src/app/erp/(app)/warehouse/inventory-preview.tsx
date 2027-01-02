@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import logo from './JAAD_LOGISTICS_LOGO.jpeg';
+import { internalDocumentHeaderHtml, internalDocumentPageCss } from '@/lib/jaad-internal-print-style';
 import EditItemForm from './edit-item-form';
 
 type Item = {
@@ -35,14 +35,13 @@ function value(value: unknown) {
 export default function InventoryPreview({ item, children }: { item: Item; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const low = Number(item.qty ?? 0) < 35;
-  const logoSrc = typeof logo === 'string' ? logo : logo.src;
 
   function openPrintWindow(title: string, body: string, orientation: 'portrait' | 'landscape') {
     const win = window.open('', '_blank', 'width=1100,height=820');
     if (!win) return;
     win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
       @page{size:A4 ${orientation};margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#171717;margin:0}header{display:flex;align-items:center;gap:18px;border-bottom:2px solid #e50914;padding-bottom:12px;margin-bottom:18px}header img{width:145px;height:auto;object-fit:contain}h1{font-size:21px;margin:0 0 4px}.muted{font-size:11px;color:#666}.meta{margin-left:auto;text-align:right;font-size:10px;color:#666}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px}th,td{border:1px solid #d3d3d3;padding:8px;text-align:left;vertical-align:top;word-break:break-word}th{width:30%;background:#f4f4f4;color:#555;text-transform:uppercase;font-size:9px;letter-spacing:.05em}.status-low{color:#d60000;font-weight:700}.status-ok{color:#008a3e;font-weight:700}.description{white-space:pre-wrap;line-height:1.45}.footer{margin-top:18px;border-top:1px solid #ddd;padding-top:9px;color:#777;font-size:9px}.print{margin-top:18px;border:0;background:#e50914;color:#fff;padding:10px 16px;border-radius:5px;font-weight:700;cursor:pointer}@media print{.print{display:none}}
-    </style></head><body><header><img src="${esc(logoSrc)}" alt="JAAD Logistics"><div><h1>${esc(title)}</h1><div class="muted">Official JAAD ERP warehouse inventory document</div></div><div class="meta">JAAD LOGISTICS<br>${new Date().toLocaleString('en-NG')}</div></header>${body}<div class="footer">Generated from JAAD ERP Warehouse. This document reflects the inventory record at the time of printing.</div><button class="print" onclick="window.print()">Print / Save as PDF</button></body></html>`);
+    ${internalDocumentPageCss(orientation)}</style></head><body class="jaad-official-print">${internalDocumentHeaderHtml(title,new URL("/logo.png",window.location.origin).href)}<main class="jaad-print-content">${body}<div class="footer">Generated from JAAD ERP Warehouse. This document reflects the inventory record at the time of printing.</div><button class="print" onclick="window.print()">Print / Save as PDF</button></main></body></html>`);
     win.document.close();
     win.focus();
   }

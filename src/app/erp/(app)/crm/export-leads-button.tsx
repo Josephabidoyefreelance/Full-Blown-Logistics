@@ -73,6 +73,13 @@ export default function ExportLeadsButton({
         subject: 'CRM lead records'
       });
 
+      const logoResponse = await fetch('/logo.png', {cache:'force-cache'});
+      if (!logoResponse.ok) throw new Error('Official logo could not load');
+      const logo = new Uint8Array(await logoResponse.arrayBuffer());
+      const logoSize = doc.getImageProperties(logo);
+      const logoWidth = Math.min(34, 18 * logoSize.width / logoSize.height);
+      const logoHeight = logoWidth * logoSize.height / logoSize.width;
+
       const fields = [
         'company', 'contact_name', 'email',
         'phone', 'source', 'priority',
@@ -120,22 +127,18 @@ export default function ExportLeadsButton({
           fillColor: [248, 248, 248]
         },
         didDrawPage: () => {
-          doc.setFontSize(17);
-          doc.setTextColor(25, 25, 25);
-          doc.text('CRM Leads Report', 10, 13);
-
+          const pageWidth = doc.internal.pageSize.getWidth();
+          doc.setFillColor(0, 0, 0);
+          doc.rect(0, 0, pageWidth, 27, 'F');
+          doc.setFillColor(227, 6, 19);
+          doc.rect(0, 27, pageWidth, 1, 'F');
+          doc.addImage(logo, 'PNG', 10, (27-logoHeight)/2, logoWidth, logoHeight);
+          doc.setFontSize(15);
+          doc.setTextColor(255, 255, 255);
+          doc.text('CRM LEADS REPORT', pageWidth-10, 10, {align:'right'});
           doc.setFontSize(9);
-          doc.setTextColor(100, 100, 100);
-
-          doc.text(
-            `Total exported leads: ${leads.length}`,
-            10, 21
-          );
-
-          doc.text(
-            `Generated: ${new Date().toLocaleString()}`,
-            10, 26
-          );
+          doc.text(`Total exported leads: ${leads.length}`, pageWidth-10, 16, {align:'right'});
+          doc.text(`Generated: ${new Date().toLocaleString()}`, pageWidth-10, 22, {align:'right'});
         }
       });
 

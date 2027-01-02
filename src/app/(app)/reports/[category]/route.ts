@@ -3,6 +3,9 @@ import { requireAdminContext } from '@/lib/admin-security';
 import { JAAD_PLANS, JAAD_PUBLIC_PLAN_CODES, type CustomerModule } from '@/lib/billing/plans';
 import { NextResponse } from 'next/server';
 import PDFDocument from 'pdfkit';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { internalDocumentHeaderHtml, internalDocumentPageCss } from '@/lib/jaad-internal-print-style';
 import * as XLSX from 'xlsx';
 
 export const dynamic = 'force-dynamic';
@@ -79,17 +82,25 @@ async function toPdf(rows: Record<string, unknown>[], columns: string[], title: 
       });
       return y + 22;
     };
-    doc.font('Helvetica-Bold').fontSize(15).fillColor('#111').text('JAAD ERP');
-    doc.moveDown(0.2);
-    doc.font('Helvetica-Bold').fontSize(12).text(title);
-    doc.moveDown(0.2);
+    const officialLogo = readFileSync(path.join(process.cwd(), 'public', 'logo.png'));
+    const drawBrand = () => {
+      doc.rect(0, 0, doc.page.width, 70).fill('#000000');
+      doc.rect(0, 70, doc.page.width, 3).fill('#e30613');
+      doc.image(officialLogo, 32, 12, {fit:[96,46],valign:'center'});
+      doc.font('Helvetica-Bold').fontSize(15).fillColor('#ffffff').text(title.toUpperCase(), 145, 21, {width:doc.page.width-177,align:'right',lineBreak:false,ellipsis:true});
+      doc.font('Helvetica').fontSize(8).fillColor('#dddddd').text('www.jaadlogistics.com',145,43,{width:doc.page.width-177,align:'right',lineBreak:false});
+      doc.x = doc.page.margins.left;
+      doc.y = 88;
+    };
+    drawBrand();
     doc.font('Helvetica').fontSize(8).fillColor('#666').text(`Generated ${new Date().toLocaleString()} | ${rows.length} record(s)`);
     doc.moveDown(0.8);
     let y = drawHeader(doc.y);
     rows.forEach((row, index) => {
       if (y + 20 > doc.page.height - doc.page.margins.bottom) {
         doc.addPage({ size: 'A4', layout, margin: 32 });
-        y = drawHeader(doc.page.margins.top);
+        drawBrand();
+        y = drawHeader(doc.y);
       }
       if (index % 2 === 0) doc.rect(doc.page.margins.left, y, width(), 20).fill('#f5f5f5');
       let x = doc.page.margins.left;
@@ -112,9 +123,9 @@ function toPrintHtml(rows: Record<string, unknown>[], config: Config) {
   .meta{font-size:11px;color:#666;margin:0 0 16px}table{width:100%;border-collapse:collapse;table-layout:fixed}
   th{background:#dc2626;color:#fff;text-align:left}th,td{border:1px solid #ddd;padding:7px;overflow-wrap:anywhere;text-align:left}
   tr:nth-child(even){background:#f5f5f5}@media print{body{padding:0}h1{color:#111}}
-  </style></head><body><h1>JAAD ERP — ${escapeHtml(config.label)}</h1><p class="meta">Generated ${escapeHtml(new Date().toLocaleString())} · ${rows.length} record(s)</p>
+  ${internalDocumentPageCss(config.columns.length > 5 ? "landscape" : "portrait")}</style></head><body class="jaad-official-print">${internalDocumentHeaderHtml(config.label)}<main class="jaad-print-content"><p class="meta">Generated ${escapeHtml(new Date().toLocaleString())} · ${rows.length} record(s)</p>
   <table><thead><tr>${headers}</tr></thead><tbody>${body || `<tr><td colspan="${config.columns.length}">No records found.</td></tr>`}</tbody></table>
-  </body></html>`;
+  </main></body></html>`;
 }
 
 async function reportSummary(scope:NonNullable<Awaited<ReturnType<typeof workspaceScope>>>) {

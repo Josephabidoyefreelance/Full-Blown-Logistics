@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { printManifest } from '@/components/jaad-operations-fields';
+import { printInternalDocument } from '@/lib/jaad-internal-print';
 import { InternalDocumentHeader, InternalDocumentFooter } from '@/components/jaad-internal-document-brand';
 
 type ManifestBooking = {
@@ -43,18 +43,18 @@ export default function ManifestDetailTrigger({
           onClick={() => setOpen(false)}
         >
           <div
-            ref={printRef}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-xl overflow-hidden rounded-xl bg-white shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-neutral-200 px-8 py-4">
               <div className="text-sm font-bold text-neutral-900">Dispatch manifest</div>
-              <button type="button" onClick={()=>printManifest(printRef.current)} className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white">Print manifest</button>
+              <button type="button" onClick={()=>printInternalDocument(printRef.current, 'Dispatch manifest')} className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white">Print manifest</button>
               <button onClick={() => setOpen(false)} className="text-sm text-neutral-400 hover:text-neutral-600">
                 Close
               </button>
             </div>
 
+            <div ref={printRef}>
             <InternalDocumentHeader title="Dispatch manifest"/>
             <div className="px-8 py-6 text-neutral-900">
               <div className="mb-1 font-mono text-lg font-bold text-red-600">{manifest.manifest_no}</div>
@@ -105,6 +105,7 @@ export default function ManifestDetailTrigger({
                 </tbody>
               </table>
             <InternalDocumentFooter/>
+            </div>
             </div>
           </div>
         </div>

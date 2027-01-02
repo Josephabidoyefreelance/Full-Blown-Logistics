@@ -1,4 +1,5 @@
 
+import { checkProtectedIp } from "@/lib/security/ip-access";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -132,6 +133,14 @@ export async function proxy(request: NextRequest) {
     return retry;
   }
 
+  // Existing public routes and signed provider callbacks bypass this new check.
+  // The default is off; observe mode must be verified before enabling enforcement.
+  if (user && !user.is_anonymous && !pathname.startsWith('/api/twilio/')) {
+    const access = await checkProtectedIp(request, user.id);
+    if (access !== 'allow') {
+      return NextResponse.json({error: access==='blocked'?'Access restricted':'Security verification temporarily unavailable'}, {status:access==='blocked'?403:503,headers:{'Cache-Control':'private, no-store'}});
+    }
+  }
   if (!user) {
     // JAAD_CUSTOMER_API_AUTH_RESPONSE
     if (

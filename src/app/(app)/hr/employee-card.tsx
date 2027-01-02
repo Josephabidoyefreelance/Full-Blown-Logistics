@@ -1,4 +1,6 @@
 "use client";
+import { printInternalDocument } from '@/lib/jaad-internal-print';
+import { InternalDocumentHeader } from '@/components/jaad-internal-document-brand';
 import {useState,useTransition} from 'react';
 import {createPortal} from 'react-dom';
 import {updateEmployee} from './actions';
@@ -6,6 +8,17 @@ import RecognitionControls from './recognition-controls';
 
 type Employee={id:string;employee_id?:string|null;name:string;department:string;role_title:string;status:string;votes?:number|null;offer_heading?:string|null;email?:string|null;phone?:string|null;last_residence?:string|null;current_residence?:string|null;city?:string|null;state?:string|null;date_of_birth?:string|null;nationality?:string|null;gender?:string|null;marital_status?:string|null;address?:string|null;lga?:string|null;nin_number?:string|null;passport_number?:string|null;employment_date?:string|null;next_of_kin_name?:string|null;next_of_kin_phone?:string|null;next_of_kin_address?:string|null;emergency_contact_name?:string|null;emergency_contact_phone?:string|null;passport_url?:string|null;signature_url?:string|null;id_document_url?:string|null;};
 const groups=[['Contact',[['email','Email','email'],['phone','Phone','text'],['address','Address','text']]],['Residence',[['last_residence','Last residence','text'],['current_residence','Current residence','text'],['city','City','text'],['state','State','text'],['lga','LGA','text']]],['Personal',[['date_of_birth','Date of birth','date'],['gender','Gender','text'],['marital_status','Marital status','text'],['nationality','Nationality','text'],['nin_number','NIN number','text'],['passport_number','Passport number','text']]],['Emergency',[['next_of_kin_name','Next of kin','text'],['next_of_kin_phone','Next of kin phone','text'],['next_of_kin_address','Next of kin address','text'],['emergency_contact_name','Emergency contact','text'],['emergency_contact_phone','Emergency phone','text']]]] as const;
+const employeeRecordCss = `.employee-print-sheet{font:10pt/1.4 Arial,sans-serif}
+       .employee-print-identity{display:flex;gap:14px;align-items:center;margin-bottom:14px}
+       .employee-print-identity img,.employee-print-photo-placeholder{width:28mm;height:34mm;object-fit:cover;border:1px solid #bbb}
+       .employee-print-photo-placeholder{display:flex;align-items:center;justify-content:center;font-size:20pt}
+       .employee-print-sheet h2{font-size:14pt;margin:0 0 5px}
+       .employee-print-sheet h3{font-size:10.5pt;margin:13px 0 5px;border-bottom:1px solid #bbb;padding-bottom:3px}
+       .employee-print-sheet table{width:100%;border-collapse:collapse;table-layout:fixed}
+       .employee-print-sheet th,.employee-print-sheet td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+       .employee-print-sheet th{width:34%;background:#f4f4f4}
+       .employee-print-footnote{margin-top:14px;font-size:8pt;color:#555}
+`;
 function val(e:any,k:string){return e[k]??''}
 export default function EmployeeCard({employee}:{employee:Employee}){
  const[open,setOpen]=useState(false),[edit,setEdit]=useState(false),[step,setStep]=useState(0),[pending,start]=useTransition(),[error,setError]=useState('');
@@ -19,9 +32,9 @@ export default function EmployeeCard({employee}:{employee:Employee}){
      <div className="min-h-[280px] max-h-[50vh] overflow-y-auto p-5"><div style={{display:step===0?undefined:"none"}} className="grid gap-3 sm:grid-cols-2"><label className="sm:col-span-2 text-xs font-medium">Full name<input name="name" defaultValue={employee.name} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"/></label><label className="text-xs font-medium">Department<input name="department" defaultValue={employee.department} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"/></label><label className="text-xs font-medium">Role<input name="role_title" defaultValue={employee.role_title} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"/></label><label className="text-xs font-medium">Email<input name="email" type="email" defaultValue={val(employee,'email')} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"/></label><label className="text-xs font-medium">Phone<input name="phone" defaultValue={val(employee,'phone')} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"/></label><label className="text-xs font-medium sm:col-span-2">Address<input name="address" defaultValue={val(employee,'address')} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"/></label></div><div style={{display:step===1?undefined:"none"}} className="grid gap-3 sm:grid-cols-2">{groups.slice(1,3).flatMap(g=>g[1] as any).map(([k,l,t]:any)=><label key={k} className="text-xs font-medium">{l}<input name={k} type={t} defaultValue={val(employee,k)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"/></label>)}</div><div style={{display:step===2?undefined:"none"}} className="grid gap-3 sm:grid-cols-2">{groups[3][1].map(([k,l,t]:any)=><label key={k} className="text-xs font-medium">{l}<input name={k} type={t} defaultValue={val(employee,k)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"/></label>)}</div><div style={{display:step===3?undefined:"none"}} className="grid gap-4 sm:grid-cols-2"><label className="text-xs font-medium">Passport photo<input name="passport" type="file" accept="image/*" className="mt-1 block w-full rounded-lg border p-2 text-xs"/></label><label className="text-xs font-medium">Signature<input name="signature" type="file" accept="image/*" className="mt-1 block w-full rounded-lg border p-2 text-xs"/></label><label className="sm:col-span-2 text-xs font-medium">ID / NIN / passport document<input name="id_document" type="file" accept="image/*,.pdf" className="mt-1 block w-full rounded-lg border p-2 text-xs"/></label>{error&&<div className="sm:col-span-2 rounded-lg bg-red-50 p-2 text-xs text-red-700">{error}</div>}</div></div>
      <div className="flex justify-between border-t px-5 py-3"><button type="button" onClick={()=>step===0?setEdit(false):setStep(step-1)} className="rounded-lg border px-4 py-2 text-sm">{step===0?'Cancel':'Back'}</button>{step<3?<button type="button" onClick={()=>setStep(step+1)} className="rounded-lg bg-neutral-900 px-5 py-2 text-sm font-semibold text-white">Next</button>:<button disabled={pending} className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white">{pending?'Saving…':'Save changes'}</button>}</div>
    </form>}
-   {!edit&&<div className="flex flex-wrap justify-end gap-2 border-t px-5 py-3 print:hidden"><button onClick={()=>{setEdit(true);setStep(0)}} className="rounded-lg border px-3 py-2 text-xs font-semibold">Edit details</button><button onClick={()=>window.print()} className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white">Print / Save PDF</button></div>}
+   {!edit&&<div className="flex flex-wrap justify-end gap-2 border-t px-5 py-3 print:hidden"><button onClick={()=>{setEdit(true);setStep(0)}} className="rounded-lg border px-3 py-2 text-xs font-semibold">Edit details</button><button onClick={()=>printInternalDocument(document.querySelector<HTMLElement>('.employee-print-sheet'), 'Employee record', employeeRecordCss)} className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white">Print / Save PDF</button></div>}
    {!edit&&<div className="employee-print-sheet">
-     <div className="employee-print-header"><h1>EMPLOYEE RECORD</h1><p>JAAD Logistics Ltd</p></div>
+     <InternalDocumentHeader title="Employee record"/>
      <div className="employee-print-identity">{employee.passport_url?<img src={employee.passport_url} alt="Employee passport"/>:<div className="employee-print-photo-placeholder">{initials}</div>}<div><h2>{employee.name}</h2><p>{employee.role_title} · {employee.department}</p><p><strong>Employee ID:</strong> {employee.employee_id||'Not supplied'}</p><p><strong>Status:</strong> {employee.status||'Not supplied'}</p></div></div>
      <h3>Contact and Residence</h3><table><tbody>{[['Email',employee.email],['Phone',employee.phone],['Address',employee.address],['Last residence',employee.last_residence],['Current residence',employee.current_residence],['City',employee.city],['State',employee.state],['LGA',employee.lga]].map(([k,v])=><tr key={k}><th>{k}</th><td>{v||'Not supplied'}</td></tr>)}</tbody></table>
      <h3>Personal Information</h3><table><tbody>{[['Date of birth',employee.date_of_birth],['Gender',employee.gender],['Marital status',employee.marital_status],['Nationality',employee.nationality],['NIN',employee.nin_number],['Passport number',employee.passport_number],['Employment date',employee.employment_date]].map(([k,v])=><tr key={k}><th>{k}</th><td>{v||'Not supplied'}</td></tr>)}</tbody></table>
@@ -29,27 +42,7 @@ export default function EmployeeCard({employee}:{employee:Employee}){
      <h3>Documents on File</h3><p>Passport photograph: {employee.passport_url?'Uploaded':'Not supplied'} · Signature: {employee.signature_url?'Uploaded':'Not supplied'} · ID document: {employee.id_document_url?'Uploaded':'Not supplied'}</p>
      <p className="employee-print-footnote">Confidential employee record. Handle and disclose only for authorised business or legal purposes.</p>
    </div>}
-   <style jsx global>{`
-     .employee-print-sheet{display:none}
-     @page{size:A4 portrait;margin:15mm}
-     @media print{
-       body *{visibility:hidden!important}
-       .employee-print-sheet,.employee-print-sheet *{visibility:visible!important}
-       .employee-print-sheet{display:block!important;position:absolute!important;left:0!important;top:0!important;width:180mm!important;background:#fff!important;color:#111!important;font:10pt/1.4 Arial,sans-serif!important}
-       .employee-print-sheet h1{font-size:17pt;margin:0;text-align:center}
-       .employee-print-header{text-align:center;border-bottom:2px solid #333;padding-bottom:8px;margin-bottom:14px}
-       .employee-print-header p{margin:4px 0}
-       .employee-print-identity{display:flex;gap:14px;align-items:center;margin-bottom:14px}
-       .employee-print-identity img,.employee-print-photo-placeholder{width:28mm;height:34mm;object-fit:cover;border:1px solid #bbb}
-       .employee-print-photo-placeholder{display:flex;align-items:center;justify-content:center;font-size:20pt}
-       .employee-print-sheet h2{font-size:14pt;margin:0 0 5px}
-       .employee-print-sheet h3{font-size:10.5pt;margin:13px 0 5px;border-bottom:1px solid #bbb;padding-bottom:3px}
-       .employee-print-sheet table{width:100%;border-collapse:collapse;table-layout:fixed}
-       .employee-print-sheet th,.employee-print-sheet td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
-       .employee-print-sheet th{width:34%;background:#f4f4f4}
-       .employee-print-footnote{margin-top:14px;font-size:8pt;color:#555}
-     }
-   `}</style>
+   <style jsx global>{`.employee-print-sheet{display:none}`}</style>
  </div></div>,document.body):null;
  return <><div className="group relative rounded-xl bg-white p-4 shadow-sm ring-1 ring-neutral-100 transition hover:-translate-y-0.5 hover:shadow-lg text-neutral-900"><div className="flex items-start gap-3"><button onClick={()=>setOpen(true)} className="flex min-w-0 flex-1 items-center gap-3 text-left"><div className="h-14 w-12 shrink-0 overflow-hidden rounded-xl bg-neutral-100">{employee.passport_url?<img src={employee.passport_url} alt="" className="h-full w-full object-cover"/>:<div className="flex h-full items-center justify-center font-bold text-neutral-400">{initials}</div>}</div><div className="min-w-0"><div className="truncate text-sm font-semibold">{employee.name}</div><div className="mt-0.5 text-[10px] text-neutral-400">{employee.employee_id}</div><div className="mt-1 text-xs text-neutral-600">{employee.role_title}</div><div className="text-[11px] text-neutral-500">{employee.department}</div></div></button><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${employee.status==='On Leave'?'bg-amber-50 text-amber-700':employee.status==='Inactive'?'bg-red-50 text-red-700':'bg-green-50 text-green-700'}`}>{employee.status}</span></div><div className="mt-4 grid grid-cols-2 gap-3 text-[10px]"><div><div className="uppercase text-neutral-400">Email</div><div className="mt-1 truncate">{employee.email||'Not supplied'}</div></div><div><div className="uppercase text-neutral-400">Phone</div><div className="mt-1 truncate">{employee.phone||'Not supplied'}</div></div></div><button onClick={()=>setOpen(true)} className="mt-4 text-xs font-semibold text-red-700 hover:underline">View full employee profile</button><RecognitionControls employeeId={employee.id} initialEnabled={Boolean((employee as Employee & { recognition_public_enabled?: boolean }).recognition_public_enabled)} /></div>{modal}</>;
 }

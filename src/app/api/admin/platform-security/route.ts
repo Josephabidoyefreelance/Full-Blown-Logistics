@@ -1,20 +1,22 @@
 import { platformSecurityAccess,samePlatformOrigin,securityJson } from '@/lib/security/platform-security-access';
 import { guardIdentifier,type IdentifierKind } from '@/lib/security/platform-identifiers';
+import {ipAccessMode,trustedClientIp} from '@/lib/security/ip-access';
 import { readBoundedJson } from '@/lib/security/bounded-json';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 
-export async function GET() {
+export async function GET(request:Request) {
   try {
     const access=await platformSecurityAccess();
     if(!access)return securityJson({error:'Access denied'},403);
-    const [snapshot,suspended]=await Promise.all([
+    const [snapshot,suspended,recent]=await Promise.all([
       access.admin.rpc('jaad_platform_guard_status_v1'),
       access.admin.from('profiles').select('id',{count:'exact',head:true}).ilike('status','suspended'),
+      access.admin.rpc('jaad_recent_access_list_v2'),
     ]);
     if(snapshot.error||suspended.error||!snapshot.data)return securityJson({error:'Security records unavailable'},503);
-    return securityJson({...snapshot.data,suspendedAccounts:suspended.count});
+    return securityJson({...snapshot.data,suspendedAccounts:suspended.count,recentAccess:recent.error?[]:recent.data??[],recentAvailable:!recent.error,ipMode:ipAccessMode(),currentIp:trustedClientIp(request.headers)});
   } catch {return securityJson({error:'Security records unavailable'},503);}
 }
 
@@ -36,6 +38,7 @@ export async function POST(request: Request) {
       const duration=body.duration;
       if(duration!==null&&duration!==30&&duration!==1440&&duration!==10080)return securityJson({error:'Invalid duration'},400);
       const id=guardIdentifier(kind,body.identifier);
+      if(kind==='ip'&&id.normalized===trustedClientIp(request.headers))return securityJson({error:'You cannot block your current IP address.'},409);
       Object.assign(params,{p_kind:kind,p_digest:id.digest,p_masked:id.masked,p_duration_minutes:duration});
     } else if(body.action==='unblock') {
       if(typeof body.id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.id))return securityJson({error:'Invalid block'},400);

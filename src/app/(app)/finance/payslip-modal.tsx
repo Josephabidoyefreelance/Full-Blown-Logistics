@@ -1,4 +1,6 @@
 'use client';
+import { printInternalDocument } from '@/lib/jaad-internal-print';
+import { useRef } from 'react';
 import { InternalDocumentHeader, InternalDocumentFooter } from "@/components/jaad-internal-document-brand";
 import { formatRecordedMoney } from '@/lib/recorded-money';
 
@@ -19,6 +21,7 @@ export default function PayslipModal({
   recordedCurrency: string | null;
 }) {
   const [open, setOpen] = useState(false);
+  const printRef = useRef<HTMLDivElement>(null);
   const netPay = grossPay - deductions;
   const period = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -31,16 +34,9 @@ export default function PayslipModal({
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 print:bg-white">
-          <style>{`
-            @media print {
-              body * { visibility: hidden; }
-              .finance-print-area, .finance-print-area * { visibility: visible; }
-              .finance-print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 0; }
-            }
-          `}</style>
 
           <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white dark:bg-neutral-900">
-            <div id="payslip-print-area" className="finance-print-area bg-white text-neutral-900">
+            <div id="payslip-print-area" ref={printRef} className="finance-print-area bg-white text-neutral-900">
               <InternalDocumentHeader title="Payslip"><button type="button" aria-label="Close payslip" onClick={() => setOpen(false)} className="rounded p-2 text-white print:hidden">✕</button></InternalDocumentHeader>
               <div className="p-6">
               <h3 className="mb-2 text-lg font-bold text-neutral-900">Payslip</h3>
@@ -98,13 +94,13 @@ export default function PayslipModal({
                 Close
               </button>
               <button
-                onClick={() => window.print()}
+                onClick={() => printInternalDocument(printRef.current, 'Payslip')}
                 className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
               >
                 Download
               </button>
               <button
-                onClick={() => window.print()}
+                onClick={() => printInternalDocument(printRef.current, 'Payslip')}
                 className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
               >
                 Print

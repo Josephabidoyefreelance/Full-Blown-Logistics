@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
+import { printInternalDocument } from '@/lib/jaad-internal-print';
 import StatusSwitch from './status-switch';
 
 import RoadWaybill from './road-waybill';
@@ -73,108 +74,8 @@ export default function TrackingDetailTrigger({
   const [open, setOpen] = useState(false);
   const printRef = useRef<HTMLDivElement>(null);
 
-  async function printWaybill() {
-    const source = printRef.current;
-    if (!source) return;
-
-    const frame = document.createElement('iframe');
-    frame.style.position = 'fixed';
-    frame.style.width = '1px';
-    frame.style.height = '1px';
-    frame.style.border = '0';
-    frame.style.opacity = '0';
-    frame.setAttribute('aria-hidden', 'true');
-
-    document.body.appendChild(frame);
-
-    const target = frame.contentDocument;
-    const win = frame.contentWindow;
-
-    if (!target || !win) {
-      frame.remove();
-      return;
-    }
-
-    target.open();
-    target.write('<!doctype html><html><head><title>Official Waybill</title></head><body></body></html>');
-    target.close();
-
-    const base = target.createElement('base');
-    base.href = document.baseURI;
-    target.head.appendChild(base);
-
-    const styles = Array.from(
-      document.querySelectorAll('style, link[rel="stylesheet"]')
-    );
-
-    const ready = styles.map((style) => {
-      const copy = style.cloneNode(true) as HTMLElement;
-
-      if (copy.tagName === 'LINK') {
-        return new Promise<void>((resolve) => {
-          copy.addEventListener('load', () => resolve(), { once: true });
-          copy.addEventListener('error', () => resolve(), { once: true });
-          target.head.appendChild(copy);
-          setTimeout(resolve, 5000);
-        });
-      }
-
-      target.head.appendChild(copy);
-      return Promise.resolve();
-    });
-
-    const printStyle = target.createElement('style');
-
-    printStyle.textContent = `
-      @page { size: A4 portrait; margin: 12mm; }
-      html, body {
-        background: white !important;
-        color: black !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        width: 100% !important;
-        height: auto !important;
-        overflow: visible !important;
-        print-color-adjust: exact;
-        -webkit-print-color-adjust: exact;
-      }
-      button, input, select, textarea,
-      [data-no-print] {
-        display: none !important;
-      }
-      table { width: 100%; border-collapse: collapse; }
-      tr { break-inside: avoid; }
-      img { max-width: 100%; }
-    `;
-
-    target.head.appendChild(printStyle);
-
-    const copy = source.cloneNode(true) as HTMLElement;
-
-    copy.style.maxHeight = 'none';
-    copy.style.overflow = 'visible';
-    copy.style.boxShadow = 'none';
-    copy.style.padding = '0';
-
-    target.body.appendChild(copy);
-
-    await Promise.all(ready);
-
-    await Promise.all(
-      Array.from(target.images).map((img) => {
-        img.loading = 'eager';
-        return img.decode().catch(() => undefined);
-      })
-    );
-
-    await target.fonts.ready;
-
-    win.addEventListener('afterprint', () => frame.remove(), {
-      once: true,
-    });
-
-    win.focus();
-    win.print();
+  function printWaybill() {
+    return printInternalDocument(printRef.current, booking.type === 'Air' ? 'Air waybill' : 'Road waybill');
   }
   const isAir = booking.type === 'Air';
 

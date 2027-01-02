@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, type ReactNode } from 'react';
+import { printInternalDocument } from '@/lib/jaad-internal-print';
 
 export default function SubscriptionModal({
   name,
@@ -18,68 +19,21 @@ export default function SubscriptionModal({
     const body = source.querySelector('[data-subscription-print]');
     if (!body) return;
 
-    const frame = document.createElement('iframe');
-    frame.style.position = 'fixed';
-    frame.style.width = '0';
-    frame.style.height = '0';
-    frame.style.border = '0';
-    document.body.appendChild(frame);
-
-    const doc = frame.contentDocument;
-    const win = frame.contentWindow;
-
-    if (!doc || !win) {
-      frame.remove();
-      return;
-    }
-
-    doc.open();
-    doc.write('<!doctype html><html><head><title>Subscription record</title><style>body{font:14px Arial,sans-serif;padding:28px;color:#111}header{background:#000;color:#fff;padding:20px;border-bottom:3px solid #e30613;print-color-adjust:exact;-webkit-print-color-adjust:exact}p{margin:8px 0;overflow-wrap:anywhere}h1{font-size:22px}div{break-inside:auto}.jaad-subscription-receipt{border:1px solid #ddd;border-radius:12px;padding:16px;margin:12px 0;break-inside:avoid}.jaad-receipt-heading{text-align:center;border-bottom:1px dashed #ccc;padding:10px 0 18px;display:grid;gap:7px}.jaad-receipt-heading strong{font-size:28px;color:#111}.jaad-receipt-confirmed{color:#147a48;font-weight:bold}.jaad-receipt-details{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:18px}.jaad-receipt-details dd{text-align:right;overflow-wrap:anywhere;margin:0}.jaad-receipt-footer{border-top:2px solid #e30613;text-align:center;padding:12px;font-size:11px}@page{margin:15mm}</style></head><body></body></html>');
-    doc.close();
-
-    const header = doc.createElement('header');
-    const heading = doc.createElement('h1');
-    heading.textContent = 'Subscription record';
-    const logo = doc.createElement('img');
-    logo.src = new URL('/logo.png', window.location.origin).href;
-    logo.alt = 'JAAD Logistics';
-    logo.style.cssText = 'height:64px;max-width:220px;object-fit:contain';
-    header.appendChild(logo);
-
-    const contact = doc.createElement('p');
-    contact.textContent = 'support@jaadlogistics.com';
-    header.appendChild(contact);
-
-    header.appendChild(heading);
-
-    const company = doc.createElement('p');
+    const record = document.createElement('div');
+    const company = document.createElement('h2');
     company.textContent = name;
-    header.appendChild(company);
-
-    doc.body.appendChild(header);
-
-    const printed = doc.createElement('p');
+    company.className = 'text-lg font-bold';
+    record.appendChild(company);
+    const printed = document.createElement('p');
     printed.textContent = 'Printed: ' + new Date().toLocaleString('en-GB', {timeZone:'Africa/Lagos'});
-    doc.body.appendChild(printed);
-
-    doc.body.appendChild(doc.importNode(body, true));
-    const footer = doc.createElement('footer');
+    record.appendChild(printed);
+    record.appendChild(body.cloneNode(true));
+    const footer = document.createElement('footer');
     footer.className = 'jaad-receipt-footer';
-    footer.textContent = 'JAAD Logistics | www.jaadlogistics.com | support@jaadlogistics.com | +234 707 568 8573';
-    doc.body.appendChild(footer);
+    footer.textContent = 'www.jaadlogistics.com | support@jaadlogistics.com | +234 707 568 8573';
+    record.appendChild(footer);
+    void printInternalDocument(record, 'Subscription record', `.jaad-subscription-receipt{border:1px solid #ddd;border-radius:12px;padding:16px;margin:12px 0;break-inside:avoid}.jaad-receipt-heading{text-align:center;border-bottom:1px dashed #ccc;padding:10px 0 18px;display:grid;gap:7px}.jaad-receipt-heading strong{font-size:28px;color:#111}.jaad-receipt-confirmed{color:#147a48;font-weight:bold}.jaad-receipt-details{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:18px}.jaad-receipt-details dd{text-align:right;overflow-wrap:anywhere;margin:0}.jaad-receipt-footer{border-top:2px solid #e30613;text-align:center;padding:12px;font-size:11px}`);
 
-    win.addEventListener('afterprint', () => frame.remove(), {once:true});
-    const print = () => {
-      win.focus();
-      win.print();
-    };
-
-    if (logo.complete) {
-      print();
-    } else {
-      logo.addEventListener('load', print, { once: true });
-      logo.addEventListener('error', print, { once: true });
-    }
   }
 
   return (

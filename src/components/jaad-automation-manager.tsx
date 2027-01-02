@@ -1,0 +1,25 @@
+'use client';
+import {useState,useEffect,useCallback} from 'react';
+import {requestConfirmation} from '@/lib/jaad-dialog';
+type Workflow={id:string;name:string;event:string;action:string};
+const events:Record<string,string>={lead_created:'New CRM lead',customer_created:'New customer',invoice_overdue:'Invoice marked overdue',pickup_upcoming:'Pickup approaching'};
+const actions:Record<string,string>={review:'Create review task',email_draft:'Prepare email draft'};
+const field='mt-2 w-full rounded-lg border border-neutral-300 bg-white px-4 py-3 dark:border-neutral-700 dark:bg-neutral-900';
+const button='rounded-lg border border-neutral-300 px-4 py-2.5 text-sm font-medium disabled:opacity-50 dark:border-neutral-700';
+const primary='rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50';
+export default function AutomationManager({portal}:{portal:'internal'|'customer'}){
+ const api='/api/workspace-automation/'+portal;
+ const [rows,setRows]=useState<Workflow[]>([]),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[result,setResult]=useState('');
+ const [name,setName]=useState(''),[event,setEvent]=useState('lead_created'),[step,setStep]=useState('review');
+ const load=useCallback(async()=>{try{const r=await fetch(api,{cache:'no-store'}),data=await r.json();if(!r.ok)throw new Error(data.error);setRows(data.rows);}catch{setError('Unable to load workflows.');}finally{setLoading(false);}},[api]);
+ useEffect(()=>{void load();},[load]);
+ async function act(body:Record<string,unknown>){if(busy)return;setBusy(true);setError('');setResult('');try{const r=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),data=await r.json();if(!r.ok)throw new Error(data.error||'Request failed');if(body.action==='test')setResult('Test matched '+data.count+' record(s) · '+data.window+'. No messages or tasks were created.');else{if(body.action==='create'){setOpen(false);setName('');}await load();}}catch(e){setError(e instanceof Error?e.message:'Request failed');}finally{setBusy(false);}}
+ return <div className="space-y-5">
+  <header className="flex flex-wrap items-center justify-between gap-4"><h1 className="text-xl font-semibold">Automation</h1><button className={primary} onClick={()=>setOpen(true)}>+ New workflow</button></header>
+  {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+  {result&&<p role="status" className="rounded-lg bg-neutral-100 p-3 text-sm dark:bg-neutral-800">{result}</p>}
+  {open&&<form className="space-y-5 rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900" onSubmit={e=>{e.preventDefault();void act({action:'create',name,event,step});}}><h2 className="font-semibold">New workflow</h2><label className="block text-sm">Workflow name<input className={field} required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label><div className="grid gap-5 sm:grid-cols-2"><label className="text-sm">When<select className={field} value={event} onChange={e=>setEvent(e.target.value)}>{Object.entries(events).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><label className="text-sm">Then<select className={field} value={step} onChange={e=>setStep(e.target.value)}>{Object.entries(actions).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div><div className="flex gap-3"><button className={primary} disabled={busy}>Save draft</button><button type="button" className={button} onClick={()=>setOpen(false)}>Cancel</button></div></form>}
+  <section className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-neutral-50 dark:bg-neutral-800"><tr>{['Workflow','Trigger','Action','Status','Controls'].map(h=><th key={h} className="px-5 py-4 text-xs font-semibold">{h}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t dark:border-neutral-800"><td className="px-5 py-4 font-medium">{r.name}</td><td className="px-5 py-4">{events[r.event]}</td><td className="px-5 py-4">{actions[r.action]}</td><td className="px-5 py-4">Draft</td><td className="px-5 py-4"><div className="flex gap-2"><button className={button} disabled={busy} onClick={()=>void act({action:'test',id:r.id})}>Test trigger</button><button className={button} disabled={busy} onClick={async()=>{if(await requestConfirmation('Delete this workflow draft?'))void act({action:'delete',id:r.id});}}>Delete</button></div></td></tr>)}{rows.length===0&&<tr><td colSpan={5} className="px-5 py-8 text-center text-neutral-500">{loading?'Loading…':'No workflows yet. Create your first workflow.'}</td></tr>}</tbody></table></section>
+  <p className="text-xs text-neutral-500">Drafts can be tested against your workspace. Automatic execution is not enabled.</p>
+ </div>;
+}

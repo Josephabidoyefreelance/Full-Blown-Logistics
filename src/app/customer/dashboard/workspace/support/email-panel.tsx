@@ -1,4 +1,5 @@
 'use client';
+import JaadMarketingPanel from '@/components/jaad-marketing-panel';
 import { requestConfirmation, requestText } from '@/lib/jaad-dialog';
 
 import { safeEmailHtml, escapeEmailText, safeEmailLink, safeAttachmentLink } from '@/lib/security/email-display';
@@ -146,8 +147,8 @@ function EmailDetailModal({
   );
 }
 
-export default function EmailPanel({ emails }: { emails: Email[] }) {
-  const [tab, setTab] = useState<'compose' | 'inbox' | 'sent' | 'drafts' | 'scheduled'>('inbox');
+export default function EmailPanel({ emails, initialCampaign = false }: { emails: Email[]; initialCampaign?: boolean }) {
+  const [tab, setTab] = useState<'compose' | 'inbox' | 'sent' | 'drafts' | 'scheduled' | 'campaign'>(initialCampaign?'campaign':'inbox');
   const [composeMinimized, setComposeMinimized] = useState(false);
   const [composeMaximized, setComposeMaximized] = useState(false);
   const [inboxCategory, setInboxCategory] = useState<InboxCategory>('Primary');
@@ -189,6 +190,7 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
   useEffect(() => {
     let stopped = false;
     const runSync = async () => {
+      if (tab === 'campaign') return;
       if (gmailPaused.current || gmailOperation.current) return;
       gmailOperation.current = true;
       try {
@@ -202,7 +204,7 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
     };
     const timer = window.setInterval(() => { void runSync(); }, 90_000);
     return () => { stopped = true; window.clearInterval(timer); };
-  }, [router]);
+  }, [router,tab]);
 
   // Alert only for newly observed real inbound IDs. Sound is opt-in because browsers
   // require a user gesture before playing audio.
@@ -516,7 +518,7 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-        {(['compose', 'inbox', 'sent', 'drafts', 'scheduled'] as const).map((t) => (
+        {(['compose', 'inbox', 'sent', 'drafts', 'scheduled', 'campaign'] as const).map((t) => (
           <button
             key={t}
             onClick={() => { setTab(t); if (t === 'compose') { setComposeMinimized(false); setComposeMaximized(false); } }}
@@ -580,6 +582,7 @@ export default function EmailPanel({ emails }: { emails: Email[] }) {
       {tab === 'sent' && <EmailListTable rows={sent} columnLabel="To" />}
       {tab === 'drafts' && <EmailListTable rows={drafts} columnLabel="To" />}
       {tab === 'scheduled' && <EmailListTable rows={scheduled} columnLabel="To" />}
+      {tab === 'campaign' && <JaadMarketingPanel portal="customer" />}
     </div>
   );
 }

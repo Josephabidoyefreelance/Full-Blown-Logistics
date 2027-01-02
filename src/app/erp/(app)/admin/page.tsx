@@ -119,7 +119,6 @@ export default async function AdminPage({
         })}
 
         <Link className="shrink-0 whitespace-nowrap pb-3 text-neutral-500 hover:text-red-600" href="/erp/admin/security" prefetch={false}>Security Management</Link>
-        <Link className="shrink-0 whitespace-nowrap pb-3 text-neutral-500 hover:text-red-600" href="/erp/admin/campaigns" prefetch={false}>Email Campaigns</Link>
       </nav>
 
       <QueryError message={loadError} />

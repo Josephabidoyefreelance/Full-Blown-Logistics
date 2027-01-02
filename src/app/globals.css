@@ -331,7 +331,7 @@ select option, select optgroup { background-color: #fff; color: #171717; }
   .jaad-register-grid.jaad-polish-leads {
     grid-template-columns: minmax(238px, 1.8fr) minmax(218px, 1.65fr) repeat(7, minmax(132px, 1fr));
   }
-  :has(> .jaad-register-grid.jaad-polish-leads) { min-width: 1480px; }
+  :has(> .jaad-register-grid.jaad-polish-leads) { min-width: 1580px; }
   .jaad-polish-leads > :nth-child(n+3 of :not(.fixed)):nth-child(-n+8 of :not(.fixed)) {
     justify-self: stretch;
     text-align: center;
@@ -340,31 +340,31 @@ select option, select optgroup { background-color: #fff; color: #171717; }
   .jaad-register-grid.jaad-polish-leads-legacy {
     grid-template-columns: minmax(238px, 1.8fr) minmax(218px, 1.65fr) minmax(224px, 1.7fr) repeat(4, minmax(132px, 1fr));
   }
-  :has(> .jaad-register-grid.jaad-polish-leads-legacy) { min-width: 1290px; }
+  :has(> .jaad-register-grid.jaad-polish-leads-legacy) { min-width: 1390px; }
   .jaad-register-grid.jaad-polish-accounts {
     grid-template-columns: minmax(238px, 1.8fr) minmax(132px, 1fr) minmax(218px, 1.65fr) repeat(5, minmax(132px, 1fr));
   }
-  :has(> .jaad-register-grid.jaad-polish-accounts) { min-width: 1340px; }
+  :has(> .jaad-register-grid.jaad-polish-accounts) { min-width: 1440px; }
   .jaad-register-grid.jaad-polish-bookings {
     grid-template-columns: minmax(132px, 1fr) minmax(224px, 1.7fr) repeat(6, minmax(132px, 1fr));
   }
-  :has(> .jaad-register-grid.jaad-polish-bookings) { min-width: 1240px; }
+  :has(> .jaad-register-grid.jaad-polish-bookings) { min-width: 1340px; }
   .jaad-register-grid.jaad-polish-manifests {
     grid-template-columns: repeat(2, minmax(132px, 1fr)) minmax(224px, 1.7fr) repeat(3, minmax(132px, 1fr));
   }
-  :has(> .jaad-register-grid.jaad-polish-manifests) { min-width: 950px; }
+  :has(> .jaad-register-grid.jaad-polish-manifests) { min-width: 1050px; }
   .jaad-register-grid.jaad-polish-pod {
     grid-template-columns: minmax(132px, 1fr) repeat(3, minmax(224px, 1.7fr)) repeat(2, minmax(132px, 1fr));
   }
-  :has(> .jaad-register-grid.jaad-polish-pod) { min-width: 1140px; }
+  :has(> .jaad-register-grid.jaad-polish-pod) { min-width: 1240px; }
   .jaad-register-grid.jaad-polish-returns {
     grid-template-columns: minmax(132px, 1fr) minmax(224px, 1.7fr) minmax(132px, 1fr) minmax(224px, 1.7fr) repeat(2, minmax(132px, 1fr));
   }
-  :has(> .jaad-register-grid.jaad-polish-returns) { min-width: 1040px; }
+  :has(> .jaad-register-grid.jaad-polish-returns) { min-width: 1140px; }
   .jaad-register-grid.jaad-polish-insurance {
     grid-template-columns: minmax(132px, 1fr) minmax(224px, 1.7fr) repeat(5, minmax(132px, 1fr));
   }
-  :has(> .jaad-register-grid.jaad-polish-insurance) { min-width: 1100px; }
+  :has(> .jaad-register-grid.jaad-polish-insurance) { min-width: 1200px; }
 
   /* Native tables use the same ratio: one normal unit, 1.7 units for
      the name/text columns already identified by the reviewed polish release. */
@@ -455,20 +455,20 @@ select option, select optgroup { background-color: #fff; color: #171717; }
 
   /* Maintain each equal-width layout, allowing room for the two edge insets.
      Below the desktop minimum the existing horizontal scrollbar is retained. */
-  :has(> .jaad-register-grid.jaad-polish-leads) { min-width: 1512px; }
-  :has(> .jaad-register-grid.jaad-polish-leads-legacy) { min-width: 1322px; }
-  :has(> .jaad-register-grid.jaad-polish-bookings) { min-width: 1272px; }
-  :has(> .jaad-register-grid.jaad-polish-manifests) { min-width: 982px; }
-  :has(> .jaad-register-grid.jaad-polish-pod) { min-width: 1172px; }
-  :has(> .jaad-register-grid.jaad-polish-returns) { min-width: 1072px; }
-  :has(> .jaad-register-grid.jaad-polish-insurance) { min-width: 1132px; }
+  :has(> .jaad-register-grid.jaad-polish-leads) { min-width: 1612px; }
+  :has(> .jaad-register-grid.jaad-polish-leads-legacy) { min-width: 1422px; }
+  :has(> .jaad-register-grid.jaad-polish-bookings) { min-width: 1372px; }
+  :has(> .jaad-register-grid.jaad-polish-manifests) { min-width: 1082px; }
+  :has(> .jaad-register-grid.jaad-polish-pod) { min-width: 1272px; }
+  :has(> .jaad-register-grid.jaad-polish-returns) { min-width: 1172px; }
+  :has(> .jaad-register-grid.jaad-polish-insurance) { min-width: 1232px; }
 
   /* Account names receive the largest track when Account replaces Company.
      Type, Credit limit, Balance, Since, Assigned to and Status remain equal. */
   .jaad-register-grid.jaad-polish-accounts {
     grid-template-columns: minmax(251px, 1.9fr) minmax(132px, 1fr) minmax(218px, 1.65fr) repeat(5, minmax(132px, 1fr));
   }
-  :has(> .jaad-register-grid.jaad-polish-accounts) { min-width: 1390px; }
+  :has(> .jaad-register-grid.jaad-polish-accounts) { min-width: 1490px; }
 
   /* Native register tables keep their existing row stripes, borders, sticky
      headers and scroll behavior; only the outer cell gutters are restored. */
@@ -495,23 +495,23 @@ select option, select optgroup { background-color: #fff; color: #171717; }
   .jaad-register-grid.jaad-refined-bookings {
     grid-template-columns: minmax(140px, 1fr) minmax(260px, 2.2fr) minmax(148px, 1.1fr) minmax(85px, .7fr) minmax(108px, .85fr) minmax(110px, .85fr) minmax(125px, .85fr) 110px;
   }
-  :has(> .jaad-register-grid.jaad-refined-bookings) { min-width: 1220px; }
+  :has(> .jaad-register-grid.jaad-refined-bookings) { min-width: 1320px; }
   .jaad-register-grid.jaad-refined-manifests {
     grid-template-columns: minmax(145px, 1fr) minmax(115px, .9fr) minmax(175px, 1.15fr) minmax(145px, 1fr) minmax(195px, 1.25fr) minmax(110px, .85fr);
   }
-  :has(> .jaad-register-grid.jaad-refined-manifests) { min-width: 990px; }
+  :has(> .jaad-register-grid.jaad-refined-manifests) { min-width: 1090px; }
   .jaad-register-grid.jaad-refined-pod {
     grid-template-columns: minmax(140px, 1fr) minmax(230px, 1.65fr) minmax(180px, 1.2fr) minmax(155px, 1.05fr) minmax(165px, 1.05fr) 132px;
   }
-  :has(> .jaad-register-grid.jaad-refined-pod) { min-width: 1100px; }
+  :has(> .jaad-register-grid.jaad-refined-pod) { min-width: 1200px; }
   .jaad-register-grid.jaad-refined-returns {
     grid-template-columns: minmax(140px, 1fr) minmax(230px, 1.65fr) minmax(240px, 1.65fr) minmax(145px, .85fr) minmax(160px, .9fr) 132px;
   }
-  :has(> .jaad-register-grid.jaad-refined-returns) { min-width: 1150px; }
+  :has(> .jaad-register-grid.jaad-refined-returns) { min-width: 1250px; }
   .jaad-register-grid.jaad-refined-insurance {
     grid-template-columns: minmax(128px, 1fr) minmax(185px, 1.4fr) minmax(145px, 1.1fr) minmax(125px, 1fr) minmax(110px, .85fr) repeat(3, minmax(116px, .85fr));
   }
-  :has(> .jaad-register-grid.jaad-refined-insurance) { min-width: 1190px; }
+  :has(> .jaad-register-grid.jaad-refined-insurance) { min-width: 1290px; }
   .jaad-register-grid:is(.jaad-refined-bookings,.jaad-refined-manifests,.jaad-refined-pod,.jaad-refined-returns,.jaad-refined-insurance) {
     column-gap: 12px;
     align-items: center;
@@ -677,3 +677,13 @@ select option, select optgroup { background-color: #fff; color: #171717; }
 .jaad-receipt-confirmed { color:#147a48; font-weight:700; }
 .jaad-receipt-details { display:grid; grid-template-columns:1fr 2fr; gap:10px; margin-top:18px; font-size:13px; }
 .jaad-receipt-details dd { text-align:right; margin:0; overflow-wrap:anywhere; }
+
+/* Reviewed register spacing: screen only; calling and print layouts are excluded. */
+@media screen {
+  .jaad-register-grid:is(.jaad-polish-header,.jaad-polish-row) { column-gap: 20px !important; padding-inline: 22px !important; }
+  .jaad-register-grid:is(.jaad-polish-header,.jaad-polish-row) > :not(.fixed) { padding-block: 3px; overflow-wrap: anywhere; }
+  .jaad-register-table { min-width: max(var(--jaad-equal-floor, 0px), calc(150px * var(--jaad-equal-total, 5) + 44px)); }
+  .jaad-register-table > :is(thead,tbody,tfoot) > tr > :is(th,td):not([colspan]) { padding-inline: 18px !important; padding-block: 13px; overflow-wrap: anywhere; }
+  .jaad-register-table > :is(thead,tbody,tfoot) > tr > :is(th,td):first-child:not([colspan]),
+  .jaad-register-table > :is(thead,tbody,tfoot) > tr > :is(th,td):last-child:not([colspan]) { padding-inline: 22px !important; }
+}

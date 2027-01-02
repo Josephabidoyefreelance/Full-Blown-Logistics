@@ -1,4 +1,6 @@
 'use client';
+import { printInternalDocument } from '@/lib/jaad-internal-print';
+import { useRef } from 'react';
 import { InternalDocumentHeader, InternalDocumentFooter } from "@/components/jaad-internal-document-brand";
 import { formatRecordedMoney } from '@/lib/recorded-money';
 
@@ -28,6 +30,7 @@ export default function PurchaseOrderModal({ currency, savedTaxRate, savedTaxAmo
   category?: string | null; requestedBy?: string | null; expectedDate?: string | null; paymentTerms?: string | null; priority?: string | null;
 }) {
   const [open, setOpen] = useState(false);
+  const printRef = useRef<HTMLDivElement>(null);
   const subtotal = Number(total || 0);
   const grandTotal = savedTotalAmount;
   const colors = statusColor(status);
@@ -41,13 +44,6 @@ export default function PurchaseOrderModal({ currency, savedTaxRate, savedTaxAmo
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 print:bg-white">
-          <style>{`
-            @media print {
-              body * { visibility: hidden; }
-              .finance-print-area, .finance-print-area * { visibility: visible; }
-              .finance-print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 24px; }
-            }
-          `}</style>
 
           <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white dark:bg-neutral-900">
             <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4 dark:border-neutral-800">
@@ -60,7 +56,7 @@ export default function PurchaseOrderModal({ currency, savedTaxRate, savedTaxAmo
               </button>
             </div>
 
-            <div className="finance-print-area bg-white text-neutral-900 p-6">
+            <div ref={printRef} className="finance-print-area bg-white text-neutral-900 p-6">
               <InternalDocumentHeader title="Purchase order"></InternalDocumentHeader>
 
               <h3 className="mb-4 text-lg font-bold text-neutral-900">Purchase order</h3>
@@ -134,13 +130,13 @@ export default function PurchaseOrderModal({ currency, savedTaxRate, savedTaxAmo
                 Close
               </button>
               <button
-                onClick={() => window.print()}
+                onClick={() => printInternalDocument(printRef.current, 'Purchase order')}
                 className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
               >
                 Download
               </button>
               <button
-                onClick={() => window.print()}
+                onClick={() => printInternalDocument(printRef.current, 'Purchase order')}
                 className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
               >
                 Print

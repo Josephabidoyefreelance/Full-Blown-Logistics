@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'node:crypto';
 import { createServiceRoleClient } from '@/lib/admin-security';
 import { emailOtpGuard } from './email-otp-guard';
+import { reserveLoginIp, reserveLoginAccount, clearLoginAccount } from './login-lockout';
 import { createClient } from '@supabase/supabase-js';
 import {
   beginVerifiedChallenge,
@@ -51,11 +52,12 @@ function sessionId(token: string): string {
   return id;
 }
 
-function response(body: object, status = 200) {
+function response(body: object, status = 200, retryAfter?: number) {
   return NextResponse.json(body, {
     status,
     headers: {
       'Cache-Control': 'private, no-store',
+      ...(retryAfter ? { 'Retry-After': String(retryAfter) } : {}),
     },
   });
 }
@@ -182,6 +184,17 @@ export async function verifiedLogin(
       return response({ error: 'Invalid credentials' }, 400);
     }
 
+    if (body.action !== 'begin' && body.action !== 'complete') {
+      return response({ error: 'Invalid action' }, 400);
+    }
+    // Count all well-formed login/OTP requests before the CAPTCHA/provider.
+    // No raw IP, email or password is included in the guard RPC.
+    phase = 'login-ip-rate';
+    const ipWait = await reserveLoginIp(request.headers);
+    if (ipWait > 0) {
+      return response({ error: 'Too many sign-in attempts. Please wait and try again.' }, 429, ipWait);
+    }
+
     phase = 'supabase-client';
     const client = authClient();
 
@@ -209,6 +222,14 @@ export async function verifiedLogin(
         return response({ error: 'Security verification failed' }, 403);
       }
 
+      // Only CAPTCHA-approved requests may consume the account budget.
+      // Admin and customer portals share the same normalized account key.
+      phase = 'login-account-rate';
+      const reservation = await reserveLoginAccount(email);
+      if (reservation.retryAfter > 0) {
+        return response({ error: 'Too many sign-in attempts. Please wait and try again.' }, 429, reservation.retryAfter);
+      }
+
       phase = 'password-authentication';
       const { data, error } =
         await client.auth.signInWithPassword({
@@ -228,6 +249,8 @@ export async function verifiedLogin(
       const challenge = randomBytes(32).toString('hex');
 
       try {
+        phase = 'login-account-success';
+        await clearLoginAccount(reservation);
         phase = 'challenge-authorization';
         const quota = await emailOtpGuard('send', portal, email, challenge, data.user.id);
         if (quota === 'WAIT') return response({ error: 'Please wait 30 minutes between email code requests.' }, 429);
@@ -414,6 +437,9 @@ export async function verifiedLogin(
       errorType: error instanceof Error ? error.name : 'UnknownError',
     });
 
+    if (phase.startsWith('login-')) {
+      return response({ error: 'Sign-in security is temporarily unavailable. Please try again shortly.' }, 503, 5);
+    }
     return response({
       error: `Authentication could not be completed. Reference: ${diagnosticId}`,
     }, 400);

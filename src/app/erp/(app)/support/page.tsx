@@ -18,9 +18,9 @@ import EditKbForm from './edit-kb-form';
 export default async function SupportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; kbPage?: string }>;
+  searchParams: Promise<{ view?: string; folder?: string; kbPage?: string }>;
 }) {
-  const { view = 'tickets', kbPage } = await searchParams;
+  const { view = 'tickets', folder, kbPage } = await searchParams;
   const kbNumber = /^\d{1,5}$/.test(kbPage || '') ? Math.max(1,Number(kbPage)) : 1;
   const kbStart = (kbNumber - 1) * 100;
   const supabase = await createClient();
@@ -133,7 +133,7 @@ export default async function SupportPage({
         <LiveChatPanel chats={mergeInboxRows<Parameters<typeof LiveChatPanel>[0]['chats'][number]>(registered.chats, publicVisitors.chats ?? [], chats?.data ?? [])} messages={mergeInboxRows(registered.messages, publicVisitors.messages ?? [], chatMessages?.data ?? [])} />
       )}
 
-      {view === 'email' && <EmailPanel emails={emails?.data ?? []} />}
+      {view === 'email' && <EmailPanel emails={emails?.data ?? []} initialCampaign={folder==='campaign'} />}
 
       {view === 'sms' && <SmsPanel history={sms?.data ?? []} />}
 

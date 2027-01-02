@@ -1,4 +1,5 @@
 'use client';
+import { internalDocumentPageCss, internalDocumentHeaderHtml } from '@/lib/jaad-internal-print-style';
 
 import { useState } from 'react';
 
@@ -32,7 +33,7 @@ export default function ItemDetails({ item }: { item: Item }) {
         .label{font-size:10px;text-transform:uppercase;color:#777}.value{font-weight:600;margin-top:5px}
         button{margin-top:25px;padding:10px 15px;border:0;border-radius:7px;background:#dc2626;color:white}
         @media print{button{display:none}}
-      </style></head><body>
+      ${internalDocumentPageCss()}</style></head><body class="jaad-official-print">${internalDocumentHeaderHtml("Warehouse inventory record",new URL("/logo.png",window.location.origin).href)}<main class="jaad-print-content">
       <h1>${safe(item.name)}</h1><div class="muted">JAAD ERP Warehouse Inventory Record</div>
       <div class="grid">
         <div class="box"><div class="label">SKU</div><div class="value">${safe(item.sku)}</div></div>
@@ -43,7 +44,7 @@ export default function ItemDetails({ item }: { item: Item }) {
         <div class="box"><div class="label">Record ID</div><div class="value">${safe(item.id)}</div></div>
       </div>
       <button onclick="window.print()">Print / Save as PDF</button>
-      </body></html>
+      </main></body></html>
     `);
     popup.document.close();
     popup.focus();

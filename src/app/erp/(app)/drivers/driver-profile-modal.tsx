@@ -1,4 +1,5 @@
 'use client';
+import { printInternalDocument } from '@/lib/jaad-internal-print';
 import { showNotice } from '@/lib/jaad-dialog';
 
 
@@ -112,15 +113,10 @@ export default function DriverProfileModal({ driver }: { driver: Driver }) {
           {link && <span className="max-w-[220px] truncate text-[10px] text-emerald-600">{link}</span>}
           <span className="flex-1" />
           <button type="button" onClick={close} disabled={busy} className="rounded-md border border-neutral-300 px-2.5 py-1.5 text-[11px] text-neutral-700 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300">Close</button>
-          <button type="button" onClick={() => window.print()} className="rounded-md bg-red-600 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-red-700">Print File</button>
+          <button type="button" onClick={() => printInternalDocument(document.getElementById(`driver-print-${driver.id}`), 'Driver record')} className="rounded-md bg-red-600 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-red-700">Print File</button>
         </div>
       </div>
 
-      <style>{`@media print {
-        body * { visibility: hidden !important; }
-        .driver-print-sheet, .driver-print-sheet * { visibility: visible !important; }
-        .driver-print-sheet { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; max-height: none !important; overflow: visible !important; background: white !important; color: black !important; }
-      }`}</style>
     </div>
   ) : null;
 

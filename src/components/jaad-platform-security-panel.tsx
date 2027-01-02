@@ -7,7 +7,8 @@ type Block={id:string;kind:Kind;masked:string;reason:string;created_at:string;ex
 type Event={id:string;action:string;kind:string;masked:string;detail:string;actor_id:string|null;created_at:string};
 type Usage={period:'daily'|'monthly';used:number;allowance:number|null;checked_at:string;resets_at:string};
 type Alert={period:string;resets_at:string;threshold:number;used:number;allowance:number;created_at:string};
-type Snapshot={blockedIps:number;blockedIdentityKeys:number;suspendedAccounts:number|null;rejectedRegistrations24h:number;blocks:Block[];events:Event[];usage:Usage[];alerts:Alert[]};
+type RecentAccess={ip:string;user_id:string;device:string;last_seen:string;blocked:boolean};
+type Snapshot={recentAccess:RecentAccess[];recentAvailable:boolean;ipMode:'off'|'observe'|'enforce';currentIp:string|null;blockedIps:number;blockedIdentityKeys:number;suspendedAccounts:number|null;rejectedRegistrations24h:number;blocks:Block[];events:Event[];usage:Usage[];alerts:Alert[]};
 const field='w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100';
 const secondary='rounded-md border border-neutral-300 px-3 py-2 text-sm font-medium disabled:opacity-50 dark:border-neutral-700';
 const primary='rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50';
@@ -20,7 +21,7 @@ export default function JaadPlatformSecurityPanel() {
   const [refreshState,setRefreshState]=useState('Checking usage…');
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
-  const [tab,setTab]=useState<Kind|'logs'>('ip');
+  const [tab,setTab]=useState<Kind|'logs'|'recent'>('recent');
   const [kind,setKind]=useState<Kind>('ip');
   const [identifier,setIdentifier]=useState('');
   const [reason,setReason]=useState('');
@@ -74,7 +75,7 @@ export default function JaadPlatformSecurityPanel() {
       <button className={secondary} onClick={()=>void refresh()}>Refresh</button>
     </header>
     {error&&<p role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p>}
-    <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">Block records are stored and audited. Registration enforcement is not active until the registration gateway and identity reconciliation are approved; these controls do not yet block traffic at Cloudflare or Supabase Auth.</p>
+    <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">IP access mode: {data?.ipMode??'off'}. Observe mode records authenticated page visits; enforce mode denies the next protected app request from a blocked IP. It does not revoke existing Supabase sessions or stop public traffic. Shared IPs may affect legitimate users.</p>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {[
         ['Blocked IPs',data?.blockedIps],
@@ -102,7 +103,7 @@ export default function JaadPlatformSecurityPanel() {
       {data?.alerts.length?<div className="mt-3 space-y-1 text-sm"><p className="font-medium">Recorded alerts this allowance period</p>{data.alerts.map(a=><p key={a.period+a.resets_at+a.threshold} className="text-neutral-600 dark:text-neutral-300">{a.period}: {a.threshold}% threshold · {time(a.created_at)} WAT</p>)}</div>:null}
       <p className="mt-3 text-xs text-neutral-500">Checks run while this page is open. Alerts are recorded once per quota window; no quota-consuming alert email is sent.</p>
     </section>
-    <section className={surface}>
+    <section id="block-identifier" className={surface}>
       <h2 className="font-semibold">Block identifier</h2>
       <form className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={e=>{e.preventDefault();void submit({action:'block',kind,identifier,reason,duration:duration==='permanent'?null:Number(duration)});}}>
         <label className="text-sm">Identifier type<select className={field+' mt-1'} value={kind} onChange={e=>setKind(e.target.value as Kind)}><option value="ip">IP address</option><option value="email">Email</option><option value="phone">Phone (international)</option></select></label>
@@ -114,12 +115,12 @@ export default function JaadPlatformSecurityPanel() {
     </section>
     <section className={surface}>
       <div className="flex gap-2 overflow-x-auto border-b border-neutral-200 pb-2 dark:border-neutral-700" role="tablist" aria-label="Security registers">
-        {([['ip','Banned IPs'],['email','Banned emails'],['phone','Banned phone numbers'],['logs','Security logs']] as const).map(([key,label])=><button key={key} type="button" role="tab" aria-selected={tab===key} onClick={()=>setTab(key)} className={'whitespace-nowrap rounded-md px-3 py-2 text-sm '+(tab===key?'bg-red-600 text-white':'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800')}>{label}</button>)}
+        {([['recent','Recent access'],['ip','Banned IPs'],['email','Banned emails'],['phone','Banned phone numbers'],['logs','Security logs']] as const).map(([key,label])=><button key={key} type="button" role="tab" aria-selected={tab===key} onClick={()=>setTab(key)} className={'whitespace-nowrap rounded-md px-3 py-2 text-sm '+(tab===key?'bg-red-600 text-white':'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800')}>{label}</button>)}
       </div>
       <div className="mt-3 overflow-x-auto">
-        {tab==='logs'?<table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="text-xs text-neutral-500"><th className="p-2">Time (WAT)</th><th>Action</th><th>Identifier</th><th>Reason / event</th><th>Actor ID</th></tr></thead><tbody>{data?.events.map(e=><tr key={e.id} className="border-t border-neutral-100 dark:border-neutral-800"><td className="p-2">{time(e.created_at)}</td><td>{e.action.replaceAll('_',' ')}</td><td>{e.masked}</td><td>{e.detail}</td><td className="text-xs">{e.actor_id||'System'}</td></tr>)}</tbody></table>:
+        {tab==='recent'?<table className="w-full min-w-[780px] text-left text-sm"><thead><tr className="text-xs text-neutral-500">{['IP address','Device','Account ID','Last seen (WAT)','Action'].map(h=><th key={h} className="px-4 py-3">{h}</th>)}</tr></thead><tbody>{data?.recentAccess?.map(r=><tr className="border-t dark:border-neutral-800" key={r.ip+r.user_id+r.device}><td className="px-4 py-3 font-mono">{r.ip}</td><td className="px-4 py-3">{r.device}</td><td className="px-4 py-3 text-xs">{r.user_id}</td><td className="px-4 py-3">{time(r.last_seen)}</td><td className="px-4 py-3">{r.blocked?'Blocked':r.ip===data.currentIp?'Current IP':<button className={secondary} onClick={()=>{setKind('ip');setIdentifier(r.ip);setReason('');setDuration('30');document.getElementById('block-identifier')?.scrollIntoView({block:'center',behavior:'smooth'});}}>Block</button>}</td></tr>)}</tbody></table>:tab==='logs'?<table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="text-xs text-neutral-500"><th className="p-2">Time (WAT)</th><th>Action</th><th>Identifier</th><th>Reason / event</th><th>Actor ID</th></tr></thead><tbody>{data?.events.map(e=><tr key={e.id} className="border-t border-neutral-100 dark:border-neutral-800"><td className="p-2">{time(e.created_at)}</td><td>{e.action.replaceAll('_',' ')}</td><td>{e.masked}</td><td>{e.detail}</td><td className="text-xs">{e.actor_id||'System'}</td></tr>)}</tbody></table>:
         <table className="w-full min-w-[640px] text-left text-sm"><thead><tr className="text-xs text-neutral-500"><th className="p-2">Identifier</th><th>Reason</th><th>Status</th><th>Expires (WAT)</th><th>Action</th></tr></thead><tbody>{data?.blocks.filter(b=>b.kind===tab).map(b=><tr key={b.id} className="border-t border-neutral-100 dark:border-neutral-800"><td className="p-2 font-mono">{b.masked}</td><td>{b.reason}</td><td className={active(b)?'text-red-600':'text-neutral-500'}>{b.revoked_at?'Unblocked':active(b)?(b.expires_at?'Temporary':'Blocked'):'Expired'}</td><td>{b.expires_at?time(b.expires_at):'No expiry'}</td><td>{active(b)&&<button className={secondary} onClick={()=>{setUnblock(b);setUnblockReason('');}}>Unblock</button>}</td></tr>)}</tbody></table>}
-        {data&&((tab==='logs'?data.events:data.blocks.filter(b=>b.kind===tab)).length===0)&&<p className="p-3 text-sm text-neutral-500">No records found.</p>}
+        {data&&((tab==='recent'?data.recentAccess??[]:tab==='logs'?data.events:data.blocks.filter(b=>b.kind===tab)).length===0)&&<p className="p-3 text-sm text-neutral-500">{tab==='recent'&&!data.recentAvailable?'Recent access is unavailable.':tab==='recent'&&data.ipMode==='off'?'IP observation is off.':'No records found.'}</p>}
       </div>
       {unblock&&<form className="mt-3 space-y-3 rounded-lg border border-neutral-300 p-4 dark:border-neutral-700" onSubmit={e=>{e.preventDefault();void submit({action:'unblock',id:unblock.id,reason:unblockReason});}}>
         <p className="font-medium">Unblock {unblock.masked}</p>

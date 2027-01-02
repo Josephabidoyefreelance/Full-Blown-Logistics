@@ -1,3 +1,4 @@
+import EmailPanel from './email-panel';
 import JaadSupportPanel from './jaad-support-panel';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -9,10 +10,10 @@ import JaadTeamsChat from '@/components/jaad-teams-chat';
 export default async function SupportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; folder?: string }>;
 }) {
-  const { view: requestedView = 'tickets' } = await searchParams;
-  const allowedViews = new Set(['jaad-support', 'tickets', 'teamchat']);
+  const { view: requestedView = 'tickets', folder } = await searchParams;
+  const allowedViews = new Set(['jaad-support', 'tickets', 'teamchat', 'email']);
   if (!allowedViews.has(requestedView)) redirect('/customer/dashboard/workspace/support?view=tickets');
   const view = requestedView;
   // Company-wide chat does not confer ticket or other Support privileges.
@@ -22,6 +23,7 @@ export default async function SupportPage({
   if (!tenant) redirect('/customer/dashboard?subscription=required');
   const supabase = await createClient();
 
+  const emails = view === 'email' ? await supabase.from('support_emails').select('id,to_address,from_address,subject,body,status,direction,read,created_at,scheduled_at,attachments').eq('company_id',tenant.companyId).order('created_at',{ascending:false}).limit(500) : null;
   const tickets = view === 'tickets'
     ? await supabase.from('tickets').select('id, ticket_no, customer_name, subject, message, priority, status, channel, opened_at, closed_at').eq('company_id', tenant.companyId).order('opened_at', { ascending: false })
     : null;
@@ -45,10 +47,11 @@ export default async function SupportPage({
         <p className="text-sm text-neutral-500 dark:text-neutral-400">Contact JAAD Support, manage tickets and communicate with your team.</p>
       </div>
 
-      {(['tickets', 'jaad-support', 'teamchat'] as string[]).includes(view) && (
+      {(['tickets', 'jaad-support', 'teamchat', 'email'] as string[]).includes(view) && (
         <div className="mb-4 flex shrink-0 gap-5 border-b border-neutral-200 text-sm font-semibold dark:border-neutral-800">
           <a href="/customer/dashboard/workspace/support?view=jaad-support" className={`pb-2 ${view === 'jaad-support' ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}>Contact Chat Support</a>
           <a href="/customer/dashboard/workspace/support?view=tickets" className={`pb-2 ${view === 'tickets' ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}>Tickets</a>
+          <a href="/customer/dashboard/workspace/support?view=email" className={`pb-2 ${view === 'email' ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}>Email</a>
           <a href="/customer/dashboard/workspace/support?view=teamchat" className={`pb-2 ${view === 'teamchat' ? 'border-b-2 border-red-600 text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400'}`}>Teams Chat</a>
         </div>
       )}
@@ -89,6 +92,7 @@ export default async function SupportPage({
       )}
 
       {view === 'jaad-support' && <JaadSupportPanel key={tenant.companyId} companyId={tenant.companyId} companyName={tenant.companyName} companyBadge={tenant.isTrial ? 'trial' : ({basic: 'blue', standard: 'pink', business: 'purple', premium: 'gold'} as const)[tenant.planCode]} />}
+      {view === 'email' && <div className="min-h-0 flex-1 overflow-y-auto">{emails?.error?<p role="alert">Email records unavailable.</p>:<EmailPanel emails={emails?.data??[]} initialCampaign={folder==='campaign'}/>}</div>}
       {view === 'teamchat' && (
         <JaadTeamsChat key={tenant.companyId} companyId={tenant.companyId} portal="customer" />
       )}

@@ -1,4 +1,6 @@
 'use client';
+import { printInternalDocument } from '@/lib/jaad-internal-print';
+import { internalDocumentHeaderHtml, internalDocumentPageCss, escapeDocumentText } from '@/lib/jaad-internal-print-style';
 import { formatRecordedMoney } from '@/lib/recorded-money';
 
 import { useState, useTransition } from 'react';
@@ -34,25 +36,25 @@ export default function MaintenanceRecordsButton({ vehicles }: { vehicles: Vehic
 
     const rows = records.map((r) => `
       <tr>
-        <td>${r.service_date ?? ''}</td>
-        <td>${r.description.replace(/</g, '&lt;')}</td>
+        <td>${escapeDocumentText(r.service_date)}</td>
+        <td>${escapeDocumentText(r.description)}</td>
         <td>${formatRecordedMoney(r.cost, r.currency)}</td>
-        <td>${r.status}</td>
+        <td>${escapeDocumentText(r.status)}</td>
       </tr>
     `).join('');
 
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Fleet Maintenance Record - ${selected.plate}</title>
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Fleet Maintenance Record - ${escapeDocumentText(selected.plate)}</title>
       <style>
         body{font-family:Arial,sans-serif;margin:40px;color:#222}h1{margin-bottom:4px}p{color:#666}
         table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border:1px solid #ddd;padding:10px;text-align:left}
         th{background:#f5f5f5;font-size:12px;text-transform:uppercase}footer{margin-top:30px;color:#888;font-size:11px}
-      </style></head><body>
-      <h1>JAAD ERP — Fleet Maintenance Record</h1>
-      <p><strong>Vehicle:</strong> ${selected.plate} &nbsp; <strong>Type:</strong> ${selected.type ?? ''}</p>
+      ${internalDocumentPageCss()}
+      </style></head><body class="jaad-official-print">${internalDocumentHeaderHtml('Fleet maintenance record',new URL('/logo.png',window.location.origin).href)}<main class="jaad-print-content">
+      <p><strong>Vehicle:</strong> ${escapeDocumentText(selected.plate)} &nbsp; <strong>Type:</strong> ${escapeDocumentText(selected.type)}</p>
       <table><thead><tr><th>Date</th><th>Work / Description</th><th>Cost</th><th>Status</th></tr></thead>
       <tbody>${rows || '<tr><td colspan="4">No maintenance records.</td></tr>'}</tbody></table>
       <footer>Generated from JAAD ERP Fleet Management.</footer>
-      </body></html>`;
+      </main></body></html>`;
 
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -84,7 +86,7 @@ export default function MaintenanceRecordsButton({ vehicles }: { vehicles: Vehic
                 <option value="">Select a vehicle</option>
                 {vehicles.map(v => <option key={v.id} value={v.id}>{v.plate}{v.type ? ` — ${v.type}` : ''}</option>)}
               </select>
-              <button disabled={!records} onClick={() => window.print()} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold disabled:opacity-40 dark:border-neutral-700">Print</button>
+              <button disabled={!records} onClick={() => printInternalDocument(document.getElementById('maintenance-record-print-area'), 'Fleet maintenance record')} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold disabled:opacity-40 dark:border-neutral-700">Print</button>
               <button disabled={!records} onClick={downloadRecord} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Download</button>
             </div>
 

@@ -1,84 +1,83 @@
 'use client';
-import { requestConfirmation } from '@/lib/jaad-dialog';
-
 import {useCallback,useEffect,useRef,useState} from 'react';
+import {requestConfirmation} from '@/lib/jaad-dialog';
 
-type Campaign={id:string;name:string;subject:string;body:string;status:string;scheduled_at:string|null;created_at:string;provider_id:string|null};
-type Contact={id:string;email:string;first_name:string|null;last_name:string|null;unsubscribed:boolean};
-const input='w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900';
-const button='rounded-lg border border-neutral-300 px-3 py-2 text-sm disabled:opacity-50 dark:border-neutral-700';
-const primary='rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50';
-const card='rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900';
-export default function JaadMarketingPanel(){
- const [view,setView]=useState<'campaigns'|'contacts'>('campaigns');
- const [rows,setRows]=useState<Campaign[]>([]),[contacts,setContacts]=useState<Contact[]>([]);
- const [configured,setConfigured]=useState(false),[more,setMore]=useState(false),[offset,setOffset]=useState(0),[cursor,setCursor]=useState<string|null>(null);
- const [error,setError]=useState(''),[notice,setNotice]=useState(''),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[show,setShow]=useState(false);
- const [id,setId]=useState(''),[name,setName]=useState(''),[subject,setSubject]=useState(''),[body,setBody]=useState('');
- const [scheduled,setScheduled]=useState(''),[publishing,setPublishing]=useState<Campaign|null>(null);
- const [email,setEmail]=useState(''),[first,setFirst]=useState(''),[last,setLast]=useState(''),[evidence,setEvidence]=useState(''),[consent,setConsent]=useState(false);
+type Portal='internal'|'customer';
+type Campaign={id:string;name:string;subject:string;body:string;status:string;scheduled_at:string|null;provider_id:string|null;recipient_count:number|null};
+type Contact={email:string;first_name:string;last_name:string;source?:string;suppressed?:boolean};
+type Settings={sender:string;configured:boolean;canConfigure:boolean};
+const field='mt-2 block w-full rounded-lg border border-neutral-300 bg-white px-4 py-3 text-sm dark:border-neutral-700 dark:bg-neutral-900';
+const button='rounded-lg border border-neutral-300 px-4 py-2.5 text-sm font-medium disabled:opacity-50 dark:border-neutral-700';
+const primary='rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50';
+const card='rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900';
+const empty={email:'',first_name:'',last_name:''};
+const cell='px-5 py-3.5 align-middle';
+export default function JaadMarketingPanel({portal='internal'}:{portal?:Portal}){
+ const api='/api/workspace-campaigns/'+portal;
+ const [tab,setTab]=useState<'campaigns'|'contacts'|'settings'>('campaigns');
+ const [campaigns,setCampaigns]=useState<Campaign[]>([]),[contacts,setContacts]=useState<Contact[]>([]);
+ const [settings,setSettings]=useState<Settings|null>(null),[sender,setSender]=useState(''),[key,setKey]=useState('');
+ const [offset,setOffset]=useState(0),[more,setMore]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
+ const [draft,setDraft]=useState<{id?:string;name:string;subject:string;body:string}|null>(null);
+ const [recipientOffset,setRecipientOffset]=useState(0),[recipientMore,setRecipientMore]=useState(false);
+ const [publishing,setPublishing]=useState<Campaign|null>(null),[selected,setSelected]=useState<string[]>([]),[schedule,setSchedule]=useState('');
+ const [manual,setManual]=useState<Contact>(empty),[preview,setPreview]=useState<Contact[]>([]),[source,setSource]=useState('manual'),[sourceOffset,setSourceOffset]=useState(0),[sourceMore,setSourceMore]=useState(false),[checked,setChecked]=useState<string[]>([]);
+ const [consent,setConsent]=useState(false),[evidence,setEvidence]=useState('');
  const seq=useRef(0);
- const load=useCallback(async()=>{
-  const request=++seq.current;setLoading(true);setError('');
-  try{
-   const url=view==='campaigns'?'/api/admin/marketing?offset='+offset:'/api/admin/marketing?view=contacts'+(cursor?'&after='+encodeURIComponent(cursor):'');
-   const r=await fetch(url,{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(15000)});
-   const result=await r.json();
-   if(!r.ok)throw new Error(result.error||'Unable to load records');
-   if(request!==seq.current)return;
-   if(view==='campaigns'){setRows(result.rows);setConfigured(result.configured===true);}else setContacts(result.contacts);
-   setMore(result.hasMore===true);
-  }catch(e){if(request===seq.current){setError(e instanceof Error?e.message:'Unable to load records');}}
-  finally{if(request===seq.current)setLoading(false);}
- },[view,offset,cursor]);
+ const get=useCallback(async(view:string,page=0)=>{const r=await fetch(api+'?view='+view+'&offset='+page,{cache:'no-store',credentials:'same-origin'});const data=await r.json();if(!r.ok)throw new Error(data.error||'Unable to load records');return data;},[api]);
+ const load=useCallback(async()=>{const current=++seq.current;setLoading(true);setError('');
+  try{const result=await get(tab,offset);if(current!==seq.current)return;if(tab==='campaigns')setCampaigns(result.rows);else if(tab==='contacts')setContacts(result.rows);else{setSettings(result);setSender(result.sender);}setMore(!!result.hasMore);}
+  catch(e){if(current===seq.current)setError(e instanceof Error?e.message:'Unable to load records');}
+  finally{if(current===seq.current)setLoading(false);}
+ },[get,tab,offset]);
  useEffect(()=>{void load();return()=>{seq.current++;};},[load]);
- async function post(payload:Record<string,unknown>,message:string){
-  if(busy)return false;
-  setBusy(true);setError('');setNotice('');
-  try{
-   const r=await fetch('/api/admin/marketing',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
-   const result=await r.json();
-   if(!r.ok)throw new Error(result.error||'Action not confirmed');
-   setNotice(message);await load();return true;
-  }catch(e){setError(e instanceof Error?e.message:'Action not confirmed. Check the current status before retrying.');return false;}
+ function changeTab(t:typeof tab){setTab(t);setOffset(0);setError('');setMessage('');setPublishing(null);setDraft(null);setKey('');}
+ async function perform(payload:Record<string,unknown>|FormData,done?:()=>void|Promise<void>){
+  if(busy)return;setBusy(true);setError('');setMessage('');
+  try{const r=await fetch(api,{method:'POST',credentials:'same-origin',...(payload instanceof FormData?{body:payload}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})});const result=await r.json();if(!r.ok)throw new Error(result.error||'Request failed');if(payload instanceof FormData){setPreview(result.rows);setChecked(result.rows.map((c:Contact)=>c.email));setSource('pdf');setSourceMore(false);}else{await done?.();setMessage('Saved successfully.');await load();}}
+  catch(e){setError(e instanceof Error?e.message:'Request failed');}
   finally{setBusy(false);}
  }
- function draft(row?:Campaign,duplicate=false){setId(row&&!duplicate?row.id:'');setName(row?row.name+(duplicate?' (copy)':''):'');setSubject(row?.subject||'');setBody(row?.body||'');setShow(true);}
- return <div className="space-y-4">
-  <header className="flex flex-wrap justify-between gap-2"><div><h1 className="text-xl font-semibold">Email Campaigns</h1><p className="text-sm text-neutral-500">JAAD internal marketing only · separate from login and operational email.</p></div><button className={button} disabled={loading} onClick={()=>void load()}>Refresh</button></header>
-  <nav className="flex gap-4 border-b border-neutral-200 dark:border-neutral-800">
-   <button className={'pb-2 text-sm '+(view==='campaigns'?'border-b-2 border-red-600 font-semibold':'text-neutral-500')} onClick={()=>{setView('campaigns');setOffset(0);setShow(false);setNotice('');}}>Campaigns</button>
-   <button className={'pb-2 text-sm '+(view==='contacts'?'border-b-2 border-red-600 font-semibold':'text-neutral-500')} onClick={()=>{setView('contacts');setCursor(null);setNotice('');}}>Marketing contacts</button>
-  </nav>
+ async function importSource(s:'crm'|'customers',page=0){setBusy(true);setError('');try{const result=await get(s,page);setPreview(result.rows);setChecked(result.rows.map((c:Contact)=>c.email));setSource(s);setSourceOffset(page);setSourceMore(!!result.hasMore);setConsent(false);}
+ catch(e){setError(e instanceof Error?e.message:'Unable to load contacts');}finally{setBusy(false);}}
+ async function openPublish(row:Campaign){setError('');setBusy(true);try{const [cfg,list]=await Promise.all([get('settings'),get('contacts')]);setSettings(cfg);if(!cfg.configured){setMessage('Connect your sender in Settings before sending.');return;}if(!cfg.canConfigure){setError('Only the workspace owner can send campaigns.');return;}setContacts(list.rows);setRecipientOffset(0);setRecipientMore(!!list.hasMore);setSelected([]);setSchedule('');setPublishing(row);}catch(e){setError(e instanceof Error?e.message:'Unable to load recipients');}finally{setBusy(false);}}
+ async function recipientPage(page:number){setBusy(true);setError('');try{const result=await get('contacts',page);setContacts(result.rows);setRecipientOffset(page);setRecipientMore(!!result.hasMore);}catch{setError('Unable to load recipients');}finally{setBusy(false);}}
+ async function template(){const {jsPDF}=await import('jspdf');const pdf=new jsPDF();pdf.setFontSize(16);pdf.text('Campaign contact import',18,20);pdf.setFontSize(10);pdf.text('Email | First name | Last name',18,34);pdf.text('Use one contact per line, separated by vertical bars (|).',18,46);pdf.text('Export a text-based PDF, not a scanned image.',18,55);pdf.save('JAAD-Campaign-Contact-Template.pdf');}
+ const toggle=(list:string[],email:string,on:boolean)=>on?[...new Set([...list,email])]:list.filter(e=>e!==email);
+ return <section className="min-w-0 space-y-4 pb-6" aria-label="Email campaigns">
+  <header className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-3 dark:border-neutral-800">
+   <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Campaign workspace">{([['campaigns','Campaigns'],['contacts','Marketing contacts'],['settings','Settings']] as const).map(([id,label])=><button type="button" key={id} role="tab" aria-selected={tab===id} onClick={()=>changeTab(id)} className={tab===id?primary:button}>{label}</button>)}</div>
+   <button type="button" className={button} disabled={loading||busy} onClick={()=>void load()}>Refresh</button>
+  </header>
   {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p>}
-  {notice&&<p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800 dark:bg-green-950 dark:text-green-200">{notice}</p>}
-  {loading&&<p role="status" className="text-sm text-neutral-500">Loading…</p>}
-  {view==='campaigns'&&<>
-    {!configured&&!loading&&<p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">Marketing sender and dedicated Resend segment must be configured before sending. Drafts can still be saved.</p>}
-    <div className="flex justify-end"><button className={primary} onClick={()=>draft()}>+ New campaign</button></div>
-    {show&&<form className={card+' space-y-3'} onSubmit={async e=>{e.preventDefault();if(await post({action:id?'update':'create',id,name,subject,body},'Draft saved.'))setShow(false);}}>
-     <h2 className="font-semibold">{id?'Edit campaign':'New campaign'}</h2>
-     <label className="block text-sm">Campaign name<input className={input+' mt-1'} required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label>
-     <label className="block text-sm">Subject<input className={input+' mt-1'} required maxLength={180} value={subject} onChange={e=>setSubject(e.target.value)}/></label>
-     <label className="block text-sm">Message<textarea className={input+' mt-1'} required maxLength={12000} rows={8} value={body} onChange={e=>setBody(e.target.value)}/></label>
-     <div className="rounded-lg border border-neutral-200 overflow-hidden dark:border-neutral-700"><div className="bg-black p-2 text-center border-b-2 border-red-600"><img alt="JAAD Logistics" width={90} height={90} className="mx-auto" src="https://nflbwmmlzzznieovqkha.supabase.co/storage/v1/object/public/Image/icon.png"/></div><div className="bg-white p-4 text-sm text-neutral-900"><p>Hello [first name],</p><p className="mt-3 whitespace-pre-wrap break-words">{body}</p></div><div className="bg-black p-3 text-xs text-white">Moving Business Without Borders · support@jaadlogistics.com<br/>Unsubscribe link added by Resend.</div></div>
-     <div className="flex gap-2"><button className={primary} type="submit" disabled={busy}>Save draft</button><button className={button} type="button" onClick={()=>setShow(false)}>Close</button></div>
-    </form>}
-    <section className={card+' overflow-x-auto'}><table className="w-full min-w-[740px] text-sm"><thead className="text-left text-neutral-500"><tr><th className="pb-3">Name / subject</th><th>Status</th><th>Schedule</th><th>Actions</th></tr></thead><tbody>
-     {rows.map(c=><tr key={c.id} className="border-t border-neutral-100 dark:border-neutral-800"><td className="py-3"><p className="font-medium">{c.name}</p><p className="text-xs text-neutral-500">{c.subject}</p></td><td className="capitalize">{c.status}</td><td>{c.scheduled_at?new Date(c.scheduled_at).toLocaleString('en-GB',{timeZone:'Africa/Lagos'}):'—'}</td><td><div className="flex gap-1 flex-wrap">{c.status==='draft'&&<><button className={button} onClick={()=>draft(c)}>Edit</button><button className={primary} disabled={!configured||busy} onClick={()=>{setPublishing(c);setScheduled('');}}>Send / schedule</button></>}<button className={button} onClick={()=>draft(c,true)}>Duplicate</button>{c.provider_id&&<button className={button} disabled={busy} onClick={()=>void post({action:'sync',id:c.id},'Provider status updated.')}>Sync status</button>}{c.provider_id&&['accepted','queued','scheduled'].includes(c.status)&&<button className={button} disabled={busy} onClick={async ()=>{if(await requestConfirmation('Cancel this campaign? Emails already sent cannot be recalled.'))void post({action:'cancel',id:c.id},'Provider status updated.');}}>Cancel</button>}</div></td></tr>)}
-    </tbody></table>{!rows.length&&!loading&&<p className="py-3 text-sm text-neutral-500">No campaigns yet.</p>}<div className="mt-3 flex gap-2"><button className={button} disabled={offset===0||loading} onClick={()=>setOffset(v=>Math.max(0,v-30))}>Previous</button><button className={button} disabled={!more||loading} onClick={()=>setOffset(v=>v+30)}>Next</button></div></section>
-    {publishing&&<form className={card+' space-y-3 border-red-300'} onSubmit={async e=>{e.preventDefault();if(!await requestConfirmation('Send or schedule this campaign to the dedicated JAAD opt-in marketing segment?'))return;await post({action:'publish',id:publishing.id,confirm:true,scheduledAt:scheduled?new Date(scheduled+'+01:00').toISOString():''},'Campaign accepted by Resend. Sync to view delivery status.');setPublishing(null);}}>
-     <h2 className="font-semibold">Confirm campaign: {publishing.name}</h2><p className="text-sm text-neutral-500">Only the configured JAAD marketing segment receives this message. An empty schedule sends immediately.</p><label className="block text-sm">Schedule (Nigeria / WAT)<input type="datetime-local" className={input+' mt-1'} value={scheduled} onChange={e=>setScheduled(e.target.value)}/></label><div className="flex gap-2"><button className={primary} type="submit" disabled={busy}>{scheduled?'Confirm schedule':'Confirm send now'}</button><button className={button} type="button" onClick={()=>setPublishing(null)}>Back</button></div>
-    </form>}
-   </>}
-   {view==='contacts'&&<>
-    <form className={card+' space-y-3'} onSubmit={async e=>{e.preventDefault();if(await post({action:'contact',email,firstName:first,lastName:last,evidence,consent},'Contact added to the JAAD marketing segment.')){setEmail('');setFirst('');setLast('');setEvidence('');setConsent(false);}}}>
-     <h2 className="font-semibold">Add a consenting contact</h2>
-     <label className="block text-sm">Email<input type="email" className={input+' mt-1'} required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
-     <div className="grid gap-2 sm:grid-cols-2"><label className="text-sm">First name<input className={input+' mt-1'} maxLength={80} value={first} onChange={e=>setFirst(e.target.value)}/></label><label className="text-sm">Last name<input className={input+' mt-1'} maxLength={80} value={last} onChange={e=>setLast(e.target.value)}/></label></div>
-     <label className="block text-sm">Consent source / evidence<input className={input+' mt-1'} minLength={5} maxLength={240} required value={evidence} onChange={e=>setEvidence(e.target.value)} placeholder="Newsletter opt-in source and date"/></label><label className="flex gap-2 text-sm"><input type="checkbox" required checked={consent} onChange={e=>setConsent(e.target.checked)}/>I confirm this contact has agreed to receive JAAD marketing emails.</label><button className={primary} disabled={busy||!consent}>Add contact</button>
-    </form>
-    <section className={card}><h2 className="font-semibold mb-3">Dedicated marketing audience</h2><div className="overflow-x-auto"><table className="w-full min-w-[400px] text-sm"><thead className="text-left text-neutral-500"><tr><th>Email</th><th>Name</th><th>Subscription</th></tr></thead><tbody>{contacts.map(c=><tr key={c.id} className="border-t border-neutral-200 dark:border-neutral-800"><td className="py-2">{c.email}</td><td>{[c.first_name,c.last_name].filter(Boolean).join(' ')}</td><td>{c.unsubscribed?'Unsubscribed':'Subscribed'}</td></tr>)}</tbody></table></div><div className="mt-3 flex gap-2"><button className={button} disabled={!cursor||loading} onClick={()=>setCursor(null)}>First page</button><button className={button} disabled={!more||!contacts.length||loading} onClick={()=>setCursor(contacts[contacts.length-1].id)}>Next</button></div><p className="mt-3 text-xs text-neutral-500">Existing contact imports, suppression management and detailed campaign analytics are reviewed in the dedicated Resend dashboard.</p></section>
-   </>}
- </div>;
+  {message&&<p role="status" className="rounded-lg bg-neutral-100 p-3 text-sm dark:bg-neutral-800">{message}</p>}
+  {tab==='campaigns'&&<>
+   <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-base font-semibold">Email campaigns</h2><button className={primary} onClick={()=>{setDraft({name:'',subject:'',body:''});setPublishing(null);}}>+ New campaign</button></div>
+   {draft&&<form className={card+' space-y-4'} onSubmit={e=>{e.preventDefault();void perform({action:draft.id?'update':'create',...draft},()=>setDraft(null));}}>
+    <h3 className="font-semibold">{draft.id?'Edit campaign':'New campaign'}</h3>
+    <div className="grid gap-5 md:grid-cols-2"><label className="text-sm">Campaign name<input className={field} required maxLength={120} value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label><label className="text-sm">Subject<input className={field} required maxLength={180} value={draft.subject} onChange={e=>setDraft({...draft,subject:e.target.value})}/></label></div>
+    <label className="block text-sm">Message<textarea className={field+' min-h-36'} required maxLength={12000} value={draft.body} onChange={e=>setDraft({...draft,body:e.target.value})}/></label>
+    <div className="flex gap-3"><button className={primary} disabled={busy}>Save draft</button><button type="button" className={button} onClick={()=>setDraft(null)}>Cancel</button></div>
+   </form>}
+   {publishing&&<section className={card+' space-y-4'}>
+    <h3 className="font-semibold">Send {publishing.name}</h3><p className="text-sm text-neutral-500">Select up to 20 consenting active recipients for this initial sending release.</p>
+    <div className="max-h-64 space-y-2 overflow-y-auto rounded-lg border p-4 dark:border-neutral-700">{contacts.filter(c=>!c.suppressed).map(c=><label className="flex items-center gap-3 text-sm" key={c.email}><input type="checkbox" checked={selected.includes(c.email)} disabled={!selected.includes(c.email)&&selected.length>=20} onChange={e=>setSelected(toggle(selected,c.email,e.target.checked))}/><span className="break-all">{c.email}</span></label>)}{!contacts.some(c=>!c.suppressed)&&<p className="text-sm">Add marketing contacts first.</p>}</div>
+    <div className="flex flex-wrap items-center gap-3"><button className={button} disabled={busy||recipientOffset===0} onClick={()=>void recipientPage(recipientOffset-30)}>Previous contacts</button><button className={button} disabled={busy||!recipientMore} onClick={()=>void recipientPage(recipientOffset+30)}>Next contacts</button><span className="text-sm">{selected.length} selected across pages</span></div>
+    <label className="block max-w-sm text-sm">Schedule (optional, local time)<input className={field} type="datetime-local" value={schedule} onChange={e=>setSchedule(e.target.value)}/></label>
+    <div className="flex flex-wrap gap-3"><button className={primary} disabled={busy||!selected.length} onClick={async()=>{if(await requestConfirmation('Send or schedule this campaign for the selected contacts?'))void perform({action:'publish',id:publishing.id,emails:selected,scheduledAt:schedule?new Date(schedule).toISOString():'',confirm:true},()=>setPublishing(null));}}>{schedule?'Schedule':'Send now'} ({selected.length})</button><button className={button} onClick={()=>setPublishing(null)}>Cancel</button></div>
+   </section>}
+   <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-neutral-50 dark:bg-neutral-800"><tr>{['Campaign / subject','Status','Schedule','Recipients','Actions'].map(h=><th key={h} className={cell+' text-xs font-semibold'}>{h}</th>)}</tr></thead><tbody>{campaigns.map(c=><tr key={c.id} className="border-t border-neutral-100 dark:border-neutral-800"><td className={cell}><strong className="block">{c.name}</strong><span className="text-neutral-500">{c.subject}</span></td><td className={cell+' capitalize'}>{c.status}</td><td className={cell}>{c.scheduled_at?new Date(c.scheduled_at).toLocaleString():'—'}</td><td className={cell}>{c.recipient_count??'—'}</td><td className={cell}><div className="flex flex-wrap gap-2">{c.status==='draft'?<><button className={button} onClick={()=>{setDraft(c);setPublishing(null);}}>Edit</button><button className={primary} disabled={busy} onClick={()=>void openPublish(c)}>Send / schedule</button></>:c.provider_id?<><button className={button} disabled={busy} onClick={()=>void perform({action:'sync',id:c.id})}>Check status</button>{['accepted','scheduled'].includes(c.status)&&<button className={button} disabled={busy} onClick={async()=>{if(await requestConfirmation('Cancel this pending broadcast?'))void perform({action:'cancel',id:c.id});}}>Cancel</button>}</>:null}</div></td></tr>)}{!campaigns.length&&<tr><td colSpan={5} className={cell+' text-neutral-500'}>{loading?'Loading…':'No campaigns yet.'}</td></tr>}</tbody></table></div>
+  </>}
+  {tab==='contacts'&&<>
+   <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-base font-semibold">Marketing contacts</h2><div className="flex flex-wrap gap-2"><button className={button} disabled={busy} onClick={()=>void importSource('crm')}>Import CRM & leads</button><button className={button} disabled={busy} onClick={()=>void importSource('customers')}>Import customers</button><button className={button} onClick={()=>void template()}>PDF template</button><label className={button+' cursor-pointer'}>Upload PDF<input type="file" accept="application/pdf,.pdf" className="sr-only" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file){const data=new FormData();data.append('file',file);void perform(data);}e.target.value='';}}/></label></div></div>
+   <section className={card+' space-y-4'}><h3 className="font-semibold">Add contact</h3><div className="grid gap-5 md:grid-cols-3">{([['email','Email'],['first_name','First name'],['last_name','Last name']] as const).map(([k,l])=><label key={k} className="text-sm">{l}<input className={field} type={k==='email'?'email':'text'} value={manual[k]} onChange={e=>setManual({...manual,[k]:e.target.value})}/></label>)}</div><button className={button} disabled={!manual.email.trim()} onClick={()=>{setPreview([manual]);setChecked([manual.email]);setSource('manual');setSourceMore(false);setConsent(false);}}>Review contact</button></section>
+   {preview.length>0&&<section className={card+' space-y-4'}><h3 className="font-semibold">Review import ({checked.length} selected)</h3><div className="max-h-80 overflow-auto"><table className="w-full min-w-[620px] text-sm"><thead><tr>{['Select','Email','First name','Last name'].map(h=><th className="px-3 py-2 text-left" key={h}>{h}</th>)}</tr></thead><tbody>{preview.map((c,i)=><tr key={i} className="border-t dark:border-neutral-700"><td className="p-3"><input aria-label={'Select '+c.email} type="checkbox" checked={checked.includes(c.email)} onChange={e=>setChecked(toggle(checked,c.email,e.target.checked))}/></td><td className="p-3 break-all">{c.email}</td>{(['first_name','last_name'] as const).map(k=><td key={k} className="p-3"><input aria-label={k.replace('_',' ')} className={field+' !mt-0'} value={c[k]} maxLength={80} onChange={e=>setPreview(old=>old.map((v,j)=>j===i?{...v,[k]:e.target.value}:v))}/></td>)}</tr>)}</tbody></table></div>
+    <label className="block text-sm">Consent source / evidence<input className={field} value={evidence} maxLength={240} onChange={e=>setEvidence(e.target.value)} placeholder="Opt-in record or source and date"/></label><label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>I confirm all selected contacts agreed to receive marketing email.</label>
+    <div className="flex flex-wrap gap-3"><button className={primary} disabled={busy||!consent||evidence.trim().length<5||!checked.length} onClick={()=>void perform({action:'import',rows:preview.filter(c=>checked.includes(c.email)),source,evidence,consent},()=>{setPreview([]);setChecked([]);setManual(empty);setConsent(false);setEvidence('');})}>Import selected</button><button className={button} onClick={()=>setPreview([])}>Discard preview</button>{(source==='crm'||source==='customers')&&sourceMore&&<button className={button} onClick={()=>void importSource(source,sourceOffset+100)}>Next source page</button>}</div>
+   </section>}
+   <div className="overflow-auto rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-neutral-50 dark:bg-neutral-800"><tr>{['Email','First name','Last name','Source','Status','Action'].map(h=><th className={cell+' text-xs'} key={h}>{h}</th>)}</tr></thead><tbody>{contacts.map(c=><tr key={c.email} className="border-t dark:border-neutral-800"><td className={cell+' break-all'}>{c.email}</td><td className={cell}>{c.first_name}</td><td className={cell}>{c.last_name}</td><td className={cell+' capitalize'}>{c.source}</td><td className={cell}>{c.suppressed?'Unsubscribed':'Active'}</td><td className={cell}>{!c.suppressed&&<button className={button} disabled={busy} onClick={async()=>{if(await requestConfirmation('Exclude this contact from future campaigns?'))void perform({action:'suppress',email:c.email});}}>Suppress</button>}</td></tr>)}{!contacts.length&&<tr><td colSpan={6} className={cell+' text-neutral-500'}>{loading?'Loading…':'No contacts yet.'}</td></tr>}</tbody></table></div>
+  </>}
+  {tab==='settings'&&<form className={card+' max-w-3xl space-y-5'} onSubmit={e=>{e.preventDefault();void perform({action:'configure',sender,apiKey:key},()=>setKey(''));}}><div className="flex items-center justify-between"><h2 className="font-semibold">Campaign sender</h2><span className="text-sm">{settings?.configured?'Connected':'Not connected'}</span></div><label className="block text-sm">Verified sender email<input className={field} type="email" required value={sender} onChange={e=>setSender(e.target.value)} disabled={!settings?.canConfigure}/></label><label className="block text-sm">Dedicated Resend API key<input className={field} type="password" autoComplete="new-password" required value={key} onChange={e=>setKey(e.target.value)} disabled={!settings?.canConfigure}/></label><button className={primary} disabled={busy||!settings?.canConfigure||!key}>Connect sender</button></form>}
+  {tab!=='settings'&&<div className="flex gap-3"><button className={button} disabled={offset===0||loading} onClick={()=>setOffset(Math.max(0,offset-30))}>Previous</button><button className={button} disabled={!more||loading} onClick={()=>setOffset(offset+30)}>Next</button></div>}
+ </section>;
 }
